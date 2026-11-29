@@ -1668,7 +1668,8 @@
 .ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) :is(.tcell:not([contenteditable="true"]:focus),.topt-trigger,.tcat-trigger,.tcat-badge){color:var(--status-ink)}
 .ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) :is(.tcell[data-field="date"],.topt-trigger[data-field="date"]):not([contenteditable="true"]:focus){color:var(--status-soft)}
 .ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) .tdel button{color:var(--status-soft)}
-.ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) .tcell:not([contenteditable="true"]:focus) .need-h{color:var(--status-accent)}
+.ptable tbody tr[data-status-tint]:not(.exp-open,.tsel-row,.history-highlight) .tneed .need-h{color:var(--summary-heading)}
+.table-wrap:not(.tsel-on) .ptable tbody tr[data-status-tint].table-row-hover:not(.exp-open,.tsel-row,.history-highlight) .tneed .need-h{color:var(--summary-heading-hover)}
 .ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) .tcell:not([contenteditable="true"]:focus) .seg-plain{color:var(--status-ink)}
 .ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) :is(.tcell:not([contenteditable="true"]:focus),.topt-trigger,.tcat-trigger,.tcat-badge) .opt-orphan,
 .ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) .tneed-ph{color:var(--status-faint)}
@@ -2999,7 +3000,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.11.29E";
+const APP_VERSION = "2026.11.29F";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -9205,7 +9206,7 @@ function statusColorFor(name, preview=true){
 function statusColorBackground(value){ return "color-mix(in srgb,"+value.hex+" "+value.alpha+"%,var(--card))"; }
 // Presentation only: never modify the chosen color, percentage, records, or preferences.
 const statusTextColorCache=new Map();
-const STATUS_ROW_STYLE_KEYS=["--status-bg","--status-dot","--status-hover-bg","--status-ink","--status-soft","--status-faint","--status-accent","--status-badge","--status-badge-opacity","--card-budget-surface","--card-pill-surface"];
+const STATUS_ROW_STYLE_KEYS=["--status-bg","--status-dot","--status-hover-bg","--status-ink","--status-soft","--status-faint","--summary-heading","--summary-heading-hover","--status-badge","--status-badge-opacity","--card-budget-surface","--card-pill-surface"];
 function statusColorRGB(value){
   const text=String(value).trim();
   if(/^#[0-9a-f]{6}$/i.test(text))return [1,3,5].map(i=>parseInt(text.slice(i,i+2),16));
@@ -9238,13 +9239,23 @@ function statusReadableText(original,backgrounds,opacity=1){
   const chosen=options[0];
   return {color:chosen?"rgb("+chosen.color.map(n=>n.toFixed(3)).join(",")+")":null,opacity:1};
 }
+// Keep note headings blue even when the user chooses black or white for ordinary row text.
+function summaryHeadingColor(background){
+  const navy="#1f4480", pale="#b6d4ff";
+  for(const blue of [navy,pale]){
+    if(statusColorContrast(statusColorRGB(blue),background)>=4.5)return blue;
+  }
+  const preferDark=statusColorContrast([0,0,0],background)>=statusColorContrast([255,255,255],background);
+  const base=preferDark?navy:pale;
+  return statusReadableText(statusColorRGB(base),[background]).color||base;
+}
 function statusTextColors(value, tableRow=false){
-  const root=getComputedStyle(document.documentElement),keys=["--card","--ink","--ink-soft","--text-faint","--accent-deep","--card-budget-ink"];
+  const root=getComputedStyle(document.documentElement),keys=["--card","--ink","--ink-soft","--text-faint","--card-budget-ink"];
   const mode=value.textMode||"auto";
   const darkRow=tableRow && document.documentElement.dataset.theme==="dark";
-  const colors=keys.map(key=>root.getPropertyValue(key).trim()),cacheKey=[value.hex,value.alpha,mode,darkRow,...colors].join("|");
+  const colors=keys.map(key=>root.getPropertyValue(key).trim()),cacheKey=[value.hex,value.alpha,mode,tableRow,darkRow,...colors].join("|");
   if(statusTextColorCache.has(cacheKey))return statusTextColorCache.get(cacheKey);
-  const [card,ink,soft,faint,accent,budgetInk]=colors.map(statusColorRGB),pure=statusColorRGB(value.hex);
+  const [card,ink,soft,faint,budgetInk]=colors.map(statusColorRGB),pure=statusColorRGB(value.hex);
   const background=statusColorMix(pure,card,value.alpha/100);
   let hover=statusColorMix(pure,background,.03);
   const maximum=Math.max(...[[0,0,0],[255,255,255]].map(fg=>Math.min(statusColorContrast(fg,background),statusColorContrast(fg,hover))));
@@ -9252,8 +9263,14 @@ function statusTextColors(value, tableRow=false){
   if(keepHover)hover=background;
   const surfaces=[background,hover],result={"--status-bg":statusColorBackground(value),"--status-dot":value.hex,
     "--status-hover-bg":keepHover?"var(--status-bg)":"color-mix(in srgb,var(--status-bg) 97%,var(--status-dot) 3%)"};
-  for(const [key,original,variable] of [["ink",ink,"--ink"],["soft",soft,"--ink-soft"],["faint",faint,"--text-faint"],["accent",accent,"--accent-deep"]]){
+  for(const [key,original,variable] of [["ink",ink,"--ink"],["soft",soft,"--ink-soft"],["faint",faint,"--text-faint"]]){
     result["--status-"+key]=statusReadableText(original,surfaces).color||"var("+variable+")";
+  }
+  if(tableRow){
+    result["--summary-heading"]=summaryHeadingColor(background);
+    // Same sRGB overlay as the table-row-hover CSS.
+    const hovered=darkRow?statusColorMix([127,168,236],background,.13):statusColorMix([43,92,168],background,.10);
+    result["--summary-heading-hover"]=summaryHeadingColor(hovered);
   }
   const badge=statusReadableText(faint,surfaces,.72);
   result["--status-badge"]=badge.color||"var(--text-faint)";
@@ -9262,7 +9279,7 @@ function statusTextColors(value, tableRow=false){
   if(mode==="black"||mode==="white"){
     const blackTooDark=darkRow && mode==="black" && statusColorContrast([0,0,0],background)<4.5;
     const displayed=mode==="white"||blackTooDark?"#ffffff":"#000000";
-    for(const key of ["ink","soft","faint","accent","badge"])result["--status-"+key]=displayed;
+    for(const key of ["ink","soft","faint","badge"])result["--status-"+key]=displayed;
     result["--status-badge-opacity"]="1";
   }
   result["--card-budget-surface"]=surfaces.some(bg=>statusColorContrast(budgetInk,bg)<4.5)?"#dbe5ef":"transparent";
