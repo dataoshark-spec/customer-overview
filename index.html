@@ -3000,7 +3000,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.11.29H";
+const APP_VERSION = "2026.11.29K";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -3977,7 +3977,7 @@ function trowHTML(d, fields = visibleTableFields()){
   const catMultiAttr = catM.multi ? ` data-multifield="cat" data-multivals="${esc(catVals.join("\u001f"))}"` : "";
   const catCell = editMode
     // 沒選類型就不畫 pill 邊框(改 transparent 而非 border:0,盒子尺寸不變,選好時邊框浮現不位移)
-    ? `<td class="tcat"><button type="button" class="tcat-trigger" data-field="cat" style="border-color:${catPri ? color : "transparent"}"${catMultiAttr}><span class="tcat-label">${catM.html}</span></button></td>`
+    ? `<td class="tcat"><button type="button" aria-keyshortcuts="F2" class="tcat-trigger" data-field="cat" style="border-color:${catPri ? color : "transparent"}"${catMultiAttr}><span class="tcat-label">${catM.html}</span></button></td>`
     : `<td class="tcat"><span class="tcat-badge" style="border-color:${catPri ? color : "transparent"}"${catMultiAttr}>${catM.html}</span></td>`;
   const delCell = editMode
     ? `<td class="tdel"><button data-act="del" title="刪除此列">${ICON_TRASH}</button></td>`
@@ -3991,13 +3991,13 @@ function trowHTML(d, fields = visibleTableFields()){
     const m = multiInnerHTML(vals, optKey);
     const multiAttr = m.multi ? ` data-multifield="${f}" data-multivals="${esc(vals.join("\u001f"))}"` : "";
     return editMode
-      ? `<td><button type="button" class="topt-trigger" data-field="${f}" data-optkey="${optKey}"${multiAttr}><span class="topt-label">${m.html}</span></button></td>`
+      ? `<td><button type="button" aria-keyshortcuts="F2" class="topt-trigger" data-field="${f}" data-optkey="${optKey}"${multiAttr}><span class="topt-label">${m.html}</span></button></td>`
       : `<td><div class="tcell" data-field="${f}" data-optkey="${optKey}"${multiAttr}>${m.html}</div></td>`;
   };
   const dateAttrs = `data-full-date="${esc(d.date)}" title="${esc(d.date)}" aria-label="建檔日 ${esc(d.date)}"`;
   const dateLabel = tableDateLabelHTML(d.date);
   const dateInner = editMode                                   // 編輯模式:建檔日改為日曆選擇(與卡片檢視同一個日曆)
-    ? `<button type="button" class="topt-trigger" data-field="date" data-cal="1" ${dateAttrs}><span class="topt-label">${dateLabel}</span></button>`
+    ? `<button type="button" aria-keyshortcuts="F2" class="topt-trigger" data-field="date" data-cal="1" ${dateAttrs}><span class="topt-label">${dateLabel}</span></button>`
     : `<div class="tcell tdate" data-field="date" ${dateAttrs}>${dateLabel}</div>`;
   const dateCell = `<td class="datewrap"><span class="gen-edge"></span><button type="button" class="gen-btn" tabindex="-1" data-gen="1" title="生成買方名稱並複製" aria-label="生成買方名稱並複製">${GEN_ICON}<span class="gen-label">生成</span></button>${dateInner}</td>`;
   // 重繪時直接帶上列狀態:展開列(首次排版即為淡化樣式,聚焦轉場不會重播)+ 批次選取列(同步重繪不掉選取)
@@ -6782,6 +6782,13 @@ tableWrap.addEventListener("keydown", e => {
 // 類別/選項觸發鈕:Enter/空白開選單(避免在可捲動表單內按 Enter 造成整表亂捲)
 tableWrap.addEventListener("keydown", e => {
   if (!editMode) return;
+  if (e.key === "F2"){
+    const picker = e.target.closest(".tcat-trigger,.topt-trigger");
+    if (!picker || tselMode || picker.closest(".exp-open") || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (!e.repeat) picker.click();
+    return;
+  }
   const otrig = e.target.closest(".topt-trigger");
   if (otrig && (e.key === "Enter" || e.key === " ")){
     if (otrig.dataset.cal){ e.preventDefault(); openTableCal(otrig); return; }
@@ -7137,6 +7144,7 @@ function onCatMenuKey(e){
   const opts = catmenu.querySelectorAll(".catmenu-opt");
   if (!opts.length) return;
   if(e.key==="F2"){
+    if(e.repeat){e.preventDefault();return;}
     const rename=opts[catMenuIdx]?.closest(".opt-rename-row")?.querySelector("[data-rename-option]");
     if(rename){e.preventDefault();e.stopImmediatePropagation();rename.click();}return;
   }
@@ -7216,6 +7224,7 @@ function onToptMenuKey(e){
   const opts = toptMenuOpts();
   if (!opts.length) return;
   if (e.key === "F2" && !toptmenu.classList.contains("opt-editing")){
+    if(e.repeat){e.preventDefault();return;}
     const rename=opts[toptMenuIdx]?.closest(".opt-rename-row")?.querySelector("[data-rename-option]");
     if(rename){e.preventDefault();e.stopImmediatePropagation();rename.click();}return;
   }
