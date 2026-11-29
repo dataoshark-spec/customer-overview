@@ -1302,6 +1302,8 @@
      移除後選取會把「連結」字樣一起框進去,但複製時會由序列化把它還原成原始網址,不會複製到字面文字。 */
   .need-link-chip{cursor:pointer;}
   .need-link-chip:hover{background:var(--accent-tint-bd);color:var(--accent-deep);}
+  [data-theme="dark"] :is(.need-link,.need-link-chip){color:#b6d4ff;border-color:#5475a0;}
+  [data-theme="dark"] :is(.need-link,.need-link-chip):is(:hover,:focus-visible){color:#e3efff;background:var(--accent-tint-bd);}
   .need-link:empty,.need-link-chip:empty{display:none;}   /* 刪線分割時偶發空標籤殼 → 不顯示幽靈泡沫 */
   .need-del{text-decoration:line-through;text-decoration-thickness:1px;}   /* 細刪除線,劃在字的垂直中間 */
   .needexp-ed s,.needexp-ed strike{text-decoration-thickness:1px;}         /* execCommand 剛套上、尚未正規化前也維持細線 */
@@ -2997,7 +2999,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.11.29D";
+const APP_VERSION = "2026.11.29E";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
