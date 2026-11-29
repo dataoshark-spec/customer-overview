@@ -3000,7 +3000,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.11.29F";
+const APP_VERSION = "2026.11.29G";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -8013,8 +8013,50 @@ document.getElementById("coverVT").addEventListener("click", e=>{
   viewMode = (b.dataset.vm === "table") ? "table" : "card"; saveViewMode();
   openList("");
 });
+
+let switchCardPosition = null;
+function rememberSwitchCardPosition(){
+  const top = window.scrollY;
+  switchCardPosition = {top};
+  if (!top) return;
+  const cards = cardsEl.children;
+  const edge = listView.querySelector(".list-header").getBoundingClientRect().bottom;
+  let lo=0, hi=cards.length;
+  while(lo<hi){
+    const mid=(lo+hi)>>>1;
+    if(cards[mid].getBoundingClientRect().bottom<=edge)lo=mid+1;
+    else hi=mid;
+  }
+  const card=cards[lo];
+  if(card?.dataset.id){
+    switchCardPosition.id=card.dataset.id;
+    switchCardPosition.offset=card.getBoundingClientRect().top-edge;
+  }
+}
+function restoreSwitchCardPosition(){
+  const saved=switchCardPosition;
+  window.scrollTo({top:saved?.top||0,behavior:"instant"});
+  if(!saved?.id)return;
+  const card=cardsEl.querySelector('article[data-id="'+CSS.escape(saved.id)+'"]');
+  if(!card)return;
+  const edge=listView.querySelector(".list-header").getBoundingClientRect().bottom;
+  // Lay out nearby cards before measuring the offset. Off-screen cards keep their lazy layout.
+  const nearby=[];
+  if(matchMedia("(min-width:820px)").matches){
+    for(let n=card;n && n.getBoundingClientRect().bottom>-2*innerHeight;n=n.previousElementSibling)nearby.push(n);
+    for(const n of nearby)n.style.contentVisibility="visible";
+  }
+  const rect=card.getBoundingClientRect();
+  const delta=rect.top-edge-Math.max(saved.offset,1-rect.height);
+  if(Math.abs(delta)>0.5)window.scrollBy({top:delta,behavior:"instant"});
+  if(nearby.length)requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    for(const n of nearby)n.style.removeProperty("content-visibility");
+  }));
+}
+
 document.getElementById("viewBtn").addEventListener("click", () => {
   if(!commitOpenNeedEditors())return;
+  if(viewMode==="card")rememberSwitchCardPosition();
   const vm = (viewMode === "table") ? "card" : "table";   // 一顆按鈕:在卡片/表格之間切換
   editMode = false; saveEditMode();     // 切換檢視一律恢復正常模式
   exitSelectMode();                      // 並退出卡片多選(避免刪除列殘留浮在表格上)
@@ -8023,6 +8065,7 @@ document.getElementById("viewBtn").addEventListener("click", () => {
   if (typeof closeDetail === "function") closeDetail();
   tableWrap.classList.remove("gen-open");        // 關閉表格的類別/連結浮層,避免懸浮殘留
   setViewMode(vm);
+  if(vm==="card")restoreSwitchCardPosition();
 });
 
 // ---- 展開聚焦切換:立體(關) vs 立體+暗化其他列(開);純本機記憶,實驗用 ----
@@ -8565,6 +8608,7 @@ window.addEventListener("resize", function(){ requestAnimationFrame(function(){ 
 let homeTableAtOrigin=false;
 function openList(cat){
   if(!commitOpenNeedEditors())return false;
+  switchCardPosition=null;
   closeSearchHelp();
   listCounter.firstPage(); // A fresh list navigation starts at the first count page.
   exitSelectMode();
