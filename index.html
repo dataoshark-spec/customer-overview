@@ -1217,7 +1217,7 @@
   .opt-menu > *{flex-shrink:0;}
   .opt-menu.opens-up{top:auto;bottom:calc(100% + 6px);}
   .opt-menu.scroll-footer > .opt-add{position:static;}
-  #pnumMenu,#sharedMenu{left:auto;right:0;}                                        /* 靠右欄位的下拉需留在視窗內 */
+  #pnumMenu,#sharedMenu,#lineMenu{left:auto;right:0;}
   .opt-menu .opt-add{margin:0 -6px;padding:9px 15px;border-radius:0 0 12px 12px;} /* 底部圓角補滿,不露底 */
   .pk-num .opt-menu{left:auto;right:0;}
   .opt-line{display:flex;align-items:center;gap:8px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
@@ -3000,7 +3000,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.11.29K";
+const APP_VERSION = "2026.11.29L";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -9601,19 +9601,36 @@ function optList(key,options=customOpts,records=items,order=optOrder){
 function sizeFormOptionMenu(sel){
   const menu=sel.querySelector(".opt-menu");
   const anchor=sel.getBoundingClientRect();
-  const body=sel.closest(".modal-body").getBoundingClientRect();
+  const scroller=sel.closest(".modal-body");
+  const body=scroller.getBoundingClientRect();
   const viewport=window.visualViewport;
   const top=Math.max(body.top,viewport?.offsetTop ?? 0);
   const bottom=Math.min(body.bottom,viewport ? viewport.offsetTop+viewport.height : innerHeight);
   const gap=6;
+  // Account for the form scrollbar and the visible viewport when zoomed.
+  const left=Math.max(body.left+scroller.clientLeft,viewport?.offsetLeft ?? 0)+gap;
+  const right=Math.min(body.left+scroller.clientLeft+scroller.clientWidth,viewport ? viewport.offsetLeft+viewport.width : innerWidth)-gap;
+  menu.style.removeProperty("translate");
+  menu.style.removeProperty("width");
+  menu.style.removeProperty("min-width");
+  const limit=Math.max(0,right-left);
+  if(menu.offsetWidth>limit){
+    menu.style.minWidth="0";
+    menu.style.width=limit+"px";
+  }
+  const rect=menu.getBoundingClientRect();
+  const shift=Math.max(left,Math.min(rect.left,right-rect.width))-rect.left;
+  if(shift) menu.style.translate=shift+"px 0";
   const below=Math.max(0,Math.floor(bottom-anchor.bottom-gap));
   const above=Math.max(0,Math.floor(anchor.top-top-gap));
   const natural=menu.scrollHeight+menu.offsetHeight-menu.clientHeight;
-  const up=below<natural && above>below;
+  const footer=menu.querySelector(".opt-add");
+  // Prefer down when there is room for the footer and about two option rows.
+  const usable=Math.min(natural,(footer?.offsetHeight || 0)+100);
+  const up=below<usable && above>below;
   const available=up ? above : below;
   menu.classList.toggle("opens-up",up);
   menu.style.maxHeight=available+"px";
-  const footer=menu.querySelector(".opt-add");
 
   // With the keyboard open the anchor itself can sit outside the visible area.
   // If neither side fits the input and its action, let the menu overlap the anchor.
