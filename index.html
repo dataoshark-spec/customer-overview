@@ -2997,7 +2997,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.11.29C";
+const APP_VERSION = "2026.11.29D";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -4010,7 +4010,7 @@ function trowHTML(d, fields = visibleTableFields()){
       default: return optCell(f,f.toLowerCase());
     }
   }).join("");
-  return `<tr data-id="${esc(d.id)}"${statusColorRowAttrs(d)}${_trCls.trim() ? ` class="${_trCls.trim()}"` : ""}>${rowCells}${delCell}</tr>`;
+  return `<tr data-id="${esc(d.id)}"${statusColorRowAttrs(d,true)}${_trCls.trim() ? ` class="${_trCls.trim()}"` : ""}>${rowCells}${delCell}</tr>`;
 }
 // Compare the complete intended markup. If an editor or another feature touched
 // the rendered contents, rebuild normally even when the saved values match.
@@ -9236,10 +9236,11 @@ function statusReadableText(original,backgrounds,opacity=1){
   const chosen=options[0];
   return {color:chosen?"rgb("+chosen.color.map(n=>n.toFixed(3)).join(",")+")":null,opacity:1};
 }
-function statusTextColors(value){
+function statusTextColors(value, tableRow=false){
   const root=getComputedStyle(document.documentElement),keys=["--card","--ink","--ink-soft","--text-faint","--accent-deep","--card-budget-ink"];
   const mode=value.textMode||"auto";
-  const colors=keys.map(key=>root.getPropertyValue(key).trim()),cacheKey=[value.hex,value.alpha,mode,...colors].join("|");
+  const darkRow=tableRow && document.documentElement.dataset.theme==="dark";
+  const colors=keys.map(key=>root.getPropertyValue(key).trim()),cacheKey=[value.hex,value.alpha,mode,darkRow,...colors].join("|");
   if(statusTextColorCache.has(cacheKey))return statusTextColorCache.get(cacheKey);
   const [card,ink,soft,faint,accent,budgetInk]=colors.map(statusColorRGB),pure=statusColorRGB(value.hex);
   const background=statusColorMix(pure,card,value.alpha/100);
@@ -9257,7 +9258,9 @@ function statusTextColors(value){
   result["--status-badge-opacity"]=String(badge.opacity);
   // Auto retains the existing adaptive palette; explicit choices override text only.
   if(mode==="black"||mode==="white"){
-    for(const key of ["ink","soft","faint","accent","badge"])result["--status-"+key]=mode==="white"?"#ffffff":"#000000";
+    const blackTooDark=darkRow && mode==="black" && statusColorContrast([0,0,0],background)<4.5;
+    const displayed=mode==="white"||blackTooDark?"#ffffff":"#000000";
+    for(const key of ["ink","soft","faint","accent","badge"])result["--status-"+key]=displayed;
     result["--status-badge-opacity"]="1";
   }
   result["--card-budget-surface"]=surfaces.some(bg=>statusColorContrast(budgetInk,bg)<4.5)?"#dbe5ef":"transparent";
@@ -9268,16 +9271,16 @@ function statusTextColors(value){
   statusTextColorCache.set(cacheKey,result);return result;
 }
 function hasStatusColorStyle(value){return !!(value&&(value.alpha||value.textMode==="black"||value.textMode==="white"));}
-function statusColorRowAttrs(d){
+function statusColorRowAttrs(d, tableRow=false){
   const value=statusColorFor(fieldPrimary(d,"status"));
-  return hasStatusColorStyle(value) ? ' data-status-tint="1" style="'+Object.entries(statusTextColors(value)).map(([key,v])=>key+":"+v).join(";")+'"' : "";
+  return hasStatusColorStyle(value) ? ' data-status-tint="1" style="'+Object.entries(statusTextColors(value,tableRow)).map(([key,v])=>key+":"+v).join(";")+'"' : "";
 }
 function paintStatusColorRows(){
   const map=new Map(items.map(it=>[String(it.id),it]));
   document.querySelectorAll("tr[data-id], #cards > .card[data-id]").forEach(row=>{
     const item=map.get(row.dataset.id), value=item&&statusColorFor(fieldPrimary(item,"status"));
     row.toggleAttribute("data-status-tint",hasStatusColorStyle(value));
-    if(hasStatusColorStyle(value)){for(const [key,v] of Object.entries(statusTextColors(value)))row.style.setProperty(key,v);}
+    if(hasStatusColorStyle(value)){for(const [key,v] of Object.entries(statusTextColors(value,row.tagName==="TR")))row.style.setProperty(key,v);}
     else {for(const key of STATUS_ROW_STYLE_KEYS)row.style.removeProperty(key);}
   });
   document.querySelectorAll("[data-status-color]").forEach(button=>{
@@ -9345,7 +9348,7 @@ function updateStatusColorPanel(forcePercent=false){
   statusColorPanel.querySelector('input[type="color"]').value=value.hex;
   const preview=statusColorPanel.querySelector(".tint-preview");
   preview.style.background=statusColorBackground(value);
-  preview.style.color=statusTextColors(value)["--status-ink"];
+  preview.style.color=statusTextColors(value,true)["--status-ink"];
   statusColorPanel.querySelectorAll("[data-pure]").forEach(b=>b.classList.toggle("on",b.dataset.pure===value.hex.toLowerCase()));
   statusColorPanel.querySelectorAll("[data-level]").forEach(b=>b.classList.toggle("on",Number(b.dataset.level)===value.alpha));
   statusColorPanel.querySelectorAll("[data-text-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.textMode===(value.textMode||"auto"))));
