@@ -1687,6 +1687,13 @@
 #cards > .card[data-status-tint] .badge{color:var(--status-badge);opacity:var(--status-badge-opacity)}
 /* Keep hover/selected surfaces separated without reducing the option hit areas. */
 #statusMenu{gap:0}
+.status-menu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 5px 9px}
+.status-menu-head strong{font-size:17px;line-height:1.4}
+.status-menu-head button{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink-soft);cursor:pointer;font-family:inherit;font-size:26px;font-weight:500;line-height:1}
+.status-menu-head+.cselect-opt.topt-empty,.status-color-line>.cselect-opt.sel{background:var(--surface-2)}
+.status-color-line>.cselect-opt{justify-content:flex-start;gap:6px}
+.status-color-line>.cselect-opt>.opt-txt{flex:0 1 auto}
+.status-selected-check{flex:none;color:var(--ink-soft)}
 #statusMenu>.topt-empty,#toptmenu:has(>.status-color-line)>.topt-empty{margin:3px 4px;width:calc(100% - 8px)}
 #statusMenu>.opt-add,#toptmenu:has(>.status-color-line)>.opt-add{margin-top:4px}
 .status-color-line{gap:3px;position:relative;padding:3px 4px}
@@ -3009,7 +3016,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.01J";
+const APP_VERSION = "2026.12.02A";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -3851,7 +3858,9 @@ function canRemoveRecordOption(key, value){
   toast("已移除的"+(key==="line"?"LINE":key==="source"?"來源":"共有")+"已達 500 個"); return false;
 }
 function buildOptMenuHTML(optKey, curArr, multi, emptyOn, curSingle){
-  return `<button type="button" class="cselect-opt topt-empty${emptyOn?" sel":""}" data-v="">－</button>`
+  const statusMenu = optKey === "status" && !multi;
+  const header = statusMenu ? '<div class="status-menu-head"><strong>狀態</strong><button type="button" data-close-status-menu aria-label="關閉選單">×</button></div>' : "";
+  return header + `<button type="button" class="cselect-opt topt-empty${emptyOn?" sel":""}" data-v=""${statusMenu ? ' aria-label="清空這筆狀態" aria-pressed="'+emptyOn+'"' : ""}>${statusMenu?"—":"－"}</button>`
     + optList(optKey).map(v => {
       if (optKey === "status" && !multi) return buildStatusColorMenuRow(v, curSingle);
       return namedOptionRow(buildOptMenuRowHTML(v,{multi,curArr,curSingle,optKey}),optKey,v);
@@ -7220,7 +7229,8 @@ function toptMenuSyncIdx(){
 }
 function onToptMenuKey(e){
   if (e.target.closest("[data-rename-option],.opt-del,#optionDeleteDialog,#optionRenameDialog")) return;
-  if (e.target.closest("#tint-panel") || e.target.closest("[data-status-color]")) return;
+  if (e.target.closest("#tint-panel,[data-status-color]")) return;
+  if (e.target.closest("[data-close-status-menu]") && (e.key==="Enter" || e.key===" ")) return;
   if (!toptmenu.classList.contains("show")) return;
   if (e.target.closest(".opt-add")) return;
   const opts = toptMenuOpts();
@@ -7454,6 +7464,9 @@ function setOptValue(v, opts, previousOpts){
   if (multi) renderToptMenu();
 }
 toptmenu.addEventListener("click", e => {
+  if (e.target.closest("[data-close-status-menu]")){
+    e.stopPropagation(); const trigger=toptTrigger; closeOptMenu(); trigger?.focus({preventScroll:true}); return;
+  }
   const rename=e.target.closest("[data-rename-option]");
   if(rename){
     e.stopPropagation();
@@ -9314,7 +9327,7 @@ function paintStatusColorRows(){
 }
 function buildStatusColorMenuRow(v,curSingle){
   const value=statusColorFor(v), on=v===curSingle, label=esc(optionDisplayName("status",v));
-  return '<div class="opt-line opt-rename-row status-color-line'+(on?' sel':'')+'" data-v="'+esc(v)+'"><span class="opt-drag" aria-label="拖曳排序">☰</span><button type="button" aria-keyshortcuts="F2" class="cselect-opt'+(on?' sel':'')+'" data-v="'+esc(v)+'"><span class="opt-txt">'+label+'</span></button><button type="button" class="status-color-button" data-status-color="'+esc(v)+'" title="'+label+'・細部調整" aria-label="'+label+'・細部調整"><span class="status-color-dot'+(!value||!value.alpha?' none':'')+'" style="--dot:'+(value?.hex||'#64748b')+'"></span></button>'+renameOptionButton("status",v)+deleteOptionButton("status",v)+'</div>';
+  return '<div class="opt-line opt-rename-row status-color-line'+(on?' sel':'')+'" data-v="'+esc(v)+'"><span class="opt-drag" aria-label="拖曳排序">☰</span><button type="button" aria-keyshortcuts="F2" class="cselect-opt'+(on?' sel':'')+'" data-v="'+esc(v)+'" aria-pressed="'+on+'"><span class="opt-txt">'+label+'</span>'+(on?'<span class="status-selected-check" aria-hidden="true">✓</span>':'')+'</button><button type="button" class="status-color-button" data-status-color="'+esc(v)+'" title="'+label+'・細部調整" aria-label="'+label+'・細部調整"><span class="status-color-dot'+(!value||!value.alpha?' none':'')+'" style="--dot:'+(value?.hex||'#64748b')+'"></span></button>'+renameOptionButton("status",v)+deleteOptionButton("status",v)+'</div>';
 }
 const statusColorPanel=document.createElement("section");
 statusColorPanel.id="tint-panel";
@@ -9709,6 +9722,9 @@ function makeOptSel(key, emptyLabel, multi){
     document.querySelectorAll(".opt-sel.open").forEach(x => x.classList.remove("open")); closeCatSel();
     if (!was){ menu.classList.remove("opt-editing"); sel.classList.add("open"); renderMenu(); menu.scrollTop=0; } });
   menu.addEventListener("click", e => {
+    if(e.target.closest("[data-close-status-menu]")){
+      e.stopPropagation(); closeStatusColor(); sel.classList.remove("open"); btn.focus({preventScroll:true}); return;
+    }
     const rename=e.target.closest("[data-rename-option]");
     if(rename){
       e.stopPropagation();sel.classList.remove("open");
