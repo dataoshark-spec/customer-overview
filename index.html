@@ -1865,6 +1865,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 #tablePickerShade,.mobile-picker-head,#tint-panel [data-close-tint]{display:none}
 @media(max-width:819px){
   body:has(:is(#catmenu,#toptmenu).show) #tablePickerShade{display:block;position:fixed;inset:0;background:#10192366;z-index:209;touch-action:none}
+  :is(#catmenu,#toptmenu,#tint-panel.table-tint,#optionDeleteDialog,#optionRenameDialog,#tint-palette-dialog){touch-action:pan-y pinch-zoom;overscroll-behavior-x:contain}
   body:has(#tint-panel.table-tint) #tablePickerShade{z-index:449}
   body:has(#tint-panel.table-tint) #toptmenu.show{visibility:hidden}
   :is(#catmenu,#toptmenu).show,#tint-panel.table-tint{
@@ -3056,7 +3057,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02G";
+const APP_VERSION = "2026.12.02H";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -11381,6 +11382,19 @@ document.addEventListener("pointercancel", endCatDrag);
   const RATIO = 1.5;    // 水平位移須明顯大於垂直(避免和上下捲動衝突)
   const T_MAX = 800;    // 手勢最長時間(ms)
   let sx = 0, sy = 0, st = 0, track = false, skip = false, detailWasOpen = false;
+  let picker = null, finger = null;
+
+  function mobilePicker(){
+    if (!matchMedia("(max-width:819px)").matches) return null;
+    const dialog = document.querySelector("dialog[open]");
+    if (dialog) return dialog.matches("#tint-palette-dialog,#optionRenameDialog,#optionDeleteDialog") ? dialog : null;
+    return document.querySelector("#tint-panel.table-tint") || document.querySelector("#catmenu.show,#toptmenu.show");
+  }
+  function dismissPicker(layer){
+    if (layer.matches("#tint-panel")) closeStatusColor(true);
+    else if (layer.matches("dialog")) layer.querySelector("#optionRenameCancel,[data-cancel]")?.click();
+    else dismissTablePicker();
+  }
 
   function overlayOpen(){
     return statusHideDialog.open || discreetDialog.open || modalBg.classList.contains("open")
@@ -11419,6 +11433,18 @@ document.addEventListener("pointercancel", endCatDrag);
   }
 
   document.addEventListener("touchstart", function(e){
+    picker = mobilePicker();
+    if (picker){
+      track = false;
+      finger = null;
+      const target = e.target;
+      if (e.touches.length !== 1 || !picker.contains(target) ||
+          target.closest("input,textarea,select,[contenteditable=true],[role=slider],.clcp-sv,.opt-drag")) return;
+      const touch = e.touches[0];
+      finger = touch.identifier;
+      sx = touch.clientX; sy = touch.clientY; st = Date.now();
+      return;
+    }
     if(document.querySelector("#optionRenameDialog[open]")){track=false;return;}
     if(e.target.closest("#tint-panel")){track=false;return;}
     if(e.target.closest(".need-order-handle,.need-order-menu")||needOrderBusy){track=false;return;}
@@ -11435,7 +11461,29 @@ document.addEventListener("pointercancel", endCatDrag);
     if (_cb && _cb.classList.contains("open")) skip = true;   // 日曆開啟時不攔手勢(日曆有自己的取消/點外關閉)
   }, { passive: true });
 
+  document.addEventListener("touchmove", function(e){
+    if (!picker || finger === null) return;
+    const touch = e.touches[0];
+    if (e.touches.length !== 1 || touch.identifier !== finger ||
+        (Math.abs(touch.clientY-sy) > 12 && Math.abs(touch.clientY-sy) > Math.abs(touch.clientX-sx))) finger = null;
+  }, {passive:true});
+  document.addEventListener("touchcancel", function(){
+    picker = null; finger = null; track = false;
+  }, {passive:true});
   document.addEventListener("touchend", function(e){
+    if (picker){
+      const layer = picker, id = finger;
+      picker = null; finger = null;
+      const touch = e.changedTouches[0];
+      if (!touch || touch.identifier !== id || e.touches.length || mobilePicker() !== layer ||
+          layer.__lp || Date.now()-st > T_MAX) return;
+      const dx = Math.abs(touch.clientX-sx), dy = Math.abs(touch.clientY-sy);
+      if (dx >= H_MIN && dx > dy*RATIO){
+        if (e.cancelable) e.preventDefault();
+        dismissPicker(layer);
+      }
+      return;
+    }
     if (!track){ return; }
     track = false;
     if (skip) return;
