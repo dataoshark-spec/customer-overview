@@ -1490,9 +1490,9 @@
   /* 狀態欄(A/S/C 等):表格內一律粗體;空值「—」仍由下方 empty::before 鎖 font-weight:400 */
   .tcell[data-field="status"],.topt-trigger[data-field="status"]{font-weight:700;}
   /* Center the actual option box, independent of the loaded font's baseline. */
-  .tcell:is([data-field="status"],[data-field="area"]),
-  .topt-trigger:is([data-field="status"],[data-field="area"]){display:flex;align-items:center;justify-content:center;}
-  .topt-trigger:is([data-field="status"],[data-field="area"]) .topt-label{display:flex;align-items:center;justify-content:center;min-width:0;}
+  .tcell[data-optkey],
+  .topt-trigger[data-optkey]{display:flex;align-items:center;justify-content:center;}
+  .topt-trigger[data-optkey] .topt-label{display:flex;align-items:center;justify-content:center;min-width:0;}
   .topt-label:empty::before{content:"—";}
   /* 空白輸入欄一律顯示「—」佔位:正常/編輯兩種模式、全欄位一致(選單類已由 .topt-label 處理) */
   .tcell:empty::before{content:"—";transition:opacity .12s;}
@@ -3000,7 +3000,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.01A";
+const APP_VERSION = "2026.12.01B";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
