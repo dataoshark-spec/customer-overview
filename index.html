@@ -1745,18 +1745,19 @@
 .tint-text-modes button:last-child{border-radius:0 8px 8px 0}
 .tint-text-modes button:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-3px}
 .tint-text-modes button[aria-pressed="true"]{background:var(--accent-tint);color:var(--accent-deep);z-index:1;border-color:var(--accent);font-weight:700}
-.tint-preview{display:grid;grid-template-columns:36px minmax(0,1fr) 42px 38px 74px;align-items:center;min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:11px;font-size:.85rem;line-height:22px;margin:0 0 22px;text-align:center;overflow:hidden}
+.tint-preview{display:flex;align-items:center;justify-content:space-between;column-gap:4px;min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:11px;font-size:.85rem;line-height:22px;margin:0 0 22px;text-align:center;overflow:hidden}
 .tint-preview>*{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tint-preview-status{display:flex;align-items:center;justify-content:center;gap:5px}
+.tint-preview-status{display:flex;align-items:center;text-align:start}
 .tint-preview-status span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.tint-preview .tint-preview-budget{text-align:right}
+.tint-preview>:nth-child(n+2){flex-shrink:0}
+.tint-preview .tint-preview-budget{text-align:end}
 .tint-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .tint-footer button{padding:11px 15px;border-radius:11px;font-family:inherit;font-size:13px;font-weight:700;border:1px solid var(--line);color:var(--ink-soft);background:var(--card);cursor:pointer}
 .tint-footer button:hover{background:var(--surface-1)}
 .tint-footer .tint-done{background:var(--accent);color:white;border-color:var(--accent);box-shadow:0 3px 8px #2b5ca81c}
 .tint-footer .tint-done:hover{background:var(--accent-deep)}
 #tint-panel button:focus-visible,.tint-hex:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-@media(max-width:370px){.tint-preview{grid-template-columns:29px minmax(0,1fr) 34px 32px 66px;padding-left:6px;padding-right:6px}}
+@media(max-width:480px){.tint-preview{padding-inline:8px}}
 @media(pointer:coarse){.tint-colors{grid-template-columns:repeat(4,1fr)}.tint-text-modes button,.tint-pure,.tint-quick button{min-height:44px}}
 @media(prefers-reduced-motion:reduce){#tint-panel *,#tint-panel .tint-range::-webkit-slider-thumb{transition:none!important}}
 
@@ -3008,7 +3009,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.01H";
+const APP_VERSION = "2026.12.01I";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
