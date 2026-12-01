@@ -1236,16 +1236,18 @@
   #catSelMenu{left:auto;min-width:min(248px,calc(100vw - 30px));right:0;}
   #catmenu:has(.opt-rename-row){max-width:min(300px,calc(100vw - 20px));}
   #ptypeMenu{left:50%;right:auto;transform:translateX(-50%);}
-  .opt-del{flex:0 0 auto;display:none;align-items:center;justify-content:center;width:28px;height:28px;padding:0;
-    font-size:0;color:transparent;border:0;border-radius:50%;background:transparent;box-shadow:none;transition:background .15s,box-shadow .15s;}
-  .opt-del::before{content:"";width:13px;height:13px;background:var(--text-faint);transition:background .15s;
-    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center/contain no-repeat;
-    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center/contain no-repeat;}
-  .opt-editing .opt-del{display:inline-flex;animation:delPop .16s ease;}
-  @keyframes delPop{from{opacity:0;transform:scale(.5);}to{opacity:1;transform:scale(1);}}
-  @media (hover:hover){ .opt-del:hover{background:#C4737B;box-shadow:0 1px 5px rgba(196,115,123,.45);} .opt-del:hover::before{background:#fff;} }
-  .opt-del:active{background:#a95961;box-shadow:0 1px 5px rgba(196,115,123,.45);transform:scale(.92);}
-  .opt-del:active::before{background:#fff;}
+  .opt-del{flex:none;padding:5px 6px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink-soft);font:inherit;font-size:.74rem;cursor:pointer;}
+  .opt-del:hover{background:var(--danger-tint);color:var(--danger);}
+  #optionDeleteDialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(360px,calc(100vw - 28px));max-height:90dvh;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);overflow:auto;}
+  #optionDeleteDialog::backdrop{background:#13232e60;}
+  #optionDeleteDialog h3{margin:0;overflow-wrap:anywhere;}
+  #optionDeleteDialog p,#optionDeleteDialog label{font-size:14px;color:var(--ink-soft);}
+  #optionDeleteDialog select{display:block;margin-top:6px;width:100%;border:1px solid var(--line);border-radius:8px;padding:9px;background:var(--card);color:var(--ink);font:inherit;}
+  #optionDeleteDialog footer{display:flex;gap:8px;margin-top:18px;}
+  #optionDeleteDialog footer button{flex:1;min-height:40px;border-radius:9px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit;cursor:pointer;}
+  #optionDeleteDialog [data-confirm]{background:var(--danger,#a9444d);color:white;}
+  #optionDeleteDialog [data-confirm]:disabled{opacity:.45;cursor:default;}
+  #optionDeleteDialog [role="alert"]{color:var(--danger);}
   .opt-restore{width:100%;text-align:center;font-family:inherit;font-size:.8rem;font-weight:600;color:var(--accent-deep);background:var(--surface-1);border:0;border-top:1px solid var(--line);padding:9px;cursor:pointer;}
   .opt-restore:active{background:var(--surface-2);}
   .opt-add{display:flex;flex-direction:column;gap:7px;padding:9px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--card);}
@@ -1697,15 +1699,14 @@
 .status-color-dot{display:block;width:18px;height:18px;border-radius:50%;background:var(--dot);border:2px solid var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--dot) 30%,var(--line));box-sizing:border-box}
 .status-color-dot.none{background:linear-gradient(135deg,transparent 43%,var(--text-faint) 44%,var(--text-faint) 55%,transparent 56%);box-shadow:0 0 0 1px var(--line)}
 .status-color-line>.opt-del{flex:none;position:static;margin-left:1px}
-#tint-panel{display:none;position:fixed;z-index:450;width:min(352px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;box-sizing:border-box;padding:22px;border:1px solid var(--line);border-radius:19px;background:var(--card);color:var(--ink);box-shadow:0 18px 50px -14px rgba(28,48,77,.25),0 3px 10px rgba(28,48,77,.05);font-family:inherit}
-#tint-panel h3{font-size:18px;letter-spacing:.01em;margin:0 0 23px;line-height:1.4;overflow-wrap:anywhere}
-#tint-panel .tint-label{font-size:12px;font-weight:600;color:var(--ink-soft);margin-bottom:11px;letter-spacing:.04em;display:flex;align-items:center;justify-content:space-between}
-.tint-colors{display:flex;gap:6px;margin:0 0 15px;justify-content:space-between}
-.tint-pure{width:32px;height:32px;flex:none;padding:4px;border:1px solid transparent;background:var(--card);border-radius:50%;cursor:pointer;transition:transform .14s,box-shadow .14s}
-.tint-pure span{display:block;width:22px;height:22px;border-radius:50%}
-.tint-pure:hover{transform:translateY(-1px)}
-.tint-pure.on{padding:3px;border:2px solid var(--tint-selected);box-shadow:0 0 0 3px color-mix(in srgb,var(--tint-selected) 8%,transparent)}
-.tint-custom-row{display:grid;grid-template-columns:auto minmax(36px,1fr) 6em;align-items:center;gap:10px;margin:0 0 25px;color:var(--ink-soft);font-size:13px}
+#tint-panel{display:none;position:fixed;z-index:450;width:min(310px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;box-sizing:border-box;padding:14px;border:1px solid var(--line);border-radius:19px;background:var(--card);color:var(--ink);box-shadow:0 18px 50px -14px rgba(28,48,77,.25),0 3px 10px rgba(28,48,77,.05);font-family:inherit}
+#tint-panel>h3{font-size:17px;line-height:1.4;margin:0 0 14px;overflow-wrap:anywhere}
+#tint-panel .tint-label{display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px;font-size:13px;color:var(--ink-soft)}
+.tint-colors{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:6px 0 12px}
+.tint-pure{display:grid;place-items:center;min-width:0;height:30px;padding:4px;border:1px solid transparent;border-radius:7px;background:transparent;cursor:pointer}
+.tint-pure.on{border-color:var(--ink-soft);background:var(--surface-2)}
+.tint-pure span{width:20px;height:20px;border-radius:50%}
+.tint-custom-row{display:grid;grid-template-columns:auto minmax(36px,1fr) 6em;align-items:center;gap:10px;margin:0 0 12px;color:var(--ink-soft);font-size:13px}
 .tint-swatch,.tint-hex{box-sizing:border-box;min-width:0;width:100%;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit}
 .tint-swatch{display:grid;padding:4px;cursor:pointer;box-shadow:0 1px 2px #1729340e}
 .tint-swatch::before{content:"";background:var(--tint-selected);border-radius:6px}
@@ -1727,33 +1728,20 @@
 #tint-palette-dialog footer {border-top:1px solid var(--line);}
 #tint-palette-dialog footer button {flex:1;min-height:36px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:10px;font:inherit;font-weight:600;cursor:pointer;}
 #tint-palette-dialog footer [data-mini-apply] {background:var(--ink);color:var(--card);border-color:var(--ink);}
-.tint-percent{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:90px;height:40px;box-sizing:border-box;padding:0 9px;border:1px solid var(--line);border-radius:10px;background:var(--surface-1);font-size:22px;font-weight:650;letter-spacing:-.025em;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
-.tint-percent-input{width:calc(var(--percent-ch,2) * 1ch);min-width:0;box-sizing:content-box;border:0;border-radius:0;padding:0;background:transparent;color:inherit;font:inherit;line-height:1.25;text-align:center;outline:none}
-.tint-percent:hover{border-color:var(--text-faint)}
-.tint-percent:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 10%,transparent)}
-.tint-percent:has([aria-invalid="true"]){border-color:#c43d3d}
-.tint-ticks{display:flex;justify-content:space-between;height:6px;margin:0 10.5px 5px;pointer-events:none}
-.tint-ticks i{display:block;width:1px;height:3px;background:var(--line)}
-.tint-ticks i:nth-child(5n+1){height:5px;background:var(--text-faint);opacity:.55}
-.tint-range{appearance:none;-webkit-appearance:none;display:block;height:28px;background:transparent;box-sizing:border-box;width:100%;margin:8px 0 0;outline:none;border:0;padding:0;cursor:pointer;touch-action:pan-y}
-.tint-range::-webkit-slider-runnable-track{height:7px;border-radius:999px;border:0;background:linear-gradient(to right,var(--tint-selected) 0%,var(--tint-selected) var(--tint-level),var(--surface-3) var(--tint-level),var(--surface-3) 100%)}
-.tint-range::-webkit-slider-thumb{-webkit-appearance:none;width:21px;height:21px;box-sizing:border-box;margin-top:-7px;border-radius:50%;background:#fff;border:3px solid var(--tint-selected);box-shadow:0 2px 5px rgba(30,47,72,.18);transition:box-shadow .14s,transform .14s}
-.tint-range:hover::-webkit-slider-thumb{box-shadow:0 0 0 5px color-mix(in srgb,var(--tint-selected) 10%,transparent),0 2px 5px rgba(30,47,72,.18)}
-.tint-range:active::-webkit-slider-thumb{transform:scale(1.08);box-shadow:0 0 0 6px color-mix(in srgb,var(--tint-selected) 13%,transparent)}
-.tint-range:focus-visible::-webkit-slider-thumb{outline:2px solid var(--accent);outline-offset:4px}
-.tint-range::-moz-range-track{height:7px;border-radius:999px;background:var(--surface-3);border:0}
-.tint-range::-moz-range-progress{height:7px;border-radius:999px;background:var(--tint-selected)}
-.tint-range::-moz-range-thumb{width:15px;height:15px;border:3px solid var(--tint-selected);border-radius:50%;background:white;box-shadow:0 2px 5px #1e2f482e}
-.tint-range-hint{display:flex;justify-content:space-between;color:var(--text-faint);font-size:10px;margin:0 0 16px}
-.tint-quick{display:flex;padding:4px;gap:4px;border-radius:11px;background:var(--surface-2);margin:0 0 24px}
-.tint-quick button{font:12px inherit;flex:1;padding:7px 3px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink-soft);cursor:pointer}
-.tint-quick button:hover{background:var(--card)}
-.tint-quick button.on{color:var(--accent-deep);background:var(--card);border-color:var(--line);box-shadow:0 2px 5px #1b375510;font-weight:700}
-.tint-text-modes{display:flex;gap:4px;padding:4px;border-radius:11px;background:var(--surface-2)}
+.tint-percent{display:inline-flex;align-items:center;color:var(--ink-soft);font:inherit}
+.tint-percent-input{box-sizing:content-box;width:calc(var(--percent-ch,2)*1ch);min-width:0;padding:2px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:right}
+.tint-percent-input[aria-invalid="true"]{outline:1px solid var(--danger)}
+.tint-range{display:block;width:100%;margin:4px 0;accent-color:var(--accent-deep)}
+.tint-quick{display:flex;gap:6px;margin:8px 0 12px}
+.tint-quick button{flex:1;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink-soft);font:inherit;font-size:12px;cursor:pointer}
+.tint-quick button.on{background:var(--accent);color:white}
+.tint-text-row{display:flex;align-items:center;gap:8px}
+#tint-panel .tint-text-row .tint-label{flex:none;margin:0}
+.tint-text-modes{display:flex;flex:1;min-width:0;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .tint-text-note{margin:7px 0 16px;color:var(--ink-soft);font-size:12px;line-height:1.5}
-.tint-text-modes button{flex:1;min-width:0;min-height:35px;padding:7px 3px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink-soft);font:inherit;font-size:13px;cursor:pointer}
-.tint-text-modes button:hover{background:var(--card)}
-.tint-text-modes button[aria-pressed="true"]{background:var(--card);border-color:var(--line);color:var(--accent-deep);font-weight:700;box-shadow:0 1px 3px #00000008}
+.tint-text-modes button{flex:1;min-width:0;min-height:36px;padding:4px 2px;border:0;border-inline-start:1px solid var(--line);font:inherit;font-size:13px;background:var(--card);color:var(--ink-soft);cursor:pointer}
+.tint-text-modes button:first-child{border:0}
+.tint-text-modes button[aria-pressed="true"]{background:var(--accent-tint);color:var(--accent-deep);box-shadow:inset 0 0 0 1px var(--accent);font-weight:700}
 .tint-preview{display:grid;grid-template-columns:36px minmax(0,1fr) 42px 38px 74px;align-items:center;min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:11px;font-size:.85rem;line-height:22px;margin:0 0 22px;text-align:center;overflow:hidden}
 .tint-preview>*{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tint-preview-status{display:flex;align-items:center;justify-content:center;gap:5px}
@@ -1765,9 +1753,8 @@
 .tint-footer .tint-done{background:var(--accent);color:white;border-color:var(--accent);box-shadow:0 3px 8px #2b5ca81c}
 .tint-footer .tint-done:hover{background:var(--accent-deep)}
 #tint-panel button:focus-visible,.tint-hex:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-@media(max-width:370px){#tint-panel{padding:18px}.tint-colors{gap:2px}.tint-pure{width:30px;height:30px;padding:3px}.tint-pure.on{padding:2px}}
 @media(max-width:370px){.tint-preview{grid-template-columns:29px minmax(0,1fr) 34px 32px 66px;padding-left:6px;padding-right:6px}}
-@media(pointer:coarse){.tint-text-modes button{min-height:44px}}
+@media(pointer:coarse){.tint-colors{grid-template-columns:repeat(4,1fr)}.tint-text-modes button,.tint-pure,.tint-quick button{min-height:44px}}
 @media(prefers-reduced-motion:reduce){#tint-panel *,#tint-panel .tint-range::-webkit-slider-thumb{transition:none!important}}
 
 </style>
@@ -3018,7 +3005,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.01E";
+const APP_VERSION = "2026.12.01F";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -3814,16 +3801,6 @@ function clickMultiFieldVal(cur, v, opts){
   if (a[0] === s) return toggleFieldVal(cur, v, false);
   return toggleFieldVal(cur, v, true);
 }
-function purgeOptFromItem(it, field, v){
-  if (!it || !field || v == null || v === "") return false;
-  const a = asFieldVals(it[field]);
-  const s = String(v);
-  if (!a.includes(s)) return false;
-  it[field] = toggleFieldVal(it[field], s, false);
-  if (field === "pNum" || field === "pType") it.parking = fmtParking(fieldPrimary(it, "pType"), fieldPrimary(it, "pNum"));
-  it.updatedAt = Date.now();
-  return true;
-}
 function stripOrphansFromItem(it, field, optKey){
   if (!it || !field || !optKey) return false;
   const a = fieldVals(it, field);
@@ -3837,14 +3814,17 @@ function stripOrphansFromItem(it, field, optKey){
 function renameOptionButton(key,value){
   return '<button type="button" class="opt-rename-btn" data-rename-option="'+esc(value)+'" aria-label="重新命名「'+esc(optionDisplayName(key,value))+'」">重新命名</button>';
 }
+function deleteOptionButton(key,value){
+  return '<button type="button" class="opt-del" data-delete-key="'+esc(key)+'" data-del="'+esc(value)+'" aria-label="刪除「'+esc(optionDisplayName(key,value))+'」">刪除</button>';
+}
 function namedOptionRow(option,key,value){
-  return '<div class="opt-rename-row">'+option+renameOptionButton(key,value)+'</div>';
+  return '<div class="opt-rename-row">'+option+renameOptionButton(key,value)+deleteOptionButton(key,value)+'</div>';
 }
 function buildOptMenuRowHTML(v, { multi, curArr, curSingle, optKey }){
   const on = multi ? curArr.includes(v) : v === curSingle;
   const pri = multi && on && curArr[0] === v;
   const shortcut = ' aria-keyshortcuts="F2" title="F2 重新命名"';
-  return `<button type="button" class="cselect-opt opt-line${on?" sel":""}${pri?" is-pri":""}" data-v="${esc(v)}"${shortcut}><span class="opt-drag" aria-label="拖曳排序"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><line x1="3.5" y1="5" x2="12.5" y2="5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/><line x1="3.5" y1="11" x2="12.5" y2="11"/></g></svg></span><span class="opt-txt">${esc(optionDisplayName(optKey,v))}</span>${multi&&on?(pri?`<span class="pri-pin" data-pin="1" title="目前優先顯示">優</span>`:`<span class="pri-pin is-set" data-pin="1" title="設為優先顯示">設為優先</span>`):""}${multi?`<span class="chk">✓</span>`:""}<span class="opt-del" data-del="${esc(v)}" title="刪除此選項" role="button">✕</span></button>`;
+  return `<button type="button" class="cselect-opt opt-line${on?" sel":""}${pri?" is-pri":""}" data-v="${esc(v)}"${shortcut}><span class="opt-drag" aria-label="拖曳排序"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><line x1="3.5" y1="5" x2="12.5" y2="5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/><line x1="3.5" y1="11" x2="12.5" y2="11"/></g></svg></span><span class="opt-txt">${esc(optionDisplayName(optKey,v))}</span>${multi&&on?(pri?`<span class="pri-pin" data-pin="1" title="目前優先顯示">優</span>`:`<span class="pri-pin is-set" data-pin="1" title="設為優先顯示">設為優先</span>`):""}${multi?`<span class="chk">✓</span>`:""}</button>`;
 }
 function canonicalOptionInput(key,value){
   if(key==="line")value=normalizeLineSymbols(value);
@@ -4202,7 +4182,7 @@ function isNeedExpEditing(){
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
 window.isTableBusy = function(){
   if(needOrderBusy)return true;
-  if(document.querySelector("dialog.data-dialog[open],#mark-color-dialog[open]"))return true;
+  if(document.querySelector("dialog.data-dialog[open],#optionDeleteDialog[open],#mark-color-dialog[open]"))return true;
   if (modalBg.classList.contains("open")) return true;   // 編輯/新增表單才算忙碌
   if (tselMode) return true;             // 批次刪除選取中:暫停同步重繪,選取狀態不被洗掉
   const a = document.activeElement;
@@ -7157,7 +7137,7 @@ function catMenuSyncIdx(){
 }
 function onCatMenuKey(e){
   if(e.target.closest(".opt-add") && e.key!=="Escape")return;
-  if(e.target.closest("[data-rename-option],#optionRenameDialog"))return;
+  if(e.target.closest("[data-rename-option],.opt-del,#optionDeleteDialog,#optionRenameDialog"))return;
   if (!catmenu.classList.contains("show")) return;
   const opts = catmenu.querySelectorAll(".catmenu-opt");
   if (!opts.length) return;
@@ -7235,7 +7215,7 @@ function toptMenuSyncIdx(){
   toptMenuHighlight();
 }
 function onToptMenuKey(e){
-  if (e.target.closest("[data-rename-option],#optionRenameDialog")) return;
+  if (e.target.closest("[data-rename-option],.opt-del,#optionDeleteDialog,#optionRenameDialog")) return;
   if (e.target.closest("#tint-panel") || e.target.closest("[data-status-color]")) return;
   if (!toptmenu.classList.contains("show")) return;
   if (e.target.closest(".opt-add")) return;
@@ -7482,40 +7462,6 @@ toptmenu.addEventListener("click", e => {
     });
     return;
   }
-  const del = e.target.closest(".opt-del");
-  if (del){ e.stopPropagation(); const dv = del.dataset.del;
-    if (!canRemoveRecordOption(toptKey,dv)) return;
-    const previous = DataCore.clone(customOpts);
-    customOpts[toptKey] = (customOpts[toptKey]||[]).filter(x => String(x) !== dv);
-    if (usesRecordOptions(toptKey) || DEF_OPTS[toptKey].map(String).includes(dv)){
-      customOpts.hidden[toptKey] = customOpts.hidden[toptKey] || [];
-      if (!customOpts.hidden[toptKey].map(String).includes(dv)) customOpts.hidden[toptKey].push(dv);
-    }
-    const it = tFindItem(toptTrigger);
-    let curPurged;
-    if (toptField === "status"){
-      const result = commitTablePick("status",it, it?.status, previous, dv);
-      if (result === false) return;
-      curPurged = result === "changed";
-    } else {
-      if (!saveOpts(previous)) return;
-      curPurged = it && toptField && !usesRecordOptions(toptField) && purgeOptFromItem(it, toptField, dv);
-      if (curPurged){ saveItems(); onLocalChange("data"); paintOptTrigger(toptTrigger, it, toptField); }
-    }
-    const still = items.filter(x => (usesRecordOptions(toptField) || x !== it) && fieldHas(x,toptField,dv)).length;
-    if (typeof toast === "function") toast(still ? ((usesRecordOptions(toptField) ? "已從下拉移除；" : "已從下拉移除；其他 ") + still + " 筆仍保留（灰色顯示）") : (curPurged ? "已從下拉移除並取消此列選取" : "已從下拉移除選項"));
-    const menuOpen = toptmenu.classList.contains("show");
-    const rowId = toptTrigger && toptTrigger.closest("tr") && toptTrigger.closest("tr").dataset.id;
-    const savedField = toptField;
-    const wasEditing = toptmenu.classList.contains("opt-editing");
-    if (typeof applyFilter === "function") applyFilter();
-    if (menuOpen && rowId && savedField){
-      const tr = document.querySelector('tr[data-id="' + String(rowId).replace(/\\/g,"\\\\").replace(/"/g,'\\"') + '"]');
-      const trig = tr && tr.querySelector('.topt-trigger[data-field="' + savedField + '"]');
-      if (trig){ openOptMenu(trig); if (wasEditing) toptmenu.classList.add("opt-editing"); }
-      else closeOptMenu();
-    }
-    return; }
   const pin = e.target.closest(".pri-pin");
   if (pin){ e.stopPropagation(); const row = pin.closest(".cselect-opt"); if (row) setOptValue(row.dataset.v, true); return; }
   const add = e.target.closest(".opt-add");
@@ -9364,7 +9310,7 @@ function paintStatusColorRows(){
 }
 function buildStatusColorMenuRow(v,curSingle){
   const value=statusColorFor(v), on=v===curSingle, label=esc(optionDisplayName("status",v));
-  return '<div class="opt-line opt-rename-row status-color-line'+(on?' sel':'')+'" data-v="'+esc(v)+'"><span class="opt-drag" aria-label="拖曳排序">☰</span><button type="button" aria-keyshortcuts="F2" class="cselect-opt'+(on?' sel':'')+'" data-v="'+esc(v)+'"><span class="opt-txt">'+label+'</span></button><button type="button" class="status-color-button" data-status-color="'+esc(v)+'" title="調整 '+label+' 的底色" aria-label="調整 '+label+' 的底色"><span class="status-color-dot'+(!value||!value.alpha?' none':'')+'" style="--dot:'+(value?.hex||'#64748b')+'"></span></button>'+renameOptionButton("status",v)+'<span class="opt-del" data-del="'+esc(v)+'" title="刪除此選項" role="button">✕</span></div>';
+  return '<div class="opt-line opt-rename-row status-color-line'+(on?' sel':'')+'" data-v="'+esc(v)+'"><span class="opt-drag" aria-label="拖曳排序">☰</span><button type="button" aria-keyshortcuts="F2" class="cselect-opt'+(on?' sel':'')+'" data-v="'+esc(v)+'"><span class="opt-txt">'+label+'</span></button><button type="button" class="status-color-button" data-status-color="'+esc(v)+'" title="調整 '+label+' 的底色" aria-label="調整 '+label+' 的底色"><span class="status-color-dot'+(!value||!value.alpha?' none':'')+'" style="--dot:'+(value?.hex||'#64748b')+'"></span></button>'+renameOptionButton("status",v)+deleteOptionButton("status",v)+'</div>';
 }
 const statusColorPanel=document.createElement("section");
 statusColorPanel.id="tint-panel";
@@ -9414,7 +9360,7 @@ function updateStatusColorPanel(forcePercent=false){
   if(!statusColorDraft)return;
   const value=statusColorDraft.value;
   statusColorPanel.style.setProperty("--tint-selected",value.hex);
-  statusColorPanel.style.setProperty("--tint-level",value.alpha+"%");
+
   const percent=statusColorPanel.querySelector(".tint-percent-input");
   if(forcePercent||document.activeElement!==percent){percent.value=value.alpha;percent.setCustomValidity("");percent.removeAttribute("aria-invalid");}
   fitStatusColorPercent(percent);
@@ -9434,7 +9380,7 @@ function openStatusColor(name,anchor){
   statusColorAnchor=anchor;
   statusColorDraft={name,value:{...(statusColorFor(name,false)||{hex:"#7c3aed",alpha:15})}};
   const value=statusColorDraft.value;
-  statusColorPanel.innerHTML='<h3>'+esc(optionDisplayName("status",name))+' 的底色</h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><div class="tint-custom-row"><label for="tint-hex">自訂顏色</label><button type="button" class="tint-swatch" aria-label="自訂狀態底色" aria-haspopup="dialog" aria-expanded="false"></button><input id="tint-hex" class="tint-hex" aria-label="狀態底色 HEX 色號" maxlength="7" spellcheck="false" autocomplete="off"></div><div class="tint-label"><label for="tint-range">底色濃度</label><label class="tint-percent"><input class="tint-percent-input" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="底色濃度百分比"><span aria-hidden="true">%</span></label></div><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" list="tint-stops" aria-label="底色濃度"><datalist id="tint-stops">'+Array.from({length:21},(_,i)=>'<option value="'+i*5+'"></option>').join('')+'</datalist><div class="tint-ticks" aria-hidden="true">'+'<i></i>'.repeat(21)+'</div><div class="tint-range-hint"><span>0% 無底色</span><span>100% 純色</span></div><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="tint-text-note"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div><p class="tint-text-note" id="tint-text-note">同狀態的物件整列套用此文字顏色，優先於各欄字色。</p><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" class="tint-done">完成</button></div>';
+  statusColorPanel.innerHTML='<h3>'+esc(optionDisplayName("status",name))+' 的底色</h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><div class="tint-custom-row"><label for="tint-hex">自訂顏色</label><button type="button" class="tint-swatch" aria-label="自訂狀態底色" aria-haspopup="dialog" aria-expanded="false"></button><input id="tint-hex" class="tint-hex" aria-label="狀態底色 HEX 色號" maxlength="7" spellcheck="false" autocomplete="off"></div><div class="tint-label"><label for="tint-range">底色濃度</label><label class="tint-percent"><input class="tint-percent-input" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="底色濃度百分比"><span aria-hidden="true">%</span></label></div><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" aria-label="底色濃度"><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-text-row"><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="tint-text-note"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div></div><p class="tint-text-note" id="tint-text-note">同狀態的物件整列套用此文字顏色，優先於各欄字色。</p><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" class="tint-done">完成</button></div>';
   statusColorPanel.style.display="block";
   setStatusDraftHex(value.hex);
   updateStatusColorPanel();
@@ -9765,26 +9711,6 @@ function makeOptSel(key, emptyLabel, multi){
       openOptionRenameDialog(key,rename.dataset.renameOption,()=>btn.focus({preventScroll:true}));
       return;
     }
-    const del = e.target.closest(".opt-del");
-    if (del){ e.stopPropagation(); const dv = del.dataset.del;
-      if (!canRemoveRecordOption(key,dv)) return;
-      const previous = DataCore.clone(customOpts);
-      customOpts[key] = (customOpts[key]||[]).filter(x => String(x) !== dv);
-      if (usesRecordOptions(key) || DEF_OPTS[key].map(String).includes(dv)){
-        customOpts.hidden[key] = customOpts.hidden[key] || [];
-        if (!customOpts.hidden[key].map(String).includes(dv)) customOpts.hidden[key].push(dv);
-      }
-      if (!saveOpts(previous)) return;
-      if (vals.includes(String(dv))){ if (!usesRecordOptions(key)) vals = asFieldVals(toggleFieldVal(vals, dv, false)); show(); }
-      const still = items.filter(it => {
-        const f = ({area:"area",rooms:"rooms",ptype:"pType",pnum:"pNum",status:"status",source:"source",shared:"shared",line:"line"})[key];
-        return f && fieldHas(it,f,dv);
-      }).length;
-      if (typeof toast === "function") toast(still ? ((usesRecordOptions(key) ? "已從下拉移除；" : "已從下拉移除；其他 ") + still + " 筆仍保留（灰色顯示）") : "已從下拉移除選項");
-      renderMenu();
-      saveFormDraft();
-      if (typeof applyFilter === "function") applyFilter();
-      return; }
     const pin = e.target.closest(".pri-pin");
     if (pin && multi){ e.stopPropagation(); const row = pin.closest(".cselect-opt"); if (row){ setFromUser(toggleFieldVal(vals, row.dataset.v, true)); renderMenu(); } return; }
     const add = e.target.closest(".opt-add");
@@ -10665,7 +10591,7 @@ function tabModeToggleAllowed(){
 }
 document.addEventListener("keydown", e => {
   if (e.key !== "Tab") return;
-  if (e.target.closest?.("#columnTextDialog,#mark-color-dialog")) return;
+  if (e.target.closest?.("#columnTextDialog,#mark-color-dialog,#optionDeleteDialog")) return;
   if(needOrderBusy&&e.target.closest(".need-order-menu"))return;
   if (!e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && tabModeToggleAllowed()){
     e.preventDefault();
@@ -10677,7 +10603,7 @@ document.addEventListener("keydown", e => {
   trapFocusKey(e, tabTrapTarget());       // Shift+TAB / 浮層內:維持原本的欄位切換
 }, true);
 document.addEventListener("keydown", e => {
-  if (statusHideDialog.open || discreetDialog.open || e.target.closest?.("#columnTextDialog,#mark-color-dialog")) return;
+  if (statusHideDialog.open || discreetDialog.open || e.target.closest?.("#columnTextDialog,#mark-color-dialog,#optionDeleteDialog")) return;
   if (e.key === "Enter" && confirmBg.classList.contains("open")){ e.preventDefault(); document.getElementById("confirmOk").click(); return; }
   if (e.key === "Tab") return;   // Tab 已由 capture 階段 trapFocusKey 處理
   if (e.key !== "Escape") return;
@@ -11277,28 +11203,7 @@ catListEl.addEventListener("click", e => {
   if (!del) return;
   const item = e.target.closest(".cat-item");
   const key = item.dataset.key;
-  const n = catCount(key);
-  askConfirm(
-    `刪除類別「${optionDisplayName("cat",key)}」？`,
-    n > 0 ? `該類別的 ${n} 筆需求會變成未分類，仍可在「全部」中找到。` : "",
-    () => {
-      const ts = Date.now();
-      items.forEach(it => {
-        const vals = fieldVals(it, "cat");
-        if (!vals.includes(key)) return;
-        it.cat = packFieldVals(vals.filter(v => v !== key));
-        it.updatedAt = ts;
-      });
-      if (colFilter.cat){ colFilter.cat.delete(key); if (!colFilter.cat.size) colFilter.cat = null; }
-      saveItems();
-      cats = cats.filter(c => c.key !== key);
-      if (currentCat === key) currentCat = "";
-      refreshCategories();
-      renderCatList();
-      onLocalChange("data");
-      toast("已刪除類別");
-    }
-  );
+  openOptionDelete("cat",key,del);
 });
 
 // ---- 類別拖曳排序 ----
@@ -11767,6 +11672,133 @@ function readOptionRenameState(key){
 const RENAME_FIELDS={status:"狀態",area:"區域",cat:"類型",rooms:"房數",ptype:"車類",pnum:"車數",source:"來源",shared:"共有",line:"LINE"};
 function renameUsesAlias(key){return key!=="area"&&!usesRecordOptions(key);}
 function renameFieldCode(key){return key==="ptype"?"pType":key==="pnum"?"pNum":key;}
+// Remove the catalog entry and update the matching customer fields in one saved state.
+function optionDeletePatch(record,key,from,to){
+  const field=renameFieldCode(key);
+  const parking=field==="pType"||field==="pNum";
+  let values=fieldVals(record,field), pair;
+  if(parking){
+    pair={pType:record.pType||"",pNum:record.pNum||""};
+    if(record.pType==null&&record.pNum==null){
+      const legacy=parseParking(record.parking);
+      pair={pType:legacy.t,pNum:legacy.n?String(legacy.n):""};
+      values=asFieldVals(pair[field]);
+    }
+  }
+  if(!values.includes(from))return null;
+  const value=packFieldVals(values.map(v=>v===from?to:v).filter(Boolean));
+  if(!parking)return {[field]:value};
+  pair[field]=value;
+  return {...pair,parking:fmtParking(fieldPrimary(pair,"pType"),fieldPrimary(pair,"pNum"))};
+}
+function syncDeletedOptionDraft(key,from,to){
+  const remap=rec=>{if(rec)Object.assign(rec,optionDeletePatch(rec,key,from,to));};
+  if(modalBg.classList.contains("open")){
+    const rec=buildFormRec(), patch=optionDeletePatch(rec,key,from,to);
+    if(patch){
+      if(key==="cat")setFormCat(patch.cat);
+      else ({status:statusPick,area:areaPick,rooms:roomsPick,ptype:ptypePick,pnum:pnumPick,line:linePick,source:sourcePick,shared:sharedPick})[key].set(patch[renameFieldCode(key)]);
+    }
+    remap(formBaseRec);saveFormDraft();
+  }else{
+    const draft=loadFormDraft();
+    if(draft){remap(draft.rec||draft);remap(draft.base);try{sessionStorage.setItem(FORM_DRAFT_KEY,JSON.stringify(draft));}catch{toast("請再次確認原表單草稿");}}
+  }
+}
+function planOptionDelete(snapshot,key,from,to){
+  const {view,settings}=snapshot, stamp=Date.now(),field=renameFieldCode(key);
+  const next={...view,settings:{},items:view.items.map(record=>{
+    const patch=optionDeletePatch(record,key,from,to);
+    return patch?{...record,...patch,updatedAt:stamp}:record;
+  })};
+  if(key==="cat")next.cats=(snapshot.state.prefs.cats?view.cats:DEFAULT_CATS).filter(c=>c.key!==from);
+  else{
+    const opts=DataCore.clone(settings.opts);
+    opts[key]=(opts[key]||[]).filter(v=>String(v)!==from);
+    if(usesRecordOptions(key)||DEF_OPTS[key].map(String).includes(from))
+      opts.hidden[key]=[...new Set([...(opts.hidden[key]||[]),from])];
+    next.settings.opts=opts;
+  }
+  for(const group of ["fltorder","colFilter","optorder"]){
+    const pref=key==="line"&&group!=="optorder"?unpackLinePreference(settings[group]):settings[group];
+    const name=group==="optorder"?key:field;
+    if(!pref[name]?.includes(from))continue;
+    const list=asFieldVals(pref[name].map(v=>v===from?(group==="colFilter"?to:""):v).filter(Boolean));
+    const updated={...pref,[name]:list.length||group!=="colFilter"?list:null};
+    next.settings[group]=key==="line"&&group!=="optorder"?packLinePreference(updated):updated;
+  }
+  if(settings.optionAliases?.[key]?.["v:"+from])next.settings.optionAliases=withOptionAlias(settings.optionAliases,key,from,from);
+  if(key==="status"&&Object.hasOwn(settings.statusColors,statusColorKey(from))){
+    next.settings.statusColors={...settings.statusColors};delete next.settings.statusColors[statusColorKey(from)];
+  }
+  DataCore.settings(next.settings,true);
+  const previous={cats:snapshot.state.prefs.cats?view.cats:DEFAULT_CATS,settings};
+  if(key!=="cat")next.cats=previous.cats;
+  const result=DataCore.capture(snapshot.state,next,editActor,stamp,previous,view);
+  DataCore.validateState(result);return result;
+}
+function openOptionDelete(key,from,anchor){
+  if(document.querySelector("#optionDeleteDialog"))return;
+  let snapshot;
+  try{snapshot=readOptionRenameState(key);}catch(error){toast(error.message);return;}
+  if(!snapshot.names.includes(from)){toast("選項已變更，請重新開啟");return;}
+  const used=snapshot.view.items.filter(rec=>optionDeletePatch(rec,key,from,"")).length;
+  const draftUsed=modalBg.classList.contains("open")&&!!optionDeletePatch(buildFormRec(),key,from,"");
+  const dialog=document.createElement("dialog");
+  dialog.id="optionDeleteDialog";dialog.setAttribute("aria-labelledby","optionDeleteTitle");
+  dialog.innerHTML='<h3 id="optionDeleteTitle"></h3><p data-count></p><label>原有內容改為<select aria-label="原有內容改為"></select></label><p role="alert"></p><footer><button type="button" data-cancel>取消</button><button type="button" data-confirm>確認刪除</button></footer>';
+  dialog.querySelector("h3").textContent="刪除"+RENAME_FIELDS[key]+"「"+optionDisplayName(key,from)+"」？";
+  dialog.querySelector("[data-count]").textContent=used?"有 "+used+" 位客戶使用這個選項。":draftUsed?"目前表單已選取這個選項。":"目前沒有客戶使用這個選項。";
+  const select=dialog.querySelector("select"),ok=dialog.querySelector("[data-confirm]");
+  select.add(new Option("請選擇清空或替換",""));select.options[0].disabled=true;
+  select.add(new Option("清空這個選項",""));
+  for(const name of snapshot.names)if(name!==from)select.add(new Option(optionDisplayName(key,name),name));
+  select.selectedIndex=0;
+  dialog.querySelector("label").hidden=!(used||draftUsed);
+  ok.disabled=!!(used||draftUsed);select.onchange=()=>{ok.disabled=select.selectedIndex===0;};
+  document.body.append(dialog);
+  let saving=false;
+  dialog.addEventListener("keydown",e=>e.stopPropagation());
+  dialog.addEventListener("cancel",e=>{if(saving)e.preventDefault();});
+  dialog.addEventListener("close",()=>{dialog.remove();if(anchor?.isConnected)anchor.focus({preventScroll:true});},{once:true});
+  dialog.querySelector("[data-cancel]").onclick=()=>{if(!saving)dialog.close();};
+  ok.onclick=async()=>{
+    if(saving||ok.disabled)return;
+    saving=true;ok.disabled=true;select.disabled=true;
+    const target=select.value;
+    const verify=()=>{
+      const fresh=readOptionRenameState(key);
+      if(!DataCore.equal(fresh.state,snapshot.state)||!DataCore.equal(fresh.state,dataState)||DataCore.conflicts(fresh.state).length||needsDataPaint)
+        throw new Error("資料已變更，請取消並重新開啟選單後再確認。");
+    };
+    try{
+      verify();
+      if(key!=="cat"&&!canRemoveRecordOption(key,from))return;
+      const next=planOptionDelete(snapshot,key,from,target);
+      if(used){await CustomerRecovery.put("刪除"+RENAME_FIELDS[key]+"選項前",stateBackup(snapshot.state));verify();}
+      localStorage.setItem(DATA_V6_KEY,JSON.stringify(next));
+      if(key==="cat"&&currentCat===from)currentCat=target;
+      paintDataState(next,true);
+      syncDeletedOptionDraft(key,from,target);
+      if(catBg.classList.contains("open"))renderCatList();
+      window.scheduleSync?.();dialog.close();toast("已刪除選項"+(used?"，已更新 "+used+" 位客戶":""));
+    }catch(error){
+      dialog.querySelector('[role="alert"]').textContent=error.message||"未能儲存，請再試一次";
+    }finally{saving=false;select.disabled=false;ok.disabled=false;}
+  };
+  dialog.showModal();dialog.querySelector("[data-cancel]").focus();
+}
+
+document.addEventListener("click",event=>{
+  const button=event.target.closest(".opt-del[data-delete-key]");
+  if(!button)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  const anchor=button.closest("#toptmenu")?toptTrigger:button.closest("#catmenu")?catTrigger:
+    button.closest(".opt-sel,.cselect")?.querySelector("button");
+  closeOptMenu();closeCatMenu();closeCatSel();
+  document.querySelectorAll(".opt-sel.open").forEach(sel=>sel.classList.remove("open"));
+  openOptionDelete(button.dataset.deleteKey,button.dataset.del,anchor);
+},true);
 function contradictoryQuantity(key,raw,label){
   if(key!=="pnum"&&key!=="rooms")return false;
   const unit=key==="rooms"?"房":"(?:車位|車)";
