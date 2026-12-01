@@ -3001,7 +3001,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.01C";
+const APP_VERSION = "2026.12.01D";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -9417,7 +9417,7 @@ function openStatusColor(name,anchor){
   statusColorAnchor=anchor;
   statusColorDraft={name,value:{...(statusColorFor(name,false)||{hex:"#7c3aed",alpha:15})}};
   const value=statusColorDraft.value;
-  statusColorPanel.innerHTML='<h3>'+esc(optionDisplayName("status",name))+' 的底色</h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><label class="tint-custom-row"><span>自訂顏色</span><input aria-label="自訂純色" type="color" value="'+value.hex+'"></label><div class="tint-label"><label for="tint-range">底色濃度</label><label class="tint-percent"><input class="tint-percent-input" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="底色濃度百分比"><span aria-hidden="true">%</span></label></div><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" list="tint-stops" aria-label="底色濃度"><datalist id="tint-stops">'+Array.from({length:21},(_,i)=>'<option value="'+i*5+'"></option>').join('')+'</datalist><div class="tint-ticks" aria-hidden="true">'+'<i></i>'.repeat(21)+'</div><div class="tint-range-hint"><span>0% 無底色</span><span>100% 純色</span></div><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="tint-text-note"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div><p class="tint-text-note" id="tint-text-note">套用狀態配色時，表格的客戶名稱與客需標題會優先使用這裡的字色。</p><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" class="tint-done">完成</button></div>';
+  statusColorPanel.innerHTML='<h3>'+esc(optionDisplayName("status",name))+' 的底色</h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><label class="tint-custom-row"><span>自訂顏色</span><input aria-label="自訂純色" type="color" value="'+value.hex+'"></label><div class="tint-label"><label for="tint-range">底色濃度</label><label class="tint-percent"><input class="tint-percent-input" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="底色濃度百分比"><span aria-hidden="true">%</span></label></div><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" list="tint-stops" aria-label="底色濃度"><datalist id="tint-stops">'+Array.from({length:21},(_,i)=>'<option value="'+i*5+'"></option>').join('')+'</datalist><div class="tint-ticks" aria-hidden="true">'+'<i></i>'.repeat(21)+'</div><div class="tint-range-hint"><span>0% 無底色</span><span>100% 純色</span></div><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="tint-text-note"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div><p class="tint-text-note" id="tint-text-note">同狀態的物件整列套用此文字顏色，優先於各欄字色。</p><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" class="tint-done">完成</button></div>';
   statusColorPanel.style.display="block";
   updateStatusColorPanel();
   statusColorViewportWidth=innerWidth;
@@ -13031,13 +13031,24 @@ const mountCustomerColorPalette = (() => {
   }
   function styleRules(scope,field,settings){
     const th = scope+' th[data-field="'+field+'"]', head = th+' .th-label';
-    const body = scope+' tbody tr[data-id] '+bodyTarget(field);
-    const targets = {head,body:[body,body+' :is(span:not(.multi-dot),a,b,strong,em,s)',body+':empty::before',body+' :is(.topt-label,.tcat-label):empty::before'].join(',')};
+    const row = scope+' tbody tr[data-id]';
+    const bodyTargets = selector => {
+      const body = selector+' '+bodyTarget(field);
+      return [body,body+' :is(span:not(.multi-dot),a,b,strong,em,s)',body+':empty::before',body+' :is(.topt-label,.tcat-label):empty::before'].join(',');
+    };
+    const targets = {head,body:bodyTargets(row)};
     const bounds=settings.head.size?head+'{display:inline-block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;line-height:1.05}':'';
     return bounds+parts.map(part=>{
       const look=settings[part];
-      const css=(look.size?'font-size:'+look.size+'px!important;':'')+(look.color?'color:'+look.color+'!important;':'')+(look.weight?'font-weight:'+look.weight+'!important;':'');
-      return css?targets[part]+'{'+css+'}':'';
+      const css=(look.size?'font-size:'+look.size+'px!important;':'')+(look.weight?'font-weight:'+look.weight+'!important;':'');
+      let rule=css?targets[part]+'{'+css+'}':'';
+      if(look.color){
+        const colors=scope==='#tableWrap' && part==='body'
+          ?bodyTargets(row+':where(:not([data-status-tint]),.exp-open,.tsel-row,.history-highlight)')
+          :targets[part];
+        rule+=colors+'{color:'+look.color+'!important;}';
+      }
+      return rule;
     }).join('\n');
   }
   function paint(){
