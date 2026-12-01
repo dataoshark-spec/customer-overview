@@ -3067,7 +3067,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02K";
+const APP_VERSION = "2026.12.02L";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -13237,6 +13237,8 @@ let syncConnected = false, syncEmail = null;
 #columnTextDialog .ct-preview-label{margin:12px 0 5px;font-size:12px;color:var(--ink-soft)}
 #columnTextDialog .ct-preview{margin:0 0 16px;border:1px solid var(--line);border-radius:10px;overflow:hidden;pointer-events:none}
 #columnTextDialog .ct-preview.search-hint th:not([data-field="date"]) .th-label{color:#ffe08a}
+#tableWrap .thead-wrap th[data-field]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+
 #columnTextDialog .ct-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
 #columnTextDialog fieldset{min-width:0;margin:0;padding:10px 14px 14px;background:var(--surface-1);border:1px solid var(--line);border-radius:12px;}
 #columnTextDialog legend{padding:0 5px;font-size:14px;font-weight:700;color:var(--ink);}
@@ -13253,6 +13255,10 @@ let syncConnected = false, syncEmail = null;
 #columnTextDialog footer button{flex:1;min-width:0;min-height:40px;padding:8px 12px;border-radius:9px;text-align:center}
 #columnTextDialog .ct-error{margin:8px 0 0;color:var(--danger,var(--ink))}
 #columnTextDialog [role=alert]:empty{display:none}
+@media(max-width:480px){
+  #columnTextDialog{padding:15px;}
+  #columnTextDialog .ct-controls{grid-template-columns:1fr;}
+}
 </style>
 <dialog id="columnTextDialog" aria-labelledby="columnTextTitle">
   <header><h2 id="columnTextTitle"></h2><button type="button" class="s-btn" data-dismiss aria-label="關閉">×</button></header>
@@ -13398,7 +13404,7 @@ const mountCustomerColorPalette = (() => {
     }).join('\n');
   }
   function paint(){
-    rules.textContent='@media (min-width:820px){'+Array.from(saved,([f,s])=>styleRules('#tableWrap',f,s)).join('\n')+'}';
+    rules.textContent=Array.from(saved,([f,s])=>styleRules('#tableWrap',f,s)).join('\n');
   }
   fields.forEach(reload);paint();
   for(const part of parts){
@@ -13517,6 +13523,43 @@ const mountCustomerColorPalette = (() => {
     if(e.key===null){fields.forEach(reload);paint();return;}
     if(e.key.startsWith(keyPrefix)&&fields.includes(e.key.slice(keyPrefix.length))){reload(e.key.slice(keyPrefix.length));paint();}
   });
+  // Use the same editor for a stationary touch and a desktop right click.
+  let hold=null,consumeRelease=false;
+  function cancelHold(){
+    if(hold)clearTimeout(hold.timer);
+    hold=null;
+  }
+  function touchHeading(target){
+    if(viewMode!=='table'||tselMode||current||target.closest('.col-resize'))return null;
+    const th=target.closest('.thead-wrap th[data-field]');
+    return th&&tableWrap.contains(th)&&fields.includes(th.dataset.field)?th:null;
+  }
+  window.addEventListener('pointerdown',e=>{
+    cancelHold();consumeRelease=false;
+    if(e.pointerType!=='touch'||!e.isPrimary||e.button!==0)return;
+    const th=touchHeading(e.target);
+    if(!th)return;
+    hold={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+      cancelHold();
+      if(!th.isConnected||!th.getClientRects().length||touchHeading(th)!==th)return;
+      consumeRelease=true;
+      open(th);
+    },500)};
+  },{capture:true,passive:true});
+  window.addEventListener('pointermove',e=>{
+    if(hold&&hold.id===e.pointerId&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>8)cancelHold();
+  },{capture:true,passive:true});
+  for(const type of ['pointerup','pointercancel']){
+    window.addEventListener(type,e=>{if(hold?.id===e.pointerId)cancelHold();},{capture:true,passive:true});
+  }
+  window.addEventListener('scroll',cancelHold,{capture:true,passive:true});
+  window.addEventListener('blur',cancelHold);
+  tableWrap.addEventListener('contextmenu',e=>{
+    if((hold||consumeRelease||e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents)&&e.target.closest('.thead-wrap th[data-field]')&&!e.target.closest('.col-resize'))e.preventDefault();
+  });
+  window.addEventListener('click',e=>{
+    if(consumeRelease&&e.detail){consumeRelease=false;e.preventDefault();e.stopImmediatePropagation();}
+  },true);
   desktop.addEventListener('change',()=>{if(!desktop.matches&&dialog.open)dialog.close();});
   let pointerType='';
   tableWrap.addEventListener('pointerdown',e=>{pointerType=e.pointerType;},{capture:true,passive:true});
