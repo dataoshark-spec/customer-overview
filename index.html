@@ -1690,10 +1690,13 @@
 .status-menu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 5px 9px}
 .status-menu-head strong{font-size:17px;line-height:1.4}
 .status-menu-head button{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink-soft);cursor:pointer;font-family:inherit;font-size:26px;font-weight:500;line-height:1}
-.status-menu-head+.cselect-opt.topt-empty,.status-color-line>.cselect-opt.sel{background:var(--surface-2)}
-.status-color-line>.cselect-opt{justify-content:flex-start;gap:6px}
+.status-menu-head+.cselect-opt.topt-empty{background:var(--surface-2)}
+.status-color-line>.cselect-opt{justify-content:flex-start;gap:7px}
 .status-color-line>.cselect-opt>.opt-txt{flex:0 1 auto}
-.status-selected-check{flex:none;color:var(--ink-soft)}
+.status-color-line>.cselect-opt::before{content:"";box-sizing:border-box;flex:none;width:12px;height:12px;border:1px solid var(--ink-soft);border-radius:50%}
+.status-color-line>.cselect-opt[aria-pressed="true"]::before{border:4px solid var(--accent-deep)}
+.status-color-line>.cselect-opt.sel{background:transparent}
+@media(hover:hover){.status-color-line>.cselect-opt.sel:hover{background:var(--surface-2)}}
 #statusMenu>.topt-empty,#toptmenu:has(>.status-color-line)>.topt-empty{margin:3px 4px;width:calc(100% - 8px)}
 #statusMenu>.opt-add,#toptmenu:has(>.status-color-line)>.opt-add{margin-top:4px}
 .status-color-line{gap:3px;position:relative;padding:3px 4px}
@@ -3017,7 +3020,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02B";
+const APP_VERSION = "2026.12.02C";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -9328,7 +9331,7 @@ function paintStatusColorRows(){
 }
 function buildStatusColorMenuRow(v,curSingle){
   const value=statusColorFor(v), on=v===curSingle, label=esc(optionDisplayName("status",v));
-  return '<div class="opt-line opt-rename-row status-color-line'+(on?' sel':'')+'" data-v="'+esc(v)+'"><span class="opt-drag" aria-label="拖曳排序">☰</span><button type="button" aria-keyshortcuts="F2" class="cselect-opt'+(on?' sel':'')+'" data-v="'+esc(v)+'" aria-pressed="'+on+'"><span class="opt-txt">'+label+'</span>'+(on?'<span class="status-selected-check" aria-hidden="true">✓</span>':'')+'</button><button type="button" class="status-color-button" data-status-color="'+esc(v)+'" title="'+label+' 細部調整" aria-label="'+label+' 細部調整"><span class="status-color-dot'+(!value||!value.alpha?' none':'')+'" style="--dot:'+(value?.hex||'#64748b')+'"></span></button>'+renameOptionButton("status",v)+deleteOptionButton("status",v)+'</div>';
+  return '<div class="opt-line opt-rename-row status-color-line'+(on?' sel':'')+'" data-v="'+esc(v)+'"><span class="opt-drag" aria-label="拖曳排序">☰</span><button type="button" aria-keyshortcuts="F2" class="cselect-opt'+(on?' sel':'')+'" data-v="'+esc(v)+'" aria-pressed="'+on+'"><span class="opt-txt">'+label+'</span></button><button type="button" class="status-color-button" data-status-color="'+esc(v)+'" title="'+label+' 細部調整" aria-label="'+label+' 細部調整"><span class="status-color-dot'+(!value||!value.alpha?' none':'')+'" style="--dot:'+(value?.hex||'#64748b')+'"></span></button>'+renameOptionButton("status",v)+deleteOptionButton("status",v)+'</div>';
 }
 const statusColorPanel=document.createElement("section");
 statusColorPanel.id="tint-panel";
