@@ -1179,6 +1179,8 @@
   .visibility-dialog{position:fixed;inset:0;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(380px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 16px 50px rgba(22,34,42,.24);}
   .visibility-dialog::backdrop{background:rgba(12,20,18,.45);}
   .visibility-dialog h2{margin:0;font-size:1.1rem;}
+  .visibility-dialog header{position:sticky;top:-18px;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);padding-block:4px;margin-block:-4px 0}
+  .visibility-close{flex:none;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink-soft);font-family:inherit;font-size:22px;line-height:1;cursor:pointer}
   .visibility-dialog p{color:var(--ink-soft);font-size:.84rem;margin:8px 0;}
   .visibility-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;}
   .visibility-choices label{display:flex;align-items:center;gap:7px;min-height:36px;padding:5px 2px;cursor:pointer;}
@@ -1242,7 +1244,14 @@
   #optionDeleteDialog::backdrop{background:#13232e60;}
   #optionDeleteDialog h3{margin:0;overflow-wrap:anywhere;}
   #optionDeleteDialog p,#optionDeleteDialog label{font-size:14px;color:var(--ink-soft);}
-  #optionDeleteDialog select{display:block;margin-top:6px;width:100%;border:1px solid var(--line);border-radius:8px;padding:9px;background:var(--card);color:var(--ink);font:inherit;}
+  #optionDeleteDialog .replacement-field{margin-top:8px;color:var(--ink-soft);font-size:14px}
+  #optionDeleteDialog .cselect-btn{margin-top:6px;min-height:44px;padding-inline:12px}
+  #optionDeleteDialog .cselect-chev{width:0;height:0;border-inline:3px solid transparent;border-top:3px solid currentColor}
+  #optionDeleteDialog .cselect-btn[aria-expanded=true]{border-color:var(--accent)}
+  #optionDeleteDialog .cselect-btn[aria-expanded=true] .cselect-chev{transform:rotate(180deg)}
+  #optionDeleteDialog [role=listbox]:not([hidden]){display:grid;gap:3px;max-height:min(30dvh,248px);margin-top:5px;padding:5px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+  #optionDeleteDialog .cselect-opt{min-height:44px;overflow-wrap:anywhere}
+  #optionDeleteDialog .option-ring{pointer-events:none}
   #optionDeleteDialog footer{display:flex;gap:8px;margin-top:18px;}
   #optionDeleteDialog footer button{flex:1;min-height:40px;border-radius:9px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit;cursor:pointer;}
   #optionDeleteDialog [data-confirm]{background:var(--danger,#a9444d);color:white;}
@@ -1865,7 +1874,8 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 #tablePickerShade,.mobile-picker-head,#tint-panel [data-close-tint]{display:none}
 @media(max-width:819px){
   body:has(:is(#catmenu,#toptmenu).show) #tablePickerShade{display:block;position:fixed;inset:0;background:#10192366;z-index:209;touch-action:none}
-  :is(#catmenu,#toptmenu,#tint-panel.table-tint,#optionDeleteDialog,#optionRenameDialog,#tint-palette-dialog){touch-action:pan-y pinch-zoom;overscroll-behavior-x:contain}
+  :is(#catmenu,#toptmenu,#tint-panel.table-tint,#optionDeleteDialog,#optionRenameDialog,#tint-palette-dialog,.visibility-dialog){touch-action:pan-y pinch-zoom;overscroll-behavior-x:contain}
+  :is(#catmenu,#toptmenu,.cselect-menu)>.opt-rename-row{padding-block:3px;column-gap:5px}
   body:has(#tint-panel.table-tint) #tablePickerShade{z-index:449}
   body:has(#tint-panel.table-tint) #toptmenu.show{visibility:hidden}
   :is(#catmenu,#toptmenu).show,#tint-panel.table-tint{
@@ -2214,7 +2224,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 
   <!-- ===== Toast ===== -->
   <dialog class="visibility-dialog" id="discreetDialog" aria-labelledby="discreetTitle" aria-describedby="discreetDesc">
-    <h2 id="discreetTitle">低調模式設定</h2>
+    <header><h2 id="discreetTitle">低調模式設定</h2><button type="button" class="visibility-close" data-cancel aria-label="關閉低調模式設定">×</button></header>
     <p id="discreetDesc">勾選開啟時要隱藏的欄位</p>
     <div class="visibility-choices" id="discreetChoices"></div>
     <div class="fpanel-foot">
@@ -2223,7 +2233,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
     </div>
   </dialog>
   <dialog class="visibility-dialog" id="statusHideDialog" aria-labelledby="statusHideTitle" aria-describedby="statusHideDesc">
-    <h2 id="statusHideTitle">隱藏狀態</h2>
+    <header><h2 id="statusHideTitle">隱藏狀態</h2><button type="button" class="visibility-close" data-cancel aria-label="關閉隱藏狀態">×</button></header>
     <p id="statusHideDesc">勾選要隱藏的客戶狀態。套用後，表格和卡片都會隱藏這些客戶。</p>
     <div class="visibility-choices" id="statusHideChoices"></div>
     <div class="fpanel-foot">
@@ -3057,7 +3067,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02H";
+const APP_VERSION = "2026.12.02I";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -8163,6 +8173,7 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
   // A touch that opens a native dialog can send its release-click to a checkbox
   // under the finger. Only a new gesture may activate a dialog control.
   let suppressDialogClick = false;
+  for(const cancel of dialog.querySelectorAll(".visibility-close,.cal-cancel")) cancel.onclick=()=>dialog.close();
   dialog.addEventListener("pointerdown",() => { suppressDialogClick = false; },true);
   dialog.addEventListener("click", e => {
     if (suppressDialogClick && e.detail){
@@ -8268,7 +8279,6 @@ const discreetDialog = document.getElementById("discreetDialog");
     if (!discreet.on && !discreet.fields.length){ openDialog(); return; }
     setDiscreet(!discreet.on,discreet.fields);
   });
-  document.getElementById("discreetCancel").onclick = () => discreetDialog.close();
   document.getElementById("discreetApply").onclick = () => {
     const fields = Array.from(choices.querySelectorAll(":checked"), x => x.value);
     if (setDiscreet(discreet.on && fields.length > 0,fields)) discreetDialog.close();
@@ -8303,7 +8313,6 @@ const statusHideDialog=document.getElementById("statusHideDialog");
     if(!hiddenStatus.values.size){open();return;}
     apply(!hiddenStatus.on,hiddenStatus.values);
   });
-  document.getElementById("statusHideCancel").onclick=()=>statusHideDialog.close();
   document.getElementById("statusHideApply").onclick=()=>{
     const values=new Set([...choices.querySelectorAll(":checked")].map(input=>input.value));
     if(apply(values.size>0,values))statusHideDialog.close();
@@ -11387,11 +11396,13 @@ document.addEventListener("pointercancel", endCatDrag);
   function mobilePicker(){
     if (!matchMedia("(max-width:819px)").matches) return null;
     const dialog = document.querySelector("dialog[open]");
-    if (dialog) return dialog.matches("#tint-palette-dialog,#optionRenameDialog,#optionDeleteDialog") ? dialog : null;
+    if (dialog) return dialog.matches("#tint-palette-dialog,#optionRenameDialog,#optionDeleteDialog,.visibility-dialog") ? dialog : null;
     return document.querySelector("#tint-panel.table-tint") || document.querySelector("#catmenu.show,#toptmenu.show");
   }
   function dismissPicker(layer){
-    if (layer.matches("#tint-panel")) closeStatusColor(true);
+    const expanded=layer.matches("#optionDeleteDialog") && layer.querySelector('[aria-expanded="true"]');
+    if (expanded) expanded.click();
+    else if (layer.matches("#tint-panel")) closeStatusColor(true);
     else if (layer.matches("dialog")) layer.querySelector("#optionRenameCancel,[data-cancel]")?.click();
     else dismissTablePicker();
   }
@@ -11439,7 +11450,7 @@ document.addEventListener("pointercancel", endCatDrag);
       finger = null;
       const target = e.target;
       if (e.touches.length !== 1 || !picker.contains(target) ||
-          target.closest("input,textarea,select,[contenteditable=true],[role=slider],.clcp-sv,.opt-drag")) return;
+          target.closest("input:not(.visibility-choices input[type=checkbox]),textarea,select,[contenteditable=true],[role=slider],.clcp-sv,.opt-drag")) return;
       const touch = e.touches[0];
       finger = touch.identifier;
       sx = touch.clientX; sy = touch.clientY; st = Date.now();
@@ -11907,16 +11918,42 @@ function openOptionDelete(key,from,anchor){
   const draftUsed=modalBg.classList.contains("open")&&!!optionDeletePatch(buildFormRec(),key,from,"");
   const dialog=document.createElement("dialog");
   dialog.id="optionDeleteDialog";dialog.setAttribute("aria-labelledby","optionDeleteTitle");
-  dialog.innerHTML='<h3 id="optionDeleteTitle"></h3><p data-count></p><label>原有內容改為<select aria-label="原有內容改為"></select></label><p role="alert"></p><footer><button type="button" data-cancel>取消</button><button type="button" data-confirm>確認刪除</button></footer>';
+  dialog.innerHTML='<h3 id="optionDeleteTitle"></h3><p data-count></p><div class="replacement-field"><span id="replacementLabel">原有內容改為</span><button type="button" class="cselect-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="replacementList" aria-labelledby="replacementLabel replacementValue"><span id="replacementValue" class="cselect-txt">請選擇清空或替換</span><span class="cselect-chev" aria-hidden="true"></span></button><div id="replacementList" role="listbox" aria-labelledby="replacementLabel" hidden></div></div><p role="alert"></p><footer><button type="button" data-cancel>取消</button><button type="button" data-confirm>確認刪除</button></footer>';
   dialog.querySelector("h3").textContent="刪除"+RENAME_FIELDS[key]+"「"+optionDisplayName(key,from)+"」？";
   dialog.querySelector("[data-count]").textContent=used?"有 "+used+" 位客戶使用這個選項。":draftUsed?"目前表單已選取這個選項。":"目前沒有客戶使用這個選項。";
-  const select=dialog.querySelector("select"),ok=dialog.querySelector("[data-confirm]");
-  select.add(new Option("請選擇清空或替換",""));select.options[0].disabled=true;
-  select.add(new Option("清空這個選項",""));
-  for(const name of snapshot.names)if(name!==from)select.add(new Option(optionDisplayName(key,name),name));
-  select.selectedIndex=0;
-  dialog.querySelector("label").hidden=!(used||draftUsed);
-  ok.disabled=!!(used||draftUsed);select.onchange=()=>{ok.disabled=select.selectedIndex===0;};
+  const field=dialog.querySelector(".replacement-field"),trigger=field.querySelector("button"),list=field.querySelector("[role=listbox]"),ok=dialog.querySelector("[data-confirm]");
+  let replacement=null;
+  field.hidden=!(used||draftUsed);
+  ok.disabled=!field.hidden;
+  function toggleList(open,focus=true){
+    list.hidden=!open;
+    trigger.setAttribute("aria-expanded",String(open));
+    if(focus)(open?(list.querySelector('[aria-selected="true"]')||list.firstElementChild):trigger).focus({preventScroll:true});
+  }
+  for(const name of ["",...snapshot.names.filter(name=>name!==from&&name!=="")]){
+    const button=document.createElement("button");
+    button.type="button";button.className="cselect-opt";button.tabIndex=-1;
+    button.setAttribute("role","option");button.setAttribute("aria-selected","false");
+    const label=name?optionDisplayName(key,name):"清空這個選項";
+    button.innerHTML=optionRing;button.append(document.createTextNode(label));
+    button.onclick=()=>{
+      replacement=name;trigger.querySelector(".cselect-txt").textContent=label;
+      for(const opt of list.children){opt.classList.toggle("sel",opt===button);opt.setAttribute("aria-selected",String(opt===button));}
+      ok.disabled=false;toggleList(false);
+    };
+    list.append(button);
+  }
+  trigger.onclick=()=>toggleList(list.hidden);
+  field.onkeydown=e=>{
+    if(e.key==="Escape"&&!list.hidden){e.preventDefault();toggleList(false);return;}
+    if(!["ArrowDown","ArrowUp","Home","End"].includes(e.key))return;
+    e.preventDefault();
+    if(list.hidden){toggleList(true);return;}
+    const options=Array.from(list.children),idx=options.indexOf(document.activeElement);
+    const next=e.key==="Home"?0:e.key==="End"?options.length-1:Math.max(0,Math.min(options.length-1,idx+(e.key==="ArrowDown"?1:-1)));
+    options[next].focus();
+  };
+  field.addEventListener("focusout",e=>{if(e.relatedTarget&&!field.contains(e.relatedTarget))toggleList(false,false);});
   document.body.append(dialog);
   let saving=false;
   dialog.addEventListener("keydown",e=>e.stopPropagation());
@@ -11925,8 +11962,9 @@ function openOptionDelete(key,from,anchor){
   dialog.querySelector("[data-cancel]").onclick=()=>{if(!saving)dialog.close();};
   ok.onclick=async()=>{
     if(saving||ok.disabled)return;
-    saving=true;ok.disabled=true;select.disabled=true;
-    const target=select.value;
+    if(!field.hidden&&replacement===null)return;
+    saving=true;ok.disabled=true;trigger.disabled=true;
+    const target=replacement??"";
     const verify=()=>{
       const fresh=readOptionRenameState(key);
       if(!DataCore.equal(fresh.state,snapshot.state)||!DataCore.equal(fresh.state,dataState)||DataCore.conflicts(fresh.state).length||needsDataPaint)
@@ -11945,7 +11983,7 @@ function openOptionDelete(key,from,anchor){
       window.scheduleSync?.();dialog.close();toast("已刪除選項"+(used?"，已更新 "+used+" 位客戶":""));
     }catch(error){
       dialog.querySelector('[role="alert"]').textContent=error.message||"未能儲存，請再試一次";
-    }finally{saving=false;select.disabled=false;ok.disabled=false;}
+    }finally{saving=false;trigger.disabled=false;ok.disabled=false;}
   };
   dialog.showModal();dialog.querySelector("[data-cancel]").focus();
 }
