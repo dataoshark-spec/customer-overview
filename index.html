@@ -1698,7 +1698,7 @@
 .option-ring{position:relative;box-sizing:border-box;flex:none;width:12px;height:12px;border:1px solid var(--ink-soft);border-radius:50%}
 .sel>.option-ring{border:4px solid var(--accent-deep)}
 .option-ring::after{content:"";position:absolute;width:20px;height:26px;top:50%;left:50%;transform:translate(-50%,-50%)}
-.opt-rename-row>:is(.cselect-opt,.catmenu-opt),.cselect-opt.topt-empty{gap:7px}
+.opt-rename-row>:is(.cselect-opt,.catmenu-opt){gap:7px}
 .opt-rename-row>:is(.cselect-opt,.catmenu-opt).sel{background:transparent}
 @media(hover:hover){.opt-rename-row>:is(.cselect-opt,.catmenu-opt).sel:hover{background:var(--surface-2)}}
 @media(hover:hover){.status-color-line>.cselect-opt.sel:hover{background:var(--surface-2)}}
@@ -3025,7 +3025,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02E";
+const APP_VERSION = "2026.12.02F";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -3870,7 +3870,7 @@ function canRemoveRecordOption(key, value){
 function buildOptMenuHTML(optKey, curArr, multi, emptyOn, curSingle){
   const statusMenu = optKey === "status" && !multi;
   const header = statusMenu ? '<div class="status-menu-head"><strong>狀態</strong><button type="button" data-close-status-menu aria-label="關閉選單">×</button></div>' : "";
-  return header + `<button type="button" class="cselect-opt topt-empty${emptyOn?" sel":""}" data-v="" aria-label="${statusMenu?"清空這筆狀態":"清空這個欄位"}" aria-pressed="${emptyOn}">${optionRing}${statusMenu?"—":"－"}</button>`
+  return header + `<button type="button" class="cselect-opt topt-empty${emptyOn?" sel":""}" data-v="" aria-label="${statusMenu?"清空這筆狀態":"清空這個欄位"}" aria-pressed="${emptyOn}">—</button>`
     + optList(optKey).map(v => {
       if (optKey === "status" && !multi) return buildStatusColorMenuRow(v, curSingle);
       return namedOptionRow(buildOptMenuRowHTML(v,{multi,curArr,curSingle,optKey}),optKey,v);
