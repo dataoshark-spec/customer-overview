@@ -1229,14 +1229,14 @@
   .opt-line.is-pri .opt-txt{font-weight:700;}
   .opt-rename-row{display:flex;align-items:center;gap:3px;padding:1px 0;}
   .opt-rename-row>.cselect-opt,.opt-rename-row>.catmenu-opt{min-width:0;flex:1;}
-  .opt-rename-btn{flex:none;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--accent-deep);padding:4px 6px;font-family:inherit;font-weight:600;font-size:.73rem;cursor:pointer;}
+  .opt-rename-btn,.opt-del{flex:none;padding:5px 6px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink-soft);font:inherit;font-size:12px;font-weight:400;white-space:nowrap;cursor:pointer;}
   .opt-editing .opt-rename-btn{display:none;}
   #areaMenu{left:50%;transform:translateX(-50%);width:max-content;min-width:min(272px,calc(100vw - 50px));max-width:min(320px,calc(100vw - 50px));}
   #toptmenu:has(.opt-rename-row),#catmenu:has(.opt-rename-row){min-width:min(248px,calc(100vw - 20px));}
   #catSelMenu{left:auto;min-width:min(248px,calc(100vw - 30px));right:0;}
   #catmenu:has(.opt-rename-row){max-width:min(300px,calc(100vw - 20px));}
   #ptypeMenu{left:50%;right:auto;transform:translateX(-50%);}
-  .opt-del{flex:none;padding:5px 6px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink-soft);font:inherit;font-size:.74rem;cursor:pointer;}
+  @media(pointer:coarse){.opt-rename-btn,.opt-del{min-height:44px;}}
   .opt-del:hover{background:var(--danger-tint);color:var(--danger);}
   #optionDeleteDialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(360px,calc(100vw - 28px));max-height:90dvh;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);overflow:auto;}
   #optionDeleteDialog::backdrop{background:#13232e60;}
@@ -3005,7 +3005,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.01F";
+const APP_VERSION = "2026.12.01G";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
