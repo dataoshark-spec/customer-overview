@@ -1861,7 +1861,37 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 .profile-card .agent{min-height:57px}
 .profile-card .phone-empty{margin-inline-start:auto;font-size:.88rem;color:var(--ink-soft)}
 </style>
-</head>
+<style>
+#tablePickerShade,.mobile-picker-head,#tint-panel [data-close-tint]{display:none}
+@media(max-width:819px){
+  body:has(:is(#catmenu,#toptmenu).show) #tablePickerShade{display:block;position:fixed;inset:0;background:#10192366;z-index:209;touch-action:none}
+  body:has(#tint-panel.table-tint) #tablePickerShade{z-index:449}
+  body:has(#tint-panel.table-tint) #toptmenu.show{visibility:hidden}
+  :is(#catmenu,#toptmenu).show,#tint-panel.table-tint{
+    transform:translate(-50%,-50%);width:var(--picker-width);min-width:0;max-width:calc(100vw - 24px);box-sizing:border-box;
+    overscroll-behavior:contain;border-radius:16px;scrollbar-width:thin;scroll-padding-block:66px 102px
+  }
+  :is(#catmenu,#toptmenu).show:has(.opt-rename-row){min-width:0;max-width:calc(100vw - 24px)}
+  #tablePickerShade~:is(#catmenu,#toptmenu).show{padding:0 8px}
+  :is(#catmenu,#toptmenu) .status-menu-head,#tint-panel.table-tint>h3{
+    display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:3;margin:0 -8px 4px;
+    padding:8px 12px;min-height:60px;box-sizing:border-box;border-bottom:1px solid var(--line);background:var(--card)
+  }
+  #tint-panel.table-tint{padding:0 14px 12px}
+  #tint-panel.table-tint>h3{display:block;align-content:center;margin:0 -14px;padding-right:64px}
+  #tint-panel.table-tint #tint-palette-dialog{
+    inset:auto;left:var(--picker-left);top:var(--picker-top);transform:translate(-50%,-50%);
+    margin:0;width:var(--picker-width);max-height:var(--picker-height)
+  }
+  #tint-panel.table-tint [data-close-tint],#tint-panel.table-tint .mini-close{
+    display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;
+    background:var(--surface-2);color:var(--ink-soft);font-weight:500;line-height:1;cursor:pointer;font-family:inherit;font-size:26px
+  }
+  #tint-panel.table-tint [data-close-tint]{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
+  :is(#catmenu,#toptmenu).show .opt-add{margin:3px -8px 0;padding:8px 12px;background:var(--card);z-index:2}
+  :root:not(.status-keyboard-focus) :is(#catmenu,#toptmenu) .kb{outline:none}
+}
+</style></head>
 <body>
 <div id="dataNotice" class="data-notice" role="status" hidden></div>
 <div id="app">
@@ -2213,6 +2243,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 </div>
 
 <!-- ===== Category dropdown menu (table view) ===== -->
+<div id="tablePickerShade" aria-hidden="true"></div>
 <div class="catmenu" id="catmenu" role="listbox"></div>
 <div id="toptmenu" role="listbox"></div>
 <div id="needHover" role="tooltip" aria-hidden="true"></div>
@@ -3025,7 +3056,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02F";
+const APP_VERSION = "2026.12.02G";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -7158,7 +7189,19 @@ function catMenuSyncIdx(){
   catMenuIdx = i >= 0 ? i : Math.max(0, opts.findIndex(o => o.classList.contains("is-pri")));
   catMenuHighlight();
 }
+function cycleTablePickerFocus(e){
+  if(e.key!=="Tab"||!matchMedia("(max-width:819px)").matches||document.querySelector("dialog[open]"))return;
+  const panel=document.querySelector("#tint-panel.table-tint")||document.querySelector("#toptmenu.show,#catmenu.show");
+  if(!panel)return;
+  const controls=[...panel.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled)")].filter(el=>el.getClientRects().length);
+  if(!controls.length)return;
+  const i=controls.indexOf(document.activeElement);
+  const next=i<0?(e.shiftKey?controls.length-1:0):(i+(e.shiftKey?-1:1)+controls.length)%controls.length;
+  e.preventDefault();e.stopImmediatePropagation();controls[next].focus();
+}
+document.addEventListener("keydown",cycleTablePickerFocus,true);
 function onCatMenuKey(e){
+  if(e.target.closest("[data-close-picker]") && (e.key==="Enter"||e.key===" "))return;
   if(e.target.closest(".opt-add") && e.key!=="Escape")return;
   if(e.target.closest("[data-rename-option],.opt-del,#optionDeleteDialog,#optionRenameDialog"))return;
   if (!catmenu.classList.contains("show")) return;
@@ -7180,11 +7223,35 @@ function onCatMenuKey(e){
   }
 }
 document.addEventListener("keydown", onCatMenuKey, true);
+function tablePickerHeading(label){
+  return '<div class="status-menu-head mobile-picker-head"><strong>'+esc(label)+'</strong><button type="button" data-close-picker aria-label="關閉'+esc(label)+'選單">×</button></div>';
+}
+function centerTablePicker(panel){
+  const vv=window.visualViewport, w=vv?.width??innerWidth, h=vv?.height??innerHeight;
+  panel.style.left=((vv?.offsetLeft??0)+w/2)+"px";
+  panel.style.top=((vv?.offsetTop??0)+h/2)+"px";
+  panel.style.setProperty("--picker-width",Math.min(400,w-24)+"px");
+  panel.style.maxHeight=Math.min(h*.9,h-24)+"px";
+  if(panel.classList.contains("table-tint")){
+    panel.style.setProperty("--picker-left",panel.style.left);
+    panel.style.setProperty("--picker-top",panel.style.top);
+    panel.style.setProperty("--picker-height",panel.style.maxHeight);
+  }
+}
+function dismissTablePicker(){
+  const trigger=catTrigger||toptTrigger;
+  if(catTrigger)closeCatMenu();else closeOptMenu();
+  if(trigger?.isConnected)trigger.focus({preventScroll:true});
+}
+document.getElementById("tablePickerShade").addEventListener("click",e=>{
+  e.stopPropagation();
+  if(statusColorDraft)closeStatusColor(true);else dismissTablePicker();
+});
 function renderCatMenu(){
   if (!catTrigger) return;
   const it = tFindItem(catTrigger); if (!it) return;
   const cur = fieldVals(it, "cat");
-  catmenu.innerHTML = cats.map(c => {
+  catmenu.innerHTML = tablePickerHeading("類型")+cats.map(c => {
     const on = cur.includes(c.key);
     const pri = on && cur[0] === c.key;
     const option=`<button type="button" aria-keyshortcuts="F2" class="catmenu-opt${on?" sel":""}${pri?" is-pri":""}" data-key="${esc(c.key)}" aria-pressed="${on}">${optionRing}<span class="nm">${esc(optionDisplayName("cat",c.key))}</span><span class="dot" style="background:${safeColor(c.color)}"></span>${on?(pri?`<span class="pri-pin" data-pin="1" title="目前優先顯示">優</span>`:`<span class="pri-pin is-set" data-pin="1" title="設為優先顯示">設為優先</span>`):""}</button>`;
@@ -7202,11 +7269,14 @@ function openCatMenu(trigger){
   if (window.refreshLed) window.refreshLed();
   catMenuSyncIdx();
   positionTableOptionMenu();
+  catmenu.scrollTop=0;
+  if(matchMedia("(max-width:819px)").matches)catmenu.querySelector(".status-menu-head button")?.focus({preventScroll:true});
   setTimeout(()=>document.addEventListener("click", catMenuOutside), 0);
 }
 function catMenuOutside(e){ if (eventWithin(e,catmenu) || e.target.closest(".tcat-trigger")) return; closeCatMenu(); }
 function closeCatMenu(){ document.removeEventListener("click", catMenuOutside); catmenu.classList.remove("show"); catTrigger = null;/* menu-scroll-anchor:start */catMenuAnchorBox=null;/* menu-scroll-anchor:end */ if (window.refreshLed) window.refreshLed(); }
 catmenu.addEventListener("click", e=>{
+  if(e.target.closest("[data-close-picker]")){e.stopPropagation();dismissTablePicker();return;}
   const rename=e.target.closest("[data-rename-option]");
   if(rename){
     e.stopPropagation();
@@ -7240,7 +7310,7 @@ function toptMenuSyncIdx(){
 function onToptMenuKey(e){
   if (e.target.closest("[data-rename-option],.opt-del,#optionDeleteDialog,#optionRenameDialog")) return;
   if (e.target.closest("#tint-panel,[data-status-color]")) return;
-  if (e.target.closest("[data-close-status-menu]") && (e.key==="Enter" || e.key===" ")) return;
+  if (e.target.closest("[data-close-status-menu],[data-close-picker]") && (e.key==="Enter" || e.key===" ")) return;
   if (!toptmenu.classList.contains("show")) return;
   if (e.target.closest(".opt-add")) return;
   const opts = toptMenuOpts();
@@ -7281,7 +7351,7 @@ function renderToptMenu(){
   const curArr = multi ? fieldVals(it, toptField) : [toptField === "pNum" ? (it.pNum ? String(it.pNum) : "") : String(it[toptField] || "")].filter((v,i,a)=> true);
   const curSingle = multi ? "" : fieldPrimary(it,toptField);
   const emptyOn = multi ? curArr.length === 0 : curSingle === "";
-  toptmenu.innerHTML = buildOptMenuHTML(toptKey, curArr, multi, emptyOn, curSingle);
+  toptmenu.innerHTML = (toptKey==="status"?"":tablePickerHeading(FLT_NAME[toptField]))+buildOptMenuHTML(toptKey, curArr, multi, emptyOn, curSingle);
 }
 function openOptMenu(trigger){
   if (toptTrigger && toptTrigger !== trigger) closeOptMenu();
@@ -7294,6 +7364,8 @@ function openOptMenu(trigger){
   if (window.refreshLed) window.refreshLed();
   positionTableOptionMenu();
   toptMenuSyncIdx();
+  toptmenu.scrollTop=0;
+  if(matchMedia("(max-width:819px)").matches)toptmenu.querySelector(".status-menu-head button")?.focus({preventScroll:true});
   setTimeout(() => document.addEventListener("click", toptOutside), 0);
 }
 function positionTableOptionMenu(){
@@ -7305,6 +7377,11 @@ function positionTableOptionMenu(){
   const bottom=viewTop+(view?.height??innerHeight),right=viewLeft+(view?.width??innerWidth);
   const r=anchor.getBoundingClientRect();
   if(category)catMenuAnchorBox=r;else optMenuAnchorBox=r;
+  const mobile=matchMedia("(max-width:819px)").matches;
+  popup.setAttribute("role",mobile?"dialog":"listbox");
+  popup.setAttribute("aria-label",category?"類型":FLT_NAME[toptField]);
+  if(mobile){popup.setAttribute("aria-modal","true");centerTablePicker(popup);return;}
+  popup.removeAttribute("aria-modal");
   const w=popup.offsetWidth,left=Math.max(viewLeft+10,Math.min(r.left,right-w-10));
   const below=Math.max(0,bottom-r.bottom-16),above=Math.max(0,r.top-viewTop-16);
   const natural=popup.scrollHeight+popup.offsetHeight-popup.clientHeight;
@@ -7474,7 +7551,7 @@ function setOptValue(v, opts, previousOpts){
   if (multi) renderToptMenu();
 }
 toptmenu.addEventListener("click", e => {
-  if (e.target.closest("[data-close-status-menu]")){
+  if (e.target.closest("[data-close-status-menu],[data-close-picker]")){
     e.stopPropagation(); const trigger=toptTrigger; closeOptMenu(); trigger?.focus({preventScroll:true}); return;
   }
   const rename=e.target.closest("[data-rename-option]");
@@ -9373,6 +9450,9 @@ function finishStatusColorPercent(report=false){
 }
 function positionStatusColorPanel(){
   if(!statusColorDraft||!statusColorAnchor)return;
+  if(statusColorPanel.classList.contains("table-tint")&&matchMedia("(max-width:819px)").matches){
+    centerTablePicker(statusColorPanel);return;
+  }
   const vv=window.visualViewport, top=vv?vv.offsetTop:0, height=vv?vv.height:innerHeight;
   statusColorPanel.style.maxHeight=Math.max(80,height-20)+"px";
   const rect=statusColorAnchor.getBoundingClientRect(), w=statusColorPanel.offsetWidth,h=statusColorPanel.offsetHeight;
@@ -9404,15 +9484,17 @@ function openStatusColor(name,anchor){
   closeStatusColor();
   if(!optList("status").includes(name))return;
   statusColorAnchor=anchor;
+  statusColorPanel.classList.toggle("table-tint",!!anchor.closest("#toptmenu"));
   statusColorDraft={name,value:{...(statusColorFor(name,false)||{hex:"#7c3aed",alpha:15})}};
   const value=statusColorDraft.value;
-  statusColorPanel.innerHTML='<h3 id="tint-panel-title">'+esc(optionDisplayName("status",name))+' <span class="detail-caption">細部調整</span></h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><div class="tint-custom-row"><label for="tint-hex">自訂顏色</label><button type="button" class="tint-swatch" aria-label="自訂狀態底色" aria-haspopup="dialog" aria-expanded="false"></button><input id="tint-hex" class="tint-hex" aria-label="狀態底色 HEX 色號" maxlength="7" spellcheck="false" autocomplete="off"></div><div class="tint-label"><label for="tint-range">底色濃度</label><label class="tint-percent"><input class="tint-percent-input" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="底色濃度百分比"><span aria-hidden="true">%</span></label></div><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" aria-label="底色濃度"><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-text-row"><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="tint-text-note"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div></div><p class="tint-text-note" id="tint-text-note">同狀態的物件整列套用此文字顏色，優先於各欄字色。</p><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" class="tint-done">完成</button></div>';
+  statusColorPanel.innerHTML='<h3 id="tint-panel-title">'+esc(optionDisplayName("status",name))+' <span class="detail-caption">細部調整</span><button type="button" data-close-tint aria-label="關閉細部調整">×</button></h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><div class="tint-custom-row"><label for="tint-hex">自訂顏色</label><button type="button" class="tint-swatch" aria-label="自訂狀態底色" aria-haspopup="dialog" aria-expanded="false"></button><input id="tint-hex" class="tint-hex" aria-label="狀態底色 HEX 色號" maxlength="7" spellcheck="false" autocomplete="off"></div><div class="tint-label"><label for="tint-range">底色濃度</label><label class="tint-percent"><input class="tint-percent-input" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="底色濃度百分比"><span aria-hidden="true">%</span></label></div><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" aria-label="底色濃度"><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-text-row"><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="tint-text-note"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div></div><p class="tint-text-note" id="tint-text-note">同狀態的物件整列套用此文字顏色，優先於各欄字色。</p><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" class="tint-done">完成</button></div>';
   statusColorPanel.style.display="block";
+  statusColorPanel.scrollTop=0;
   setStatusDraftHex(value.hex);
   updateStatusColorPanel();
   statusColorViewportWidth=innerWidth;
   positionStatusColorPanel();
-  statusColorPanel.querySelector(".tint-range").focus({preventScroll:true});
+  (statusColorPanel.matches(".table-tint")&&matchMedia("(max-width:819px)").matches?statusColorPanel.querySelector("[data-close-tint]"):statusColorPanel.querySelector(".tint-range")).focus({preventScroll:true});
 }
 function setStatusDraftHex(hex){
   statusColorDraft.value.hex=hex.toUpperCase();
@@ -9470,6 +9552,7 @@ function closeStatusColor(restoreFocus=false){
   const anchor=statusColorAnchor;
   statusColorDraft=null;statusColorAnchor=null;
   statusColorPanel.style.display="none";
+  statusColorPanel.classList.remove("table-tint");
   paintStatusColorRows();
   if(restoreFocus&&anchor&&anchor.isConnected)anchor.focus({preventScroll:true});
 }
@@ -9520,6 +9603,7 @@ statusColorPanel.addEventListener("focusout",e=>{
 statusColorPanel.addEventListener("click",e=>{
   e.stopPropagation();if(!statusColorDraft)return;
   const pure=e.target.closest("[data-pure]"),level=e.target.closest("[data-level]"),textMode=e.target.closest("[data-text-mode]");
+  if(e.target.closest("[data-close-tint]")){closeStatusColor(true);return;}
   if(e.target.closest(".tint-swatch")){openStatusPalette();return;}
   if(pure)setStatusDraftHex(pure.dataset.pure);
   else if(level)statusColorDraft.value.alpha=Number(level.dataset.level);
@@ -9551,7 +9635,7 @@ statusColorPanel.addEventListener("input",e=>{
   updateStatusColorPanel(e.target.matches(".tint-range"));
 });
 document.addEventListener("pointerdown",e=>{
-  if(statusColorDraft&&!e.target.closest("#tint-panel")&&!e.target.closest("[data-status-color]"))closeStatusColor();
+  if(statusColorDraft&&!e.target.closest("#tint-panel,#tablePickerShade")&&!e.target.closest("[data-status-color]"))closeStatusColor();
 },true);
 document.addEventListener("click",e=>{
   const button=e.target.closest("[data-status-color]");if(!button)return;
