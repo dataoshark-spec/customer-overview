@@ -1705,11 +1705,28 @@
 .tint-pure span{display:block;width:22px;height:22px;border-radius:50%}
 .tint-pure:hover{transform:translateY(-1px)}
 .tint-pure.on{padding:3px;border:2px solid var(--tint-selected);box-shadow:0 0 0 3px color-mix(in srgb,var(--tint-selected) 8%,transparent)}
-.tint-custom-row{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 0 25px;border-radius:11px;border:1px solid var(--line);background:var(--surface-1);color:var(--ink-soft);font-size:12px;cursor:pointer}
-.tint-custom-row:hover{background:var(--surface-2)}
-.tint-custom-row input[type="color"]{width:34px;height:26px;margin-left:auto;border-radius:7px;padding:0;border:0;background:transparent;cursor:pointer}
-.tint-custom-row input[type="color"]::-webkit-color-swatch-wrapper{padding:0}
-.tint-custom-row input[type="color"]::-webkit-color-swatch{border-radius:6px;border:0}
+.tint-custom-row{display:grid;grid-template-columns:auto minmax(36px,1fr) 6em;align-items:center;gap:10px;margin:0 0 25px;color:var(--ink-soft);font-size:13px}
+.tint-swatch,.tint-hex{box-sizing:border-box;min-width:0;width:100%;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit}
+.tint-swatch{display:grid;padding:4px;cursor:pointer;box-shadow:0 1px 2px #1729340e}
+.tint-swatch::before{content:"";background:var(--tint-selected);border-radius:6px}
+.tint-hex{padding:6px}
+.tint-hex[aria-invalid="true"]{border-color:var(--danger,#b74435)}
+@media(pointer:coarse){.tint-hex{font-size:16px}.tint-custom-row{grid-template-columns:auto minmax(36px,1fr) 7em}#tint-palette-dialog footer button{min-height:42px}}
+#tint-palette-dialog {position:fixed;inset:0;margin:auto;width:min(320px,calc(100vw - 28px));height:fit-content;max-height:calc(100dvh - 28px);box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:0;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 56px #13233130;font-family:inherit;}
+#tint-palette-dialog::backdrop {background:#16232c36;}
+#tint-palette-dialog[open] {display:flex;flex-direction:column;overflow:hidden;}
+#tint-palette-dialog header,#tint-palette-dialog footer {flex:none;display:flex;align-items:center;gap:8px;padding:12px 16px;}
+#tint-palette-dialog header {justify-content:space-between;border-bottom:1px solid var(--line);}
+#tint-palette-dialog h2 {font:inherit;font-size:1rem;font-weight:650;color:var(--ink);margin:0;}
+#tint-palette-dialog .mini-close {width:32px;height:32px;border:0;color:var(--ink-soft);background:var(--surface-2);font:inherit;font-size:20px;border-radius:10px;cursor:pointer;}
+#tint-palette-dialog .mini-palette {padding:12px 16px;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
+#tint-palette-dialog .clcp-inline-head {justify-content:flex-end;}
+#tint-palette-dialog .clcp-inline-head button:first-of-type:not(:last-child) {margin-right:auto;}
+#tint-palette-dialog .clcp-sv {height:116px;border-radius:13px;overflow:hidden;}
+#tint-palette-dialog .clcp-presets button {border-radius:9px;}
+#tint-palette-dialog footer {border-top:1px solid var(--line);}
+#tint-palette-dialog footer button {flex:1;min-height:36px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:10px;font:inherit;font-weight:600;cursor:pointer;}
+#tint-palette-dialog footer [data-mini-apply] {background:var(--ink);color:var(--card);border-color:var(--ink);}
 .tint-percent{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:90px;height:40px;box-sizing:border-box;padding:0 9px;border:1px solid var(--line);border-radius:10px;background:var(--surface-1);font-size:22px;font-weight:650;letter-spacing:-.025em;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
 .tint-percent-input{width:calc(var(--percent-ch,2) * 1ch);min-width:0;box-sizing:content-box;border:0;border-radius:0;padding:0;background:transparent;color:inherit;font:inherit;line-height:1.25;text-align:center;outline:none}
 .tint-percent:hover{border-color:var(--text-faint)}
@@ -1747,7 +1764,7 @@
 .tint-footer button:hover{background:var(--surface-1)}
 .tint-footer .tint-done{background:var(--accent);color:white;border-color:var(--accent);box-shadow:0 3px 8px #2b5ca81c}
 .tint-footer .tint-done:hover{background:var(--accent-deep)}
-#tint-panel button:focus-visible,#tint-panel input[type=color]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#tint-panel button:focus-visible,.tint-hex:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:370px){#tint-panel{padding:18px}.tint-colors{gap:2px}.tint-pure{width:30px;height:30px;padding:3px}.tint-pure.on{padding:2px}}
 @media(max-width:370px){.tint-preview{grid-template-columns:29px minmax(0,1fr) 34px 32px 66px;padding-left:6px;padding-right:6px}}
 @media(pointer:coarse){.tint-text-modes button{min-height:44px}}
@@ -3001,7 +3018,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.01D";
+const APP_VERSION = "2026.12.01E";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -9402,7 +9419,7 @@ function updateStatusColorPanel(forcePercent=false){
   if(forcePercent||document.activeElement!==percent){percent.value=value.alpha;percent.setCustomValidity("");percent.removeAttribute("aria-invalid");}
   fitStatusColorPercent(percent);
   statusColorPanel.querySelector(".tint-range").value=value.alpha;
-  statusColorPanel.querySelector('input[type="color"]').value=value.hex;
+
   const preview=statusColorPanel.querySelector(".tint-preview");
   preview.style.background=statusColorBackground(value);
   preview.style.color=statusTextColors(value,true)["--status-ink"];
@@ -9417,15 +9434,67 @@ function openStatusColor(name,anchor){
   statusColorAnchor=anchor;
   statusColorDraft={name,value:{...(statusColorFor(name,false)||{hex:"#7c3aed",alpha:15})}};
   const value=statusColorDraft.value;
-  statusColorPanel.innerHTML='<h3>'+esc(optionDisplayName("status",name))+' 的底色</h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><label class="tint-custom-row"><span>自訂顏色</span><input aria-label="自訂純色" type="color" value="'+value.hex+'"></label><div class="tint-label"><label for="tint-range">底色濃度</label><label class="tint-percent"><input class="tint-percent-input" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="底色濃度百分比"><span aria-hidden="true">%</span></label></div><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" list="tint-stops" aria-label="底色濃度"><datalist id="tint-stops">'+Array.from({length:21},(_,i)=>'<option value="'+i*5+'"></option>').join('')+'</datalist><div class="tint-ticks" aria-hidden="true">'+'<i></i>'.repeat(21)+'</div><div class="tint-range-hint"><span>0% 無底色</span><span>100% 純色</span></div><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="tint-text-note"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div><p class="tint-text-note" id="tint-text-note">同狀態的物件整列套用此文字顏色，優先於各欄字色。</p><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" class="tint-done">完成</button></div>';
+  statusColorPanel.innerHTML='<h3>'+esc(optionDisplayName("status",name))+' 的底色</h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><div class="tint-custom-row"><label for="tint-hex">自訂顏色</label><button type="button" class="tint-swatch" aria-label="自訂狀態底色" aria-haspopup="dialog" aria-expanded="false"></button><input id="tint-hex" class="tint-hex" aria-label="狀態底色 HEX 色號" maxlength="7" spellcheck="false" autocomplete="off"></div><div class="tint-label"><label for="tint-range">底色濃度</label><label class="tint-percent"><input class="tint-percent-input" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="底色濃度百分比"><span aria-hidden="true">%</span></label></div><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" list="tint-stops" aria-label="底色濃度"><datalist id="tint-stops">'+Array.from({length:21},(_,i)=>'<option value="'+i*5+'"></option>').join('')+'</datalist><div class="tint-ticks" aria-hidden="true">'+'<i></i>'.repeat(21)+'</div><div class="tint-range-hint"><span>0% 無底色</span><span>100% 純色</span></div><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="tint-text-note"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div><p class="tint-text-note" id="tint-text-note">同狀態的物件整列套用此文字顏色，優先於各欄字色。</p><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" class="tint-done">完成</button></div>';
   statusColorPanel.style.display="block";
+  setStatusDraftHex(value.hex);
   updateStatusColorPanel();
   statusColorViewportWidth=innerWidth;
   positionStatusColorPanel();
   statusColorPanel.querySelector(".tint-range").focus({preventScroll:true});
 }
+function setStatusDraftHex(hex){
+  statusColorDraft.value.hex=hex.toUpperCase();
+  const input=statusColorPanel.querySelector(".tint-hex");
+  input.value=statusColorDraft.value.hex;
+  input.setCustomValidity("");
+  input.removeAttribute("aria-invalid");
+}
+function openStatusPalette(){
+  if(statusColorPanel.querySelector("dialog[open]"))return;
+  const trigger=statusColorPanel.querySelector(".tint-swatch");
+  const original=statusColorDraft.value.hex;
+  const dialog=document.createElement("dialog");
+  dialog.id="tint-palette-dialog";
+  dialog.setAttribute("aria-labelledby","tint-palette-title");
+  dialog.innerHTML='<header><h2 id="tint-palette-title">自訂狀態底色</h2><button type="button" class="mini-close" aria-label="關閉調色盤">×</button></header><div class="mini-palette"></div><footer><button type="button" data-cancel>取消</button><button type="button" data-mini-apply>套用顏色</button></footer>';
+  statusColorPanel.append(dialog);
+  const abort=new AbortController();
+  let draft=original;
+  const picker=mountCustomerColorPalette(dialog.querySelector(".mini-palette"),{
+    color:original,resetTo:original,onPreview(color){draft=color||original;}
+  });
+  const head=dialog.querySelector(".clcp-inline-head");
+  head.querySelector("h3").hidden=true;
+  head.querySelector("h3").textContent="選擇狀態底色";
+  head.querySelector("[data-clcp-reset]").textContent="回到開啟時顏色";
+  dialog.querySelector(".clcp-hex").placeholder=original;
+  if(window.EyeDropper){
+    const sample=document.createElement("button");
+    sample.type="button";sample.className="clcp-reset";sample.textContent="螢幕取色";
+    sample.onclick=async()=>{
+      try{
+        const result=await new EyeDropper().open({signal:abort.signal});
+        if(dialog.open)picker.setColor(result.sRGBHex.toUpperCase());
+      }catch(error){
+        if(dialog.open&&error.name!=="AbortError")dialog.querySelector(".clcp-error").textContent="目前無法從螢幕取色，請使用下方色盤。";
+      }
+    };
+    head.prepend(sample);
+  }
+  for(const type of ["input","change","click","keydown","pointerdown"])dialog.addEventListener(type,event=>event.stopPropagation());
+  dialog.querySelector(".mini-close").onclick=dialog.querySelector("[data-cancel]").onclick=()=>dialog.close();
+  dialog.querySelector("[data-mini-apply]").onclick=()=>{
+    if(!picker.validate())return;
+    setStatusDraftHex(draft);updateStatusColorPanel();dialog.close();
+  };
+  dialog.addEventListener("close",()=>{
+    abort.abort();picker.destroy();dialog.remove();trigger.setAttribute("aria-expanded","false");
+  },{once:true});
+  trigger.setAttribute("aria-expanded","true");dialog.showModal();
+}
 function closeStatusColor(restoreFocus=false){
   if(!statusColorDraft)return;
+  statusColorPanel.querySelector("dialog[open]")?.close();
   const anchor=statusColorAnchor;
   statusColorDraft=null;statusColorAnchor=null;
   statusColorPanel.style.display="none";
@@ -9433,7 +9502,7 @@ function closeStatusColor(restoreFocus=false){
   if(restoreFocus&&anchor&&anchor.isConnected)anchor.focus({preventScroll:true});
 }
 function commitStatusColor(){
-  if(!statusColorDraft||!finishStatusColorPercent(true))return;
+  if(!statusColorDraft||!statusColorPanel.querySelector(".tint-hex").reportValidity()||!finishStatusColorPercent(true))return;
   const previous=statusColors, next={...statusColors};
   next[statusColorKey(statusColorDraft.name)]={...statusColorDraft.value};
   if(next[statusColorKey(statusColorDraft.name)].textMode==="auto")delete next[statusColorKey(statusColorDraft.name)].textMode;
@@ -9474,11 +9543,13 @@ statusColorPanel.addEventListener("compositionend",e=>{
 });
 statusColorPanel.addEventListener("focusout",e=>{
   if(e.target.matches(".tint-percent-input")&&statusColorDraft)finishStatusColorPercent();
+  if(e.target.matches(".tint-hex")&&statusColorDraft&&e.target.validity.valid)setStatusDraftHex(statusColorDraft.value.hex);
 });
 statusColorPanel.addEventListener("click",e=>{
   e.stopPropagation();if(!statusColorDraft)return;
   const pure=e.target.closest("[data-pure]"),level=e.target.closest("[data-level]"),textMode=e.target.closest("[data-text-mode]");
-  if(pure)statusColorDraft.value.hex=pure.dataset.pure;
+  if(e.target.closest(".tint-swatch")){openStatusPalette();return;}
+  if(pure)setStatusDraftHex(pure.dataset.pure);
   else if(level)statusColorDraft.value.alpha=Number(level.dataset.level);
   else if(textMode)statusColorDraft.value.textMode=textMode.dataset.textMode;
   else if(e.target.closest("[data-tint-clear]"))statusColorDraft.value.alpha=0;
@@ -9497,7 +9568,14 @@ statusColorPanel.addEventListener("input",e=>{
     if(n===null)return;
     statusColorDraft.value.alpha=n;
   }else if(e.target.matches(".tint-range"))statusColorDraft.value.alpha=Number(e.target.value);
-  else if(e.target.matches('input[type="color"]'))statusColorDraft.value.hex=e.target.value;
+  else if(e.target.matches(".tint-hex")){
+    const hex=e.target.value.trim().replace(/^#/,"");
+    const valid=/^[a-f0-9]{6}$/i.test(hex);
+    e.target.setCustomValidity(valid?"":"請輸入六位色號，例如 #64748B。");
+    e.target.setAttribute("aria-invalid",String(!valid));
+    if(!valid)return;
+    statusColorDraft.value.hex="#"+hex.toUpperCase();
+  }
   updateStatusColorPanel(e.target.matches(".tint-range"));
 });
 document.addEventListener("pointerdown",e=>{
@@ -9508,6 +9586,7 @@ document.addEventListener("click",e=>{
   e.preventDefault();e.stopImmediatePropagation();openStatusColor(button.dataset.statusColor,button);
 },true);
 document.addEventListener("keydown",e=>{
+  if(e.target.closest("#tint-palette-dialog"))return;
   if(statusColorDraft&&e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();closeStatusColor(true);}
   else if(e.target.closest("[data-status-color]")&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.stopImmediatePropagation();e.target.closest("[data-status-color]").click();}
 },true);
@@ -12963,11 +13042,11 @@ const mountCustomerColorPalette = (() => {
     function fromHSV(){if(!alive)return;color=hsvToHex(hsv);clearError();render();options.onPreview?.(color);}
     function validate(){
       if(!alive)return false;const raw=refs.hex.value.trim(),hex=normalizeHex(raw);
-      if(raw&&!hex){refs.hex.setAttribute('aria-invalid','true');refs.error.textContent='請填入完整色碼，例如 #AFBBC1。';return false;}
+      if((raw||options.resetTo)&&!hex){refs.hex.setAttribute('aria-invalid','true');refs.error.textContent='請填入完整色碼，例如 #AFBBC1。';return false;}
       if((hex||null)!==color)setColor(hex||null);else refs.hex.value=hex||'';
       clearError();return true;
     }
-    panel.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.hasAttribute('data-clcp-reset'))setColor(null);else if(button.hasAttribute('data-clcp-preset'))setColor(button.dataset.clcpPreset);},{signal});
+    panel.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.hasAttribute('data-clcp-reset'))setColor(options.resetTo||null);else if(button.hasAttribute('data-clcp-preset'))setColor(button.dataset.clcpPreset);},{signal});
     refs.hue.addEventListener('input',()=>{hsv.h=Number(refs.hue.value);fromHSV();},{signal});
     refs.value.addEventListener('input',()=>{hsv.v=Number(refs.value.value);fromHSV();},{signal});
     refs.hex.addEventListener('input',()=>{const text=refs.hex.value.trim(),hex=normalizeHex(text);clearError();if(!text)setColor(null,false);else if(hex)setColor(hex,false);},{signal});
