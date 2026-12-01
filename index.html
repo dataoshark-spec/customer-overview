@@ -1693,6 +1693,8 @@
 .status-menu-head+.cselect-opt.topt-empty{background:var(--surface-2)}
 .status-color-line>.cselect-opt{justify-content:flex-start;gap:7px}
 .status-color-line>.cselect-opt>.opt-txt{flex:0 1 auto}
+#fltBody .fopt-main input[type="checkbox"],#statusHideChoices input[type="checkbox"]{appearance:none;box-sizing:border-box;flex:none;width:12px;height:12px;margin:0;border-radius:50%;border:1px solid var(--ink-soft);background:transparent;}
+#fltBody .fopt-main input[type="checkbox"]:checked,#statusHideChoices input[type="checkbox"]:checked{border:4px solid var(--accent-deep);}
 .option-ring{position:relative;box-sizing:border-box;flex:none;width:12px;height:12px;border:1px solid var(--ink-soft);border-radius:50%}
 .sel>.option-ring{border:4px solid var(--accent-deep)}
 .option-ring::after{content:"";position:absolute;width:20px;height:26px;top:50%;left:50%;transform:translate(-50%,-50%)}
@@ -3023,7 +3025,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02D";
+const APP_VERSION = "2026.12.02E";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
