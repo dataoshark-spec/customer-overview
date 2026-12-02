@@ -85,6 +85,9 @@
     --card:#FFFFFF;
     --ink:#16222A;
     --ink-soft:#5C6E76;
+    --row-hover-rgb:43,92,168;
+    --row-hover-alpha:.10;
+    --delete-press-tint:8%;
     --line:#E1E7EA;
     --accent:#2B5CA8;
     --accent-deep:#1F4480;
@@ -123,6 +126,8 @@
     --card-pill-surface:rgba(255,255,255,.12);
     --ink:#E6EDF1;
     --ink-soft:#96A4AC;
+    --row-hover-rgb:127,168,236;
+    --row-hover-alpha:.13;
     --line:#2A353C;
     --line-soft:#222B31;
     --surface-1:#1E272D;
@@ -1118,12 +1123,11 @@
   .ptable td.tdel{border-left:none;}
   .ptable:not(.ro) thead th:nth-last-child(2){border-right:none;}
 .table-wrap:not(.tsel-on) .ptable tbody tr.table-row-hover:not(.exp-open):not(.history-highlight)>td{
-  --row-hover-tint:rgba(43,92,168,.10);
+  --row-hover-tint:rgba(var(--row-hover-rgb),var(--row-hover-alpha));
   --row-hover-line:rgba(43,92,168,.36);
   box-shadow:inset 0 1px var(--row-hover-line),inset 0 -1px var(--row-hover-line),inset 0 0 0 999px var(--row-hover-tint);
 }
 [data-theme="dark"] .table-wrap:not(.tsel-on) .ptable tbody tr.table-row-hover:not(.exp-open):not(.history-highlight)>td{
-  --row-hover-tint:rgba(127,168,236,.13);
   --row-hover-line:rgba(127,168,236,.40);
 }
 .table-wrap:not(.tsel-on) .ptable tr.table-row-hover :is(.tcell,.topt-trigger,.tcat-trigger,.seg):not(:focus):not(.saved):hover{background:transparent;}
@@ -1429,8 +1433,8 @@
     touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
   .tdel button svg{display:block;}
   .table-wrap:not(.tsel-on) .tdel button:active,
-  .table-wrap:not(.tsel-on) .tdel button.lp-run{background:color-mix(in srgb,currentColor 8%,transparent);}
-  @media(hover:hover){.table-wrap:not(.tsel-on) .tdel button:hover{background:color-mix(in srgb,currentColor 8%,transparent);}}
+  .table-wrap:not(.tsel-on) .tdel button.lp-run{background:color-mix(in srgb,currentColor var(--delete-press-tint),transparent);}
+  @media(hover:hover){.table-wrap:not(.tsel-on) .tdel button:hover{background:color-mix(in srgb,currentColor var(--delete-press-tint),transparent);}}
   .tbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line-soft);background:var(--surface-1);flex-wrap:wrap;}
   .tbar .tcount{font-size:.84rem;color:var(--ink-soft);}
   .tadd{font-family:inherit;font-size:.9rem;font-weight:700;cursor:pointer;background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:10px;padding:9px 15px;transition:background .15s;white-space:nowrap;flex:none;}
@@ -1689,6 +1693,16 @@
 .ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) :is(.tcell:not([contenteditable="true"]:focus),.topt-trigger,.tcat-trigger,.tcat-badge){color:var(--status-ink)}
 .ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) :is(.tcell[data-field="date"],.topt-trigger[data-field="date"]):not([contenteditable="true"]:focus){color:var(--status-soft)}
 .ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) .tdel button{color:var(--status-soft)}
+.table-wrap:not(.tsel-on) tr[data-status-tint]:not(.exp-open,.history-highlight) .tdel{
+  --trash-rest:var(--trash-ink);--trash-pressed:var(--trash-press-ink);
+}
+.table-wrap:not(.tsel-on) tr[data-status-tint].table-row-hover:not(.exp-open,.history-highlight) .tdel{
+  --trash-rest:var(--trash-hover-ink);--trash-pressed:var(--trash-hover-press-ink);
+}
+.tdel button > .tdi{stroke:var(--trash-rest,currentColor)}
+tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
+.tdel button:is(:active,.lp-run) > .tdi{stroke:var(--trash-pressed,currentColor)}
+@media(hover:hover){.tdel button:hover > .tdi{stroke:var(--trash-pressed,currentColor)}}
 /* On status-colored rows the status preview sets the ink, including formatted titles and copyable names. */
 #tableWrap .ptable tbody tr[data-status-tint]:not(.exp-open,.tsel-row,.history-highlight) :is(.tneed .need-h,.tcell.tname:not([contenteditable="true"]:focus),.tname .seg,.tname .seg-sep){color:var(--status-ink)!important}
 .ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) .tcell:not([contenteditable="true"]:focus) .seg-plain{color:var(--status-ink)}
@@ -3055,7 +3069,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02V";
+const APP_VERSION = "2026.12.02W";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -9343,7 +9357,7 @@ function statusColorFor(name, preview=true){
 function statusColorBackground(value){ return "color-mix(in srgb,"+value.hex+" "+value.alpha+"%,var(--card))"; }
 // Presentation only: never modify the chosen color, percentage, records, or preferences.
 const statusTextColorCache=new Map();
-const STATUS_ROW_STYLE_KEYS=["--status-bg","--status-dot","--status-hover-bg","--status-ink","--status-soft","--status-faint","--status-badge","--status-badge-opacity","--card-budget-surface","--card-pill-surface","--profile-pill-ink"];
+const STATUS_ROW_STYLE_KEYS=["--status-bg","--status-dot","--status-hover-bg","--status-ink","--status-soft","--status-faint","--status-badge","--status-badge-opacity","--card-budget-surface","--card-pill-surface","--profile-pill-ink","--trash-ink","--trash-press-ink","--trash-hover-ink","--trash-hover-press-ink"];
 function statusColorRGB(value){
   const text=String(value).trim();
   if(/^#[0-9a-f]{6}$/i.test(text))return [1,3,5].map(i=>parseInt(text.slice(i,i+2),16));
@@ -9357,6 +9371,13 @@ function statusColorLuminance(rgb){
   return linear[0]*.2126+linear[1]*.7152+linear[2]*.0722;
 }
 function statusColorContrast(a,b){const x=statusColorLuminance(a),y=statusColorLuminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+function trashStroke(preferred,background){
+  const surface=background.map(Math.round);
+  if(statusColorContrast(preferred.map(Math.round),surface)>=3)return "currentColor";
+  const black=statusColorContrast([0,0,0],surface);
+  const white=statusColorContrast([255,255,255],surface);
+  return black>=white?"#000":"#fff";
+}
 function statusReadableText(original,backgrounds,opacity=1){
   const score=rgb=>Math.min(...backgrounds.map(bg=>statusColorContrast(statusColorMix(rgb,bg,opacity),bg)));
   if(score(original)>=4.5)return {color:null,opacity};
@@ -9405,6 +9426,16 @@ function statusTextColors(value, tableRow=false){
     if(!tableRow && statusColorContrast(statusColorRGB(displayed),background)<4.5)result["--profile-pill-ink"]=adaptiveInk;
     for(const key of ["ink","soft","faint","badge"])result["--status-"+key]=displayed;
     result["--status-badge-opacity"]="1";
+  }
+  if(tableRow){
+    const preferred=statusColorRGB(result["--status-soft"])||soft;
+    const tint=root.getPropertyValue("--row-hover-rgb").split(",").map(Number);
+    const rowHover=statusColorMix(tint,background,Number(root.getPropertyValue("--row-hover-alpha")));
+    const press=parseFloat(root.getPropertyValue("--delete-press-tint"))/100;
+    result["--trash-ink"]=trashStroke(preferred,background);
+    result["--trash-hover-ink"]=trashStroke(preferred,rowHover);
+    result["--trash-press-ink"]=trashStroke(preferred,statusColorMix(preferred,background,press));
+    result["--trash-hover-press-ink"]=trashStroke(preferred,statusColorMix(preferred,rowHover,press));
   }
   result["--card-budget-surface"]=surfaces.some(bg=>statusColorContrast(budgetInk,bg)<4.5)?"#dbe5ef":"transparent";
   const pillInk=statusColorRGB(result["--status-ink"])||ink;
