@@ -1621,10 +1621,8 @@
 .data-dialog::backdrop{background:#142b405c}.data-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;border-bottom:1px solid var(--line,#ddd)}
 .data-dialog h2{font-size:20px;margin:0}.data-dialog-body{padding:16px;overflow:auto}.data-choice{border:1px solid var(--line,#ccd);border-radius:10px;padding:12px;margin-bottom:14px}
 .data-choice h3{margin:0 0 10px;font-size:16px}.data-choice pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;padding:10px;background:#8881;max-height:260px;overflow:auto}
-.data-history-row{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line,#ddd)}
-.data-history-row span{overflow-wrap:anywhere;min-width:0}.backup-row-info{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;color:var(--ink-soft);font-size:.88em}
-.backup-history-title,.backup-source-preview{overflow-wrap:anywhere}.backup-history-title{margin-top:0}.backup-source-preview summary{cursor:pointer}.backup-source-preview p{max-height:8em;overflow:auto;margin:.5em 0}
-.data-history-row button{flex-shrink:0}.data-import-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.backup-source-preview{overflow-wrap:anywhere}.backup-source-preview summary{cursor:pointer}.backup-source-preview p{max-height:8em;overflow:auto;margin:.5em 0}
+.data-import-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 #optionRenameDialog{position:fixed;inset:0;margin:auto;width:min(470px,calc(100vw - 24px));background:var(--card);color:var(--ink);max-height:85dvh;overflow:auto;}
 #optionRenameDialog .data-dialog-head{align-items:start;}
 #optionRenameDialog .rename-from{font-size:.86rem;color:var(--ink-soft);overflow-wrap:anywhere;margin-top:4px;}
@@ -2021,7 +2019,6 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 
       <div class="set-card" id="syncCard">
         <div class="set-card-title">Google 雲端同步</div>
-        <p class="set-card-desc">連結 Google 帳號後，已儲存的客戶資料可在使用新版的裝置間同步。同一欄位自動採用較新的修改，取代前會保留備份。</p>
         <div id="syncBoxOff" style="display:none">
           <div class="set-actions"><button class="s-btn s-btn-primary" id="gConnect">連結 Google 帳號</button></div>
         </div>
@@ -2037,15 +2034,12 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
       </div>
 
       <div class="set-card">
-        <div class="set-card-title">資料與備份</div><p class="set-card-desc">新安裝保持空白，未修改的預設設定會沿用雲端已有設定。使用自訂選項、手動文字顏色或完整還原前，請將同一帳號的手機和電腦都更新至 2026.11.20A 或更新版本。</p>
-        <p class="set-card-desc">變更會自動儲存在此瀏覽器。建議定期備份，或匯入先前的備份檔。</p>
+        <div class="set-card-title">資料與備份</div>
         <div class="set-actions">
-          <button class="s-btn" id="historyBtn">依日期還原備份</button>
           <button class="s-btn" id="exportBtn">匯出備份檔</button>
           <button class="s-btn" id="importBtn">匯入備份檔</button>
           <button class="s-btn" id="cloudBtn">備份到 Google 雲端</button>
           <button class="s-btn" id="cloudImportBtn">從 Google 雲端匯入</button>
-          <button class="s-btn s-btn-danger" id="resetBtn">載入範例客戶</button>
         </div>
         <input type="file" id="importFile" accept="application/json,.json" hidden>
       </div>
@@ -3029,7 +3023,7 @@ function create(fetcher,core,uuid){
     const stamp=cutoff.getFullYear()+"-"+String(cutoff.getMonth()+1).padStart(2,"0")+"-"+String(cutoff.getDate()).padStart(2,"0");
     for(const f of files)if(f.name.slice(21,31)<stamp){try{await checked(API+"/"+encodeURIComponent(f.id),{method:"DELETE"});}catch(e){}}
   }
-  return {list,read,put,pull,publish,compact,snapshots,snapshotView,daily,prepareRestore,checkPendingRepair,removeDamaged};
+  return {list,read,put,pull,publish,compact,daily,prepareRestore,checkPendingRepair,removeDamaged};
 }
 return {create};
 });
@@ -3053,51 +3047,14 @@ return {create};
     await new Promise((resolve,reject)=>{const tx=d.transaction("copies","readwrite");tx.objectStore("copies").put(row);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("安全備份未完成"));});
     return row;
   }
-  async function list(){
-    const d=await db();
-    return new Promise((resolve,reject)=>{const tx=d.transaction("copies","readonly"),r=tx.objectStore("copies").getAll();r.onsuccess=()=>resolve(r.result.sort((a,b)=>b.at-a.at));r.onerror=()=>reject(r.error);});
-  }
-  window.CustomerRecovery={put,list};
+  window.CustomerRecovery={put};
 })();
 
 </script>
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02S";
-// ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
-const SEED = [
-  {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
-  {"date": "1150712", "area": "西屯區", "cat": "大樓", "budget": "1500萬以內", "bMin": null, "bMax": 1500, "rooms": "2房", "parking": "機械車位", "pType": "機械車位", "pNum": 1, "cust": "林小姐", "tel": "0922334455", "line": "lin_home", "ask": "", "need": "首購、近逢甲商圈、低公設"},
-  {"date": "1150712", "area": "南屯區", "cat": "電墅", "budget": "4000-4500萬", "bMin": 4000, "bMax": 4500, "rooms": "4房", "parking": "平面車位x2", "pType": "平面車位", "pNum": 2, "cust": "張太太", "tel": "0933221100", "line": "", "ask": "惠宇觀市政", "need": "換屋、要邊間、採光好"},
-  {"date": "1150711", "area": "太平區", "cat": "透天", "budget": "2800-3200萬", "bMin": 2800, "bMax": 3200, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "陳先生", "tel": "0955667788", "line": "", "ask": "", "need": "自住、近國小、環境單純"},
-  {"date": "1150711", "area": "大里區", "cat": "大樓", "budget": "1200-1500萬", "bMin": 1200, "bMax": 1500, "rooms": "2房", "parking": "1", "pType": "", "pNum": 1, "cust": "邱女士", "tel": "0931910574", "line": "ryan8794", "ask": "寶輝方庭", "need": "採光好、方正格局"},
-  {"date": "1150710", "area": "豐原區", "cat": "透天", "budget": "2000-2400萬", "bMin": 2000, "bMax": 2400, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "蔡先生", "tel": "0966554433", "line": "", "ask": "", "need": "近豐原車站、可貸八成"},
-  {"date": "1150710", "area": "潭子區", "cat": "大樓", "budget": "1000-1300萬", "bMin": 1000, "bMax": 1300, "rooms": "2房", "parking": "機械車位", "pType": "機械車位", "pNum": 1, "cust": "游小姐", "tel": "0900335134", "line": "", "ask": "", "need": "環境單純安靜、高樓層"},
-  {"date": "1150709", "area": "北區", "cat": "大樓", "budget": "900萬以內", "bMin": null, "bMax": 900, "rooms": "1房", "parking": "", "pType": "", "pNum": 0, "cust": "蘇先生", "tel": "0977889900", "line": "su_tw", "ask": "", "need": "投資置產、近中國醫"},
-  {"date": "1150709", "area": "西區", "cat": "店面", "budget": "5000-6000萬", "bMin": 5000, "bMax": 6000, "rooms": "整層", "parking": "貨車可停", "pType": "貨車可停", "pNum": 1, "cust": "朱女士", "tel": "0989619002", "line": "wang8923", "ask": "櫻花硯", "need": "# 店面條件\n金店面、人潮多、面寬大", "need2": "櫻花硯／溢豐晴", "t2": "想看"},
-  {"date": "1150708", "area": "東區", "cat": "透套", "budget": "700-900萬", "bMin": 700, "bMax": 900, "rooms": "套房", "parking": "1", "pType": "", "pNum": 1, "cust": "戴先生", "tel": "0960696714", "line": "", "ask": "上豪青", "need": "收租、近台中火車站"},
-  {"date": "1150708", "area": "烏日區", "cat": "大樓", "budget": "1300-1600萬", "bMin": 1300, "bMax": 1600, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "曾太太", "tel": "0967492471", "line": "", "ask": "", "need": "近高鐵、三代同堂"},
-  {"date": "1150707", "area": "大雅區", "cat": "透天", "budget": "2600萬以上", "bMin": 2600, "bMax": null, "rooms": "4房", "parking": "平面車位x2", "pType": "平面車位", "pNum": 2, "cust": "侯先生", "tel": "0936530003", "line": "", "ask": "櫻花晴", "need": "可養寵物、要前後院"},
-  {"date": "1150707", "area": "清水區", "cat": "大樓", "budget": "800-1000萬", "bMin": 800, "bMax": 1000, "rooms": "2房", "parking": "1", "pType": "", "pNum": 1, "cust": "蔡小姐", "tel": "0906456949", "line": "", "ask": "", "need": "自住、近市場"},
-  {"date": "1150706", "area": "梧棲區", "cat": "店面", "budget": "4300-4800萬", "bMin": 4300, "bMax": 4800, "rooms": "整層", "parking": "貨車可停", "pType": "貨車可停", "pNum": 1, "cust": "翁先生（代）", "tel": "0998871416", "line": "sunny3589", "ask": "豐邑森美", "need": "近商圈、騎樓寬敞、可小整理"},
-  {"date": "1150706", "area": "沙鹿區", "cat": "大樓", "budget": "1100-1400萬", "bMin": 1100, "bMax": 1400, "rooms": "3房", "parking": "機械車位", "pType": "機械車位", "pNum": 1, "cust": "何小姐", "tel": "0919283746", "line": "ho_888", "ask": "", "need": "近靜宜商圈、生活機能佳"},
-  {"date": "1150705", "area": "神岡區", "cat": "電墅", "budget": "3500-3800萬", "bMin": 3500, "bMax": 3800, "rooms": "3房", "parking": "平面車位x2", "pType": "平面車位", "pNum": 2, "cust": "呂先生", "tel": "0921456789", "line": "", "ask": "", "need": "要車庫、環境安靜"},
-  {"date": "1150705", "area": "大甲區", "cat": "透天", "budget": "2200-2600萬", "bMin": 2200, "bMax": 2600, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "趙哥", "tel": "0982603040", "line": "", "ask": "", "need": "低公設、採光好、雙衛浴"},
-  {"date": "1150704", "area": "后里區", "cat": "透天", "budget": "1800-2100萬", "bMin": 1800, "bMax": 2100, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "施小姐", "tel": "0941473255", "line": "", "ask": "", "need": "近后里車站、屋況佳優先"},
-  {"date": "1150704", "area": "中區", "cat": "商辦", "budget": "2900-3400萬", "bMin": 2900, "bMax": 3400, "rooms": "隔間彈性", "parking": "", "pType": "", "pNum": 0, "cust": "魏先生（團隊）", "tel": "0990830966", "line": "sunny9628", "ask": "大城文匯", "need": "電梯大樓、近舊市區"},
-  {"date": "1150703", "area": "南區", "cat": "大樓", "budget": "1600-1900萬", "bMin": 1600, "bMax": 1900, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "許太太", "tel": "0944958974", "line": "ryan4447", "ask": "", "need": "雙衛浴、自住需求"},
-  {"date": "1150703", "area": "北屯區", "cat": "大樓", "budget": "3000-3500萬", "bMin": 3000, "bMax": 3500, "rooms": "4房", "parking": "平面車位x2", "pType": "平面車位", "pNum": 2, "cust": "簡女士（團隊）", "tel": "0983963078", "line": "kevin6500", "ask": "坤峰之丘", "need": "南北通透、邊間", "need2": "坤峰之丘／雙橡園日光", "t2": "想看", "need3": "7/02 雙橡園→格局喜歡、價再談", "t3": "看過"},
-  {"date": "1150702", "area": "西屯區", "cat": "商辦", "budget": "6000萬以上", "bMin": 6000, "bMax": null, "rooms": "開放空間", "parking": "2", "pType": "", "pNum": 2, "cust": "張小姐", "tel": "0996338191", "line": "", "ask": "", "need": "近市政商圈、可做辦公"},
-  {"date": "1150702", "area": "大里區", "cat": "電墅", "budget": "4200-4600萬", "bMin": 4200, "bMax": 4600, "rooms": "3房", "parking": "平面車位x2", "pType": "平面車位", "pNum": 2, "cust": "林女士", "tel": "0955567648", "line": "同電話", "ask": "允將觀止", "need": "近黃昏市場、南北通透"},
-  {"date": "1150701", "area": "太平區", "cat": "大樓", "budget": "1400-1700萬", "bMin": 1400, "bMax": 1700, "rooms": "2-3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "潘太太", "tel": "0976861455", "line": "", "ask": "磐鈺風尚", "need": "近學校、方正格局"},
-  {"date": "1150701", "area": "豐原區", "cat": "大樓", "budget": "1000-1250萬", "bMin": 1000, "bMax": 1250, "rooms": "2房", "parking": "機械車位", "pType": "機械車位", "pNum": 1, "cust": "江小姐", "tel": "0926692687", "line": "", "ask": "", "need": "自住、制震宅優先"},
-  {"date": "1150630", "area": "北屯區", "cat": "店面", "budget": "7000-7800萬", "bMin": 7000, "bMax": 7800, "rooms": "整層", "parking": "", "pType": "", "pNum": 0, "cust": "余女士", "tel": "0957461165", "line": "", "ask": "鉅陞賦", "need": "人潮多、一樓、三角窗"},
-  {"date": "1150630", "area": "南屯區", "cat": "大樓", "budget": "2400-2800萬", "bMin": 2400, "bMax": 2800, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "楊哥", "tel": "0954418653", "line": "yang_tc", "ask": "龍寶文", "need": "投資置產、邊間"},
-  {"date": "1150629", "area": "西區", "cat": "大樓", "budget": "1800-2100萬", "bMin": 1800, "bMax": 2100, "rooms": "3房", "parking": "機械車位", "pType": "機械車位", "pNum": 1, "cust": "沈太太", "tel": "0965310400", "line": "ken3380", "ask": "", "need": "近醫院、有電梯、屋況佳"},
-  {"date": "1150629", "area": "烏日區", "cat": "透天", "budget": "2500-2900萬", "bMin": 2500, "bMax": 2900, "rooms": "4房", "parking": "平面車位x2", "pType": "平面車位", "pNum": 2, "cust": "郭先生", "tel": "0918765432", "line": "", "ask": "", "need": "要車庫x2、近交流道"},
-  {"date": "1150628", "area": "潭子區", "cat": "透套", "budget": "600-750萬", "bMin": 600, "bMax": 750, "rooms": "套房", "parking": "1", "pType": "", "pNum": 1, "cust": "高小姐", "tel": "0928374651", "line": "kao_tw", "ask": "", "need": "收租、近潭子車站"}
-];
+const APP_VERSION = "2026.12.02T";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3293,7 +3250,6 @@ const STORE_KEY = "customer_app_data_v4";
 const DELETED_KEY = "customer_app_deleted_v1";
 const DEVICE_KEY = "customer_app_deviceid_v1";
 const BASE_TS = 1700000000000; // 舊/示範資料的預設時間戳(2023);任何實際新增或編輯都會比它新
-// 範例僅供使用者明確還原預設資料及辨識舊版誤注入；新安裝保持空白。
 let onlyStatusWriteFailed = false;
 const storageOK = (() => {
   try { localStorage.setItem("__probe","1"); localStorage.removeItem("__probe"); return true; }
@@ -10921,7 +10877,7 @@ async function applyBackup(parsed,mode="replace"){
   window._pendingMerge=null;window._corruptRaw=null;window._autoApplyError=false;updateDataNotice();
   document.querySelectorAll("dialog.data-dialog").forEach(d=>d.close());
   onLocalChange("data");
-  toast(mode==="merge"?"已合併匯入，自動採用較新的修改；取代前備份已保留":"已完整還原，還原前資料可由備份記錄找回");
+  toast(mode==="merge"?"已合併匯入，自動採用較新的修改；取代前備份已保留":"已完整還原，還原前的安全副本已保留");
 }
 function backupSourceMenu(value){
   let opts=value?.settings ? value.settings.opts : value?.opts;
@@ -10940,74 +10896,6 @@ function backupSourceMenu(value){
   if(Array.isArray(value.items))value.items.forEach(row=>add(row?.source));
   return {visible,hidden,recorded:Array.isArray(opts.source)||Array.isArray(opts.hidden?.source)};
 }
-function backupSourceState(menu,name){
-  if(!menu)return "未記錄";
-  return menu.hidden.has(name)?"隱藏":menu.visible.has(name)?"顯示":"未列入";
-}
-function backupCustomerDifference(group){
-  const fields=[...T_FIELDS,"need2","need3","updatedAt"];
-  const records=group.map(row=>{
-    const items=Array.isArray(row.data)?row.data:row.data?.items;
-    const byId=new Map();
-    if(Array.isArray(items))for(const item of items)if(item?.id)byId.set(item.id,item);
-    return byId;
-  });
-  const ids=new Set();
-  for(const recordsById of records)for(const id of recordsById.keys())ids.add(id);
-  for(const id of ids){
-    const versions=records.map(map=>map.get(id));
-    const first=versions.find(Boolean);
-    if(versions.some(row=>!row))return versions.map(row=>(row?"包含":"未列入")+"客戶「"+(row?.cust||first.cust||"未命名")+"」");
-    for(const key of fields){
-      const values=versions.map(row=>row[key]);
-      if(values.every(value=>value===values[0] || DataCore.equal(value,values[0])))continue;
-      const label=T_COLS[T_FIELDS.indexOf(key)] || (key==="updatedAt"?"修改時間":key==="need2"?"第二欄筆記":"第三欄筆記");
-      return versions.map((row,i)=>{
-        let value=values[i];
-        if(key==="updatedAt" && value)value=new Date(value).toLocaleString();
-        if(Array.isArray(value))value=value.join("／");
-        const text=String(value??"").trim();
-        const head=text.length>56?text.slice(0,56)+"…":text;
-        return (row.cust||"未命名")+" · "+label+"「"+(head||"空白")+"」";
-      });
-    }
-  }
-  return [];
-}
-function backupRowDescriptions(rows){
-  const groups=new Map(), descriptions=new Map();
-  for(const row of rows){
-    if(row.data?.app==="customer-rescue")continue;
-    const key=Math.floor(row.at/1000)+"|"+row.label;
-    if(!groups.has(key))groups.set(key,[]);
-    groups.get(key).push(row);
-  }
-  for(const group of groups.values()){
-    if(group.length<2)continue;
-    const menus=group.map(row=>backupSourceMenu(row.data));
-    const names=new Set();
-    for(const menu of menus){
-      if(!menu)continue;
-      for(const name of menu.visible)names.add(name);
-      for(const name of menu.hidden)names.add(name);
-    }
-    const differences=[];
-    for(const name of names){
-      const first=backupSourceState(menus[0],name);
-      if(menus.some(menu=>backupSourceState(menu,name)!==first)){
-        differences.push(name);
-        if(differences.length===3)break;
-      }
-    }
-    const customers=differences.length?[]:backupCustomerDifference(group);
-    group.forEach((row,i)=>{
-      const menu=menus[i],prefix="副本 "+(i+1)+"/"+group.length;
-      const info=customers[i]||(menu?differences.slice(0,2).map(name=>backupSourceState(menu,name)+"「"+name+"」").join("、"):"未記錄來源設定");
-      descriptions.set(row.id,prefix+(info?" · "+info:"")+(menu && differences.length>2?"…":""));
-    });
-  }
-  return descriptions;
-}
 function backupSourcePreview(backup){
   const menu=backupSourceMenu(backup);
   if(!menu){
@@ -11025,23 +10913,20 @@ function backupSourcePreview(backup){
   });
   return details;
 }
-function confirmApplyBackup(parsed,historyTitle=""){
+function confirmApplyBackup(parsed){
   if(window._unreadableFormat){toast("已保留本機資料，請先匯出原始資料並更新客戶總覽");return;}
   let normalized;
   try{normalized=validateBackup(parsed);}catch(e){
     toast(e.message==="wrong_app"?"這不是客戶總覽的備份檔":e.message==="too_many"?"備份超過 5000 筆上限":"匯入失敗："+e.message);return;
   }
   const {body,dialog}=dataDialog("如何匯入 "+normalized.items.length+" 筆客戶資料？");
-  const p=document.createElement("p");p.textContent="合併匯入會保留目前客戶，同欄內容自動採用較新的修改。完整還原會以備份取代目前資料。執行前會先建立可找回的安全副本。";
+  const p=document.createElement("p");p.textContent="合併匯入會保留目前客戶，同欄內容自動採用較新的修改。完整還原會以備份取代目前資料。執行前會先建立安全副本。";
   const note=document.createElement("p");note.textContent=syncConnected?"完整還原會同步到使用新版的其他裝置；必須連上網路才能執行。":"";
   const actions=document.createElement("div");actions.className="data-import-actions";
   for(const [mode,label] of [["merge","合併匯入"],["replace","完整還原"]]){
     const b=document.createElement("button");b.className="s-btn"+(mode==="replace"?" s-btn-danger":"");b.textContent=label;b.disabled=window._storageCorrupt&&mode==="merge";
     b.onclick=async()=>{actions.querySelectorAll("button").forEach(b=>b.disabled=true);try{await applyBackup(normalized,mode);}catch(e){toast("未匯入："+e.message);actions.querySelectorAll("button").forEach(b=>b.disabled=window._storageCorrupt&&b.textContent==="合併匯入");}};
     actions.append(b);
-  }
-  if(historyTitle){
-    const title=document.createElement("p");title.className="backup-history-title";title.textContent=historyTitle;body.append(title);
   }
   body.append(backupSourcePreview(normalized),p,note,actions);
 }
@@ -11061,7 +10946,6 @@ importFile.addEventListener("change", e => {
 });
 document.getElementById("importBtn").addEventListener("click", () => importFile.click());
 
-document.getElementById("resetBtn").addEventListener("click",()=>confirmApplyBackup({app:"customer",version:6,items:SEED.map((d,i)=>({...d,id:"seed"+i,updatedAt:Date.now()})),cats:DEFAULT_CATS,deleted:{},settings:collectSettings()}));
 
 // ---- Settings page ----
 
@@ -12361,29 +12245,6 @@ function updateDataNotice(){/* completion-check:start */window.refreshCompletion
   el.querySelector("[data-import]")?.addEventListener("click",()=>importFile.click());
   el.querySelector("[data-auto-retry]")?.addEventListener("click",runAutoLatest);
 }
-async function showBackupHistory(){
-  const {body}=dataDialog("依日期還原備份");body.textContent="讀取備份記錄…";
-  let rows=[];try{rows=await CustomerRecovery.list();}catch(e){body.textContent="本機備份空間無法讀取："+e.message;return;}
-  body.textContent="";
-  const descriptions=backupRowDescriptions(rows);
-  const add=(label,load,rescue=false,description="")=>{
-    const row=document.createElement("div");row.className="data-history-row";
-    const t=document.createElement("span");t.textContent=label;
-    if(description){
-      const summary=document.createElement("small");summary.className="backup-row-info";summary.textContent=description;t.append(summary);
-    }
-    const b=document.createElement("button");b.className="s-btn";b.textContent=rescue?"下載救援資料":"選擇";
-    b.onclick=async()=>{b.disabled=true;try{const value=await load();if(rescue)downloadJSON(value,"客戶總覽原始資料.json");else confirmApplyBackup(value,label+(description?" · "+description:""));}catch(e){toast("這份備份無法還原："+e.message);b.disabled=false;}};
-    row.append(t,b);body.append(row);
-  };
-  for(const row of rows)add(new Date(row.at).toLocaleString()+" · "+row.label,async()=>row.data,row.data?.app==="customer-rescue",descriptions.get(row.id));
-  if(!rows.length){const p=document.createElement("p");p.textContent="目前沒有本機安全副本。";body.append(p);}
-  if(syncConnected&&window.listCloudSnapshots){
-    const info=document.createElement("p");info.textContent="讀取雲端每日備份…";body.append(info);
-    try{const files=await window.listCloudSnapshots();info.textContent=files.length?"雲端每日備份":"目前沒有雲端每日備份";files.forEach(f=>add(f.name,()=>window.readCloudSnapshot(f.id)));}
-    catch(e){info.textContent="雲端備份清單讀取失敗，可稍後重試："+e.message;}
-  }
-}
 function rescueData(){
   const raw={};
   for(const k of [STORE_KEY,DELETED_KEY,CATS_KEY,DATA_V6_KEY]){try{raw[k]=localStorage.getItem(k);}catch(e){}}
@@ -12393,10 +12254,9 @@ function downloadJSON(value,name){
   const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:"application/json"}));
   const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
-document.getElementById("historyBtn").addEventListener("click",showBackupHistory);
 document.addEventListener("click",e=>{
   if(!window._storageCorrupt)return;
-  if(e.target.closest("#dataNotice,dialog.data-dialog,#exportBtn,#importBtn,#cloudImportBtn,#historyBtn,#importFile"))return;
+  if(e.target.closest("#dataNotice,dialog.data-dialog,#exportBtn,#importBtn,#cloudImportBtn,#importFile"))return;
   e.preventDefault();e.stopImmediatePropagation();toast("請先匯出原始資料，再從有效備份完整還原");
 },true);
 updateDataNotice();
@@ -12500,8 +12360,6 @@ let syncConnected = false, syncEmail = null;
   }
 
   let drive=CustomerDrive.create(dfetch,DataCore,()=>DataCore.newId());
-  window.listCloudSnapshots=()=>drive.snapshots();
-  window.readCloudSnapshot=async id=>drive.snapshotView(await drive.read(id));
   window.prepareCloudRestore=async()=>{
     if(!navigator.onLine)throw new Error("請連上網路後再完整還原");
     if(inFlight)throw new Error("同步正在進行，請稍後重試");
