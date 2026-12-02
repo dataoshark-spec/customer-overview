@@ -1229,7 +1229,9 @@
   .opt-line.dragging{background:var(--surface-2);border-radius:8px;position:relative;z-index:2;}
   .opt-line .opt-txt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;}
   .opt-line.is-pri .opt-txt{font-weight:700;}
-  .opt-rename-row{display:flex;align-items:center;gap:3px;padding:1px 0;}
+  .opt-rename-row{--option-row-gap:1px;display:flex;align-items:center;gap:3px;}
+  .opt-rename-row>:is(.cselect-opt,.catmenu-opt){align-self:stretch;padding-block:calc(9px + var(--option-row-gap));}
+  .opt-rename-row>:is(.opt-del,.opt-rename-btn,.status-color-button){margin-block:var(--option-row-gap);}
   .opt-rename-row>.cselect-opt,.opt-rename-row>.catmenu-opt{min-width:0;flex:1;}
   .opt-rename-btn,.opt-del{flex:none;padding:5px 6px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink-soft);font:inherit;font-size:12px;font-weight:400;white-space:nowrap;cursor:pointer;}
   .opt-editing .opt-rename-btn{display:none;}
@@ -1260,6 +1262,9 @@
   .opt-restore{width:100%;text-align:center;font-family:inherit;font-size:.8rem;font-weight:600;color:var(--accent-deep);background:var(--surface-1);border:0;border-top:1px solid var(--line);padding:9px;cursor:pointer;}
   .opt-restore:active{background:var(--surface-2);}
   .opt-add{display:flex;flex-direction:column;gap:7px;padding:9px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--card);}
+  .opt-add-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .opt-add button[data-close-options]{background:var(--card);color:var(--ink-soft);border-color:var(--line);}
+  @media(pointer:coarse){.opt-add-actions button{min-height:44px;}}
   .opt-add input{width:100%;box-sizing:border-box;min-width:0;font-family:inherit;font-size:.9rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 11px;outline:none;}
   .opt-add input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(43,92,168,.12);}
   .opt-add button{width:100%;font-family:inherit;font-size:.88rem;font-weight:700;color:#fff;background:var(--accent);border:1px solid var(--accent);border-radius:9px;padding:9px 13px;cursor:pointer;}
@@ -1490,6 +1495,11 @@
   .tcat-badge{display:inline-flex;align-items:center;justify-content:center;max-width:100%;border:1.7px solid var(--line);
     border-radius:7px;padding:4px;font-size:.77rem;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
+  /* Keep the visible label and its focus outline at their original size.
+     The button also receives taps on the surrounding cell padding. */
+  .ptable td:has(> :is(.topt-trigger,.tcat-trigger)){position:relative;}
+  .ptable td>:is(.topt-trigger,.tcat-trigger)::after{content:"";position:absolute;inset:0;cursor:pointer;}
+
   /* dropdown menu */
   .catmenu{position:fixed;z-index:210;display:none;min-width:150px;max-height:280px;overflow-y:auto;background:var(--card);
     border:1px solid var(--line);border-radius:11px;box-shadow:0 14px 36px rgba(22,34,42,.2);padding:5px;}
@@ -1713,7 +1723,7 @@
 @media(hover:hover){.status-color-line>.cselect-opt.sel:hover{background:var(--surface-2)}}
 #statusMenu>.topt-empty,#toptmenu:has(>.status-color-line)>.topt-empty{margin:3px 4px;width:calc(100% - 8px)}
 #statusMenu>.opt-add,#toptmenu:has(>.status-color-line)>.opt-add{margin-top:4px}
-.status-color-line{gap:3px;position:relative;padding:3px 4px}
+.status-color-line{--option-row-gap:3px;gap:3px;position:relative;padding-inline:4px}
 .status-color-line>.cselect-opt{flex:1;min-width:0;margin:0}
 .status-color-line>.status-color-button{width:38px;height:38px;padding:0;display:grid;place-items:center;flex:none;border:0;background:transparent;cursor:pointer;border-radius:50%}
 .status-color-button:hover{background:var(--surface-2)}
@@ -1875,7 +1885,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 @media(max-width:819px){
   body:has(:is(#catmenu,#toptmenu).show) #tablePickerShade{display:block;position:fixed;inset:0;background:#10192366;z-index:209;touch-action:none}
   :is(#catmenu,#toptmenu,#tint-panel.table-tint,#optionDeleteDialog,#optionRenameDialog,#tint-palette-dialog,.visibility-dialog){touch-action:pan-y pinch-zoom;overscroll-behavior-x:contain}
-  :is(#catmenu,#toptmenu,.cselect-menu)>.opt-rename-row{padding-block:3px;column-gap:5px}
+  :is(#catmenu,#toptmenu,.cselect-menu)>.opt-rename-row{--option-row-gap:3px;column-gap:5px}
   body:has(#tint-panel.table-tint) #tablePickerShade{z-index:449}
   body:has(#tint-panel.table-tint) #toptmenu.show{visibility:hidden}
   :is(#catmenu,#toptmenu).show,#tint-panel.table-tint{
@@ -3067,7 +3077,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02O";
+const APP_VERSION = "2026.12.02P";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -3911,6 +3921,10 @@ function canRemoveRecordOption(key, value){
   if (!usesRecordOptions(key) || hidden.includes(value) || hidden.length < 500) return true;
   toast("已移除的"+(key==="line"?"LINE":key==="source"?"來源":"共有")+"已達 500 個"); return false;
 }
+function optionMenuFooter(category=false){
+  const input=category ? 'data-new-category aria-label="自訂類別名稱"' : 'aria-label="自訂選項名稱"';
+  return `<div class="opt-add"><input ${input} placeholder="自訂…" autocomplete="off"><div class="opt-add-actions"><button type="button" data-close-options>關閉</button><button type="button" ${category?"data-add-category":"data-add-option"}>加入</button></div></div>`;
+}
 function buildOptMenuHTML(optKey, curArr, multi, emptyOn, curSingle){
   const statusMenu = optKey === "status" && !multi;
   const header = statusMenu ? '<div class="status-menu-head"><strong>狀態</strong><button type="button" data-close-status-menu aria-label="關閉選單">×</button></div>' : "";
@@ -3919,7 +3933,7 @@ function buildOptMenuHTML(optKey, curArr, multi, emptyOn, curSingle){
       if (optKey === "status" && !multi) return buildStatusColorMenuRow(v, curSingle);
       return namedOptionRow(buildOptMenuRowHTML(v,{multi,curArr,curSingle,optKey}),optKey,v);
     }).join("")
-    + `<div class="opt-add"><input placeholder="自訂…"><button type="button">加入</button></div>`;
+    + optionMenuFooter();
 }
 const T_COLS = ["建檔日","狀態","區域","類型","預算","房數","車類","車數","客戶","電話","LINE","來源","詢問","共有","客戶需求"];
 const T_FIELDS = ["date","status","area","cat","budget","rooms","pType","pNum","cust","tel","line","source","ask","shared","need"];
@@ -7257,7 +7271,7 @@ function openCatMenu(trigger){
 function catMenuOutside(e){ if (eventWithin(e,catmenu) || e.target.closest(".tcat-trigger")) return; closeCatMenu(); }
 function closeCatMenu(){ document.removeEventListener("click", catMenuOutside); catmenu.classList.remove("show"); catTrigger = null;/* menu-scroll-anchor:start */catMenuAnchorBox=null;/* menu-scroll-anchor:end */ if (window.refreshLed) window.refreshLed(); }
 catmenu.addEventListener("click", e=>{
-  if(e.target.closest("[data-close-picker]")){e.stopPropagation();dismissTablePicker();return;}
+  if(e.target.closest("[data-close-picker],[data-close-options]")){e.stopPropagation();dismissTablePicker();return;}
   const rename=e.target.closest("[data-rename-option]");
   if(rename){
     e.stopPropagation();
@@ -7528,7 +7542,7 @@ function setOptValue(v, opts, previousOpts){
   if (multi) renderToptMenu();
 }
 toptmenu.addEventListener("click", e => {
-  if (e.target.closest("[data-close-status-menu],[data-close-picker]")){
+  if (e.target.closest("[data-close-status-menu],[data-close-picker],[data-close-options]")){
     e.stopPropagation(); const trigger=toptTrigger; closeOptMenu(); trigger?.focus({preventScroll:true}); return;
   }
   const rename=e.target.closest("[data-rename-option]");
@@ -7547,7 +7561,7 @@ toptmenu.addEventListener("click", e => {
   if (pin){ e.stopPropagation(); const row = pin.closest(".cselect-opt"); if (row) setOptValue(row.dataset.v, true); return; }
   const add = e.target.closest(".opt-add");
   if (add){ e.stopPropagation();
-    if (e.target.tagName === "BUTTON"){ const inp = add.querySelector("input"); const v = canonicalOptionInput(toptKey,inp.value.trim());
+    if (e.target.closest("[data-add-option]")){ const inp = add.querySelector("input"); const v = canonicalOptionInput(toptKey,inp.value.trim());
       if (v){
         if (!canAddRecordOption(toptKey,v)) return;
         const rowId=toptTrigger?.closest("tr")?.dataset.id,savedField=toptField,multi=toptIsMulti();
@@ -7586,7 +7600,7 @@ toptmenu.addEventListener("click", e => {
     } else { if (setOptValue(o.dataset.v) !== false) closeOptMenu(); }
   }
 });
-toptmenu.addEventListener("keydown", e => { if (e.target.matches(".opt-add input") && e.key === "Enter"){ e.preventDefault(); e.target.closest(".opt-add").querySelector("button").click(); } });
+toptmenu.addEventListener("keydown", e => { if (e.target.matches(".opt-add input") && e.key === "Enter"){ e.preventDefault(); if(!e.isComposing && e.keyCode!==229)e.target.closest(".opt-add").querySelector("[data-add-option]").click(); } });
 (function(){
   let t=null,row=null,px=0,py=0;
   const clr=()=>toptmenu.querySelectorAll(".opt-line.reveal").forEach(el=>el.classList.remove("reveal"));
@@ -7809,7 +7823,9 @@ const tableActionSelector = '.tdel button[data-act="del"], .tcat-trigger, .topt-
 let tableActionTouch = null;
 function insideTableAction(button, point){
   if (!button || !button.isConnected) return false;
-  const r = button.getBoundingClientRect();
+  const cell=button.matches(".tcat-trigger,.topt-trigger") ? button.closest("td") : null;
+  const r = (cell || button).getBoundingClientRect();
+  if (cell && (point.clientX >= r.right-1 || point.clientY >= r.bottom-1)) return false;
   return point.clientX >= r.left && point.clientX < r.right &&
          point.clientY >= r.top && point.clientY < r.bottom;
 }
@@ -7837,7 +7853,10 @@ function trackTableActionTouch(e){
   const t = tableActionTouch;
   if (!t || t.id !== e.pointerId || t.held || t.released) return;
   const dx = t.x - e.clientX, dy = t.y - e.clientY;
-  if (!t.moved && Math.hypot(dx,dy) >= 3){
+  // A slight finger wobble within a picker still counts as a tap.
+  // Native scrolling, crossing its edge, and cancelled gestures stay suppressed.
+  const tolerance=t.button?.matches(".tcat-trigger,.topt-trigger") ? 8 : 3;
+  if (!t.moved && Math.hypot(dx,dy) >= tolerance){
     t.moved = true;
     if (_tdelLp.t) _tdelLpCancel();
   }
@@ -9109,7 +9128,7 @@ const catSel = document.getElementById("catSel");
 const catSelBtn = document.getElementById("catSelBtn");
 const catSelTxt = document.getElementById("catSelTxt");
 const catSelMenu = document.getElementById("catSelMenu");
-const categoryFooter="<div class=\"opt-add\"><input data-new-category aria-label=\"自訂類別名稱\" placeholder=\"自訂…\" autocomplete=\"off\"><button type=\"button\" data-add-category>加入</button></div>";
+const categoryFooter=optionMenuFooter(true);
 function installCategoryAdd(menu,form){
   const footerClass="opt-add";
   menu.addEventListener("keydown",e=>{
@@ -9199,6 +9218,7 @@ function openCatSel(){
 function closeCatSel(){ catSel.classList.remove("open"); catSelBtn.setAttribute("aria-expanded","false"); }
 catSelBtn.addEventListener("click", e => { e.stopPropagation(); catSel.classList.contains("open") ? closeCatSel() : openCatSel(); });
 catSelMenu.addEventListener("click", e => {
+  if(e.target.closest("[data-close-options]")){e.stopPropagation();closeCatSel();catSelBtn.focus({preventScroll:true});return;}
   const rename=e.target.closest("[data-rename-option]");
   if(rename){
     e.stopPropagation();closeCatSel();
@@ -9819,7 +9839,7 @@ function makeOptSel(key, emptyLabel, multi){
     document.querySelectorAll(".opt-sel.open").forEach(x => x.classList.remove("open")); closeCatSel();
     if (!was){ menu.classList.remove("opt-editing"); sel.classList.add("open"); renderMenu(); menu.scrollTop=0; } });
   menu.addEventListener("click", e => {
-    if(e.target.closest("[data-close-status-menu]")){
+    if(e.target.closest("[data-close-status-menu],[data-close-options]")){
       e.stopPropagation(); closeStatusColor(); sel.classList.remove("open"); btn.focus({preventScroll:true}); return;
     }
     const rename=e.target.closest("[data-rename-option]");
@@ -9832,7 +9852,7 @@ function makeOptSel(key, emptyLabel, multi){
     if (pin && multi){ e.stopPropagation(); const row = pin.closest(".cselect-opt"); if (row){ setFromUser(toggleFieldVal(vals, row.dataset.v, true)); renderMenu(); } return; }
     const add = e.target.closest(".opt-add");
     if (add){ e.stopPropagation();
-      if (e.target.tagName === "BUTTON"){ const inp = add.querySelector("input"); const v = canonicalOptionInput(key,inp.value.trim());
+      if (e.target.closest("[data-add-option]")){ const inp = add.querySelector("input"); const v = canonicalOptionInput(key,inp.value.trim());
         if (v){
           if (!canAddRecordOption(key,v)) return;
           const previous = DataCore.clone(customOpts);
@@ -9855,7 +9875,7 @@ function makeOptSel(key, emptyLabel, multi){
       } else { setFromUser(o.dataset.v); sel.classList.remove("open"); }
     }
   });
-  menu.addEventListener("keydown", e => { if (e.target.matches(".opt-add input") && e.key === "Enter"){ e.preventDefault(); e.target.closest(".opt-add").querySelector("button").click(); } });
+  menu.addEventListener("keydown", e => { if (e.target.matches(".opt-add input") && e.key === "Enter"){ e.preventDefault(); if(!e.isComposing && e.keyCode!==229)e.target.closest(".opt-add").querySelector("[data-add-option]").click(); } });
   // 長按選項才顯示該列 ✕(觸發後擋掉這次點擊,避免長按完誤選)
   let _lpTimer = null, _lpRow = null, _lpX = 0, _lpY = 0;
   const clearReveal = () => { menu.querySelectorAll(".opt-line.reveal").forEach(x => x.classList.remove("reveal")); };
