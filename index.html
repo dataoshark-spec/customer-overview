@@ -1482,7 +1482,7 @@
   .tcat-trigger{display:inline-flex;align-items:center;justify-content:center;max-width:100%;background:transparent;
     border:1.7px solid var(--line);border-radius:7px;padding:4px;font-family:inherit;font-size:.77rem;font-weight:700;
     color:var(--ink);cursor:pointer;transition:background .13s;overflow:hidden;}
-  .ptable.ro td:not([data-quick-edit])>.tcat-trigger{cursor:default;}
+  .ptable.ro td:not([data-quick-edit])>.tcat-trigger{cursor:default;background:transparent;}
   .tcat-trigger:hover{background:var(--surface-2);}
   @media (hover:hover){ .exp-open .tcat-trigger:hover,.exp-open .segcell .seg:hover{background:transparent;} }
   /* 編輯模式的 .tcat-trigger 內多包了一層 .tcat-label,正常模式的 .tcat-badge 沒有。
@@ -2018,20 +2018,6 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
       <h2>設定</h2>
     </div>
     <div class="settings-body">
-
-      <div class="set-card" id="androidBrowserCard" hidden>
-        <label class="set-card-title" for="androidBrowserSelect">外部網站使用的瀏覽器</label>
-        <p class="set-card-desc" id="androidBrowserHint">請選擇這支手機已安裝的瀏覽器。若網站仍在客戶總覽內開啟，可改選另一款瀏覽器。</p>
-        <div class="set-actions">
-          <select class="s-btn" id="androidBrowserSelect" aria-describedby="androidBrowserHint">
-            <option value="">自動（沿用目前瀏覽器）</option>
-            <option value="com.android.chrome">Chrome</option>
-            <option value="com.microsoft.emmx">Microsoft Edge</option>
-            <option value="org.mozilla.firefox">Firefox</option>
-            <option value="com.sec.android.app.sbrowser">Samsung Internet</option>
-          </select>
-        </div>
-      </div>
 
       <div class="set-card" id="syncCard">
         <div class="set-card-title">Google 雲端同步</div>
@@ -3078,7 +3064,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02R";
+const APP_VERSION = "2026.12.02S";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -3132,43 +3118,9 @@ const safeUrl = u => {
   if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return "";
   return "https://" + s.replace(/^\/+/, "");
 };
-const androidBrowserPrefKey="customer_external_browser_android_v1";
-const androidBrowserSelect=document.getElementById("androidBrowserSelect");
-function isAndroidStandalone(){
-  return /android/i.test(navigator.userAgent)&&matchMedia("(display-mode: standalone)").matches;
-}
-function showAndroidBrowserPreference(){
-  if(!isAndroidStandalone())return;
-  document.getElementById("androidBrowserCard").hidden=false;
-  try{androidBrowserSelect.value=localStorage.getItem(androidBrowserPrefKey)||"";}
-  catch{androidBrowserSelect.value="";}
-  if(androidBrowserSelect.selectedIndex<0)androidBrowserSelect.value="";
-}
-showAndroidBrowserPreference();
-window.addEventListener("storage",event=>{
-  if(event.key===androidBrowserPrefKey||event.key===null)showAndroidBrowserPreference();
-});
-androidBrowserSelect.addEventListener("change",()=>{
-  try{
-    if(androidBrowserSelect.value)localStorage.setItem(androidBrowserPrefKey,androidBrowserSelect.value);
-    else localStorage.removeItem(androidBrowserPrefKey);
-  }catch{toast("此設定只在這次開啟期間有效");}
-});
-function androidBrowserIntent(href){
-  if(!isAndroidStandalone())return "";
-  let url;
-  try{url=new URL(href);}catch(_){return "";}
-  if(!["https:","http:"].includes(url.protocol)||url.origin===location.origin)return "";
-  const ua=navigator.userAgent;
-  const browserPackage=androidBrowserSelect.value||(/SamsungBrowser/i.test(ua)?"com.sec.android.app.sbrowser"
-    : /EdgA\//i.test(ua)?"com.microsoft.emmx"
-    : /Firefox\//i.test(ua)?"org.mozilla.firefox":"com.android.chrome");
-  return "intent:"+url.href.slice(url.protocol.length)+"#Intent;scheme="+url.protocol.slice(0,-1)
-    +";action=android.intent.action.VIEW;package="+browserPackage+";B.create_new_tab=true;S.browser_fallback_url="+encodeURIComponent(url.href)+";end";
-}
 function openExtUrl(value){
   const href=safeUrl(value);
-  if(href)window.open(androidBrowserIntent(href)||href,"_blank","noopener");
+  if(href)window.open(href,"_blank","noopener");
 }
 const linkChip = (url, label) => { const href = safeUrl(url);
   return href
