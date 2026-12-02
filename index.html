@@ -1265,7 +1265,7 @@
   .opt-add button{width:100%;font-family:inherit;font-size:.88rem;font-weight:700;color:#fff;background:var(--accent);border:1px solid var(--accent);border-radius:9px;padding:9px 13px;cursor:pointer;}
   .th-flt{position:absolute;inset:0;display:flex;width:100%;height:100%;align-items:center;justify-content:center;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;}
   .th-flt:focus-visible{outline:1px solid currentColor;outline-offset:-2px;}
-  .th-flt .fmk{position:absolute;top:3px;right:3px;width:5px;height:5px;background:currentColor;opacity:.65;clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none;}
+  .th-flt .fmk,.thead-wrap .gen-caret{position:absolute;top:3px;right:3px;width:5px;height:5px;background:currentColor;opacity:.65;clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none;}
   .th-flt.on{background:#c7def4;color:#183f69;}
   [data-theme="dark"] .th-flt.on{background:#344d68;color:#deedff;}
   .th-flt.on .fmk{opacity:1;}
@@ -1375,7 +1375,6 @@
   /* 建檔日欄「生成買方名稱」面板:滑到該格最左窄感應帶,面板從左滑入覆蓋整格,點任一處生成並複製 */
   td.datewrap{position:relative;}
   .ptable thead th[data-field="date"]{padding-inline:2px;}
-  th[data-field="date"] .gen-caret{margin-left:2px;}
   .date-probe{position:absolute;inset-inline-start:0;top:0;display:block;visibility:hidden;pointer-events:none;
     width:max-content;padding:0;border:0;white-space:nowrap;font:inherit;letter-spacing:inherit;font-variant-numeric:inherit;}
   .date-probe::before{content:attr(data-text);}
@@ -1390,8 +1389,8 @@
   .gen-btn.gen-flash{animation:genFlash .5s ease;}
   @keyframes genFlash{0%{background:var(--accent-deep);}100%{background:var(--accent-tint);}}
   .gen-open .gen-btn{opacity:1;pointer-events:auto;transform:translateX(0);}
-  .gen-caret{display:none;margin-left:5px;font-size:.72em;opacity:.75;transition:transform .18s ease;}
-  .gen-open th[data-field="date"] .gen-caret{transform:rotate(180deg);}
+  .gen-caret{display:none;}
+  .gen-open th[data-field="date"] .gen-caret{opacity:1;}
   @media (hover:none){
     .gen-caret{display:inline-block;}
     th[data-field="date"]{cursor:pointer;}
@@ -3067,7 +3066,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02L";
+const APP_VERSION = "2026.12.02M";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -4120,7 +4119,7 @@ function renderTable(list,reuseView=false){
     const lab = (f && FILTERABLE[f])
       ? `<button type="button" class="th-flt${colFilterOn(f) ? " on" : ""}" data-flt="${f}"><span class="th-label">${h}</span><span class="fmk" aria-hidden="true"></span></button>`
       : `<span class="th-label">${h}</span>`;
-    const gc = (f === "date") ? '<span class="gen-caret" aria-hidden="true">▾</span>' : "";
+    const gc = (f === "date") ? '<span class="gen-caret" aria-hidden="true"></span>' : "";
     return `<th data-field="${f}">${lab}${gc}${rz}</th>`;
   }).join("") + (editMode ? `<th></th>` : "");
   const cols = fields.map(f => f === "need"
@@ -6690,7 +6689,7 @@ function colHeaderMin(idx){
   const pad = (parseFloat(cs.paddingLeft)||0) + (parseFloat(cs.paddingRight)||0);
   const lw = label ? _measText(label.textContent, label) : 0;
   const caret = th.querySelector(".gen-caret");
-  const caretWidth = caret?.offsetWidth ? caret.offsetWidth + parseFloat(getComputedStyle(caret).marginLeft) : 0;
+  const caretWidth = caret?.offsetWidth ? caret.offsetWidth + 3 : 0;
   return Math.max(COLW_MIN, Math.ceil(lw + pad + caretWidth + (parseFloat(cs.borderRightWidth)||0)));
 }
 function _measText(text, srcEl, preserveSpaces = false){
@@ -6873,7 +6872,7 @@ tableWrap.addEventListener("click", e=>{
     closeNeedOrderUI(); hideNeedHover();
     const expanded = tableWrap.querySelector("tr.needexp");
     if (expanded) commitAllSegs(expanded);
-    askConfirm(`刪除「${it.cust || "這筆"}」？`, "將刪除此客戶及三欄需求內容。", ()=>{
+    askConfirm(customerDeleteTitle(it), customerDeleteMessage, ()=>{
       const currentExp = tableWrap.querySelector("tr.needexp");
       if (currentExp) commitAllSegs(currentExp);
       if(!commitCustomerDeletion([it.id])){
@@ -10264,10 +10263,15 @@ function commitCustomerDeletion(ids){
   if(saveItems()===false){items=previousItems;deleted=previousDeleted;return false;}
   saveDeleted();return true;
 }
+function customerDeleteTitle(item){
+  const name=String(item?.cust??"").trim();
+  return name ? `刪除「${name}」？` : "刪除未填稱呼的客戶？";
+}
+const customerDeleteMessage="刪除後可用「還原」找回最近刪除的客戶。";
 function deleteItem(id){
   const d = items.find(x => x.id === id);
   if (!d) return;
-  askConfirm(`刪除「${d.cust || "這筆需求"}」？`, "刪除後可按「還原」找回客戶。", () => {
+  askConfirm(customerDeleteTitle(d), customerDeleteMessage, () => {
     if(!commitCustomerDeletion([id])){toast("刪除尚未儲存，原客戶已保留，請稍後重試");return;}
     if (editingId === id) closeForm();
     applyFilter();
@@ -10710,7 +10714,8 @@ selCancel.addEventListener("click", exitSelectMode);
 selDelete.addEventListener("click", () => {
   if (!selected.size) return;
   const n = selected.size;
-  askConfirm(`刪除所選 ${n} 筆需求？`, "刪除後可按「還原」找回這批客戶。", () => {
+  const title=n===1?customerDeleteTitle(items.find(item=>selected.has(item.id))):`刪除所選 ${n} 筆客戶？`;
+  askConfirm(title, customerDeleteMessage, () => {
     if(!commitCustomerDeletion(selected)){toast("刪除尚未儲存，原客戶與選取已保留，請稍後重試");return;}
     if (openNeedId && selected.has(openNeedId) && typeof closeNeedExp === "function") closeNeedExp();
     exitSelectMode();
@@ -13239,7 +13244,9 @@ let syncConnected = false, syncEmail = null;
 #columnTextDialog .ct-preview.search-hint th:not([data-field="date"]) .th-label{color:#ffe08a}
 #tableWrap .thead-wrap th[data-field]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
 
-#columnTextDialog .ct-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+#columnTextDialog .ct-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;}
+#columnTextDialog .ct-pair{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:10px;align-items:center;margin:4px 0;}
+#columnTextDialog .ct-pair .ct-line{min-width:0;gap:5px;margin:0;}
 #columnTextDialog fieldset{min-width:0;margin:0;padding:10px 14px 14px;background:var(--surface-1);border:1px solid var(--line);border-radius:12px;}
 #columnTextDialog legend{padding:0 5px;font-size:14px;font-weight:700;color:var(--ink);}
 #columnTextDialog .ct-line{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;margin:6px 0;color:var(--ink-soft);font-size:13px;}
@@ -13264,7 +13271,7 @@ let syncConnected = false, syncEmail = null;
   <header><h2 id="columnTextTitle"></h2><button type="button" class="s-btn" data-dismiss aria-label="關閉">×</button></header>
   <div class="ct-preview-label"></div><div class="ct-preview" inert><table class="ptable"><thead><tr></tr></thead><tbody></tbody></table></div>
   <div class="ct-controls"></div><div class="ct-palette" id="columnTextPalette"></div><p class="ct-error" role="alert"></p>
-  <footer><button type="button" class="s-btn" data-reset>回復原始預設</button><button type="button" class="s-btn" data-dismiss>取消</button><button type="button" class="s-btn s-btn-primary" data-save>儲存</button></footer>
+  <footer><button type="button" class="s-btn" data-reset>恢復預設</button><button type="button" class="s-btn" data-dismiss>取消</button><button type="button" class="s-btn s-btn-primary" data-save>儲存</button></footer>
 </dialog>
 <script>
 const mountCustomerColorPalette = (() => {
@@ -13409,7 +13416,7 @@ const mountCustomerColorPalette = (() => {
   fields.forEach(reload);paint();
   for(const part of parts){
     const group=document.createElement('fieldset'),label=part==='head'?'表頭':'內容';
-    group.innerHTML='<legend>'+label+'</legend><label class="ct-line">字級<select aria-label="'+label+'字級"></select></label><div class="ct-line">字色<button type="button" aria-label="'+label+'字色" aria-expanded="false" aria-controls="columnTextPalette"><span class="ct-swatch"></span><span class="ct-color-label"></span></button></div>';
+    group.innerHTML='<legend>'+label+'</legend><div class="ct-pair"><label class="ct-line">字級<select aria-label="'+label+'字級"></select></label><div class="ct-line">字色<button type="button" aria-label="'+label+'字色" aria-expanded="false" aria-controls="columnTextPalette"><span class="ct-swatch"></span><span class="ct-color-label"></span></button></div></div>';
     const buttons=weights.map(([n,text])=>'<button type="button" data-weight="'+n+'" style="font-weight:'+n+'" aria-pressed="false">'+text+'</button>').join('');
     group.insertAdjacentHTML('beforeend','<div class="ct-line">粗細<div class="ct-weights" role="group" aria-label="'+label+'字體粗細">'+buttons+'</div></div>');
     const weightButtons=group.querySelectorAll('[data-weight]');
@@ -13828,7 +13835,7 @@ function setMode(next){
    inherit=custom&&!c;draft=c||(custom?defaultInk:factoryInk);syncSwatches();
  }});
  const colorReset=panel.querySelector('[data-clcp-reset]');
- colorReset.textContent=custom?'跟隨預設色':'還原預設色';
+ colorReset.textContent=custom?'跟隨預設色':'恢復預設';
  colorReset.onclick=event=>{event.stopPropagation();picker.setColor(custom?defaultInk:factoryInk);inherit=custom;};
  syncSwatches();
  const section=document.createElement('fieldset');section.className='mark-shapes';
@@ -13844,7 +13851,7 @@ function setMode(next){
  }
  let follow=null;
  {
-   follow=document.createElement('button');follow.type='button';follow.className='mark-follow';follow.textContent=custom?'跟隨預設圖示':'還原軟體預設';
+   follow=document.createElement('button');follow.type='button';follow.className='mark-follow';follow.textContent=custom?'跟隨預設圖示':'恢復預設';
    follow.onclick=()=>{draftShape=custom?'':'star';if(!custom)picker.setColor(factoryInk);browseFill=lastFill=shapeParts(draftShape||defaultShape).style;remember('last-fill',browseFill);showShape()};section.append(follow);
  }
  const tiles=new Map();
