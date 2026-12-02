@@ -3066,7 +3066,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02M";
+const APP_VERSION = "2026.12.02N";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -11432,19 +11432,24 @@ document.addEventListener("pointercancel", endCatDrag);
   const RATIO = 1.5;    // 水平位移須明顯大於垂直(避免和上下捲動衝突)
   const T_MAX = 800;    // 手勢最長時間(ms)
   let sx = 0, sy = 0, st = 0, track = false, skip = false, detailWasOpen = false;
-  let picker = null, finger = null;
+  let picker = null, finger = null, horizontal = false;
 
-  function mobilePicker(){
+  function mobilePicker(target){
     if (!matchMedia("(max-width:819px)").matches) return null;
-    const dialog = document.querySelector("dialog[open]");
-    if (dialog) return dialog.matches("#tint-palette-dialog,#optionRenameDialog,#optionDeleteDialog,.visibility-dialog") ? dialog : null;
+    const dialog = target?.closest("dialog[open]") || document.querySelector("dialog[open]");
+    if (dialog) return dialog;
     return document.querySelector("#tint-panel.table-tint") || document.querySelector("#catmenu.show,#toptmenu.show");
   }
   function dismissPicker(layer){
     const expanded=layer.matches("#optionDeleteDialog") && layer.querySelector('[aria-expanded="true"]');
     if (expanded) expanded.click();
     else if (layer.matches("#tint-panel")) closeStatusColor(true);
-    else if (layer.matches("dialog")) layer.querySelector("#optionRenameCancel,[data-cancel]")?.click();
+    else if (layer.matches("dialog")){
+      const cancel = layer.querySelector("#optionRenameCancel,[data-cancel],button[value=cancel]");
+      if (cancel) cancel.click();
+      else if (layer.requestClose) layer.requestClose();
+      else if (layer.dispatchEvent(new Event("cancel",{cancelable:true}))) layer.close();
+    }
     else dismissTablePicker();
   }
 
@@ -11485,19 +11490,19 @@ document.addEventListener("pointercancel", endCatDrag);
   }
 
   document.addEventListener("touchstart", function(e){
-    picker = mobilePicker();
+    picker = mobilePicker(e.target);
     if (picker){
       track = false;
       finger = null;
       const target = e.target;
       if (e.touches.length !== 1 || !picker.contains(target) ||
-          target.closest("input:not(.visibility-choices input[type=checkbox]),textarea,select,[contenteditable=true],[role=slider],.clcp-sv,.opt-drag")) return;
+          target.closest("input:not(.visibility-choices input[type=checkbox]),textarea,select,[contenteditable=true],[role=slider],.clcp-sv,.opt-drag,[data-shape]")) return;
       const touch = e.touches[0];
-      finger = touch.identifier;
+      finger = touch.identifier; horizontal = false;
       sx = touch.clientX; sy = touch.clientY; st = Date.now();
       return;
     }
-    if(document.querySelector("#optionRenameDialog[open]")){track=false;return;}
+    if(document.querySelector("dialog[open],#dataSafetyPanel,#confirmBg.open")){track=false;return;}
     if(e.target.closest("#tint-panel")){track=false;return;}
     if(e.target.closest(".need-order-handle,.need-order-menu")||needOrderBusy){track=false;return;}
     if (e.touches.length !== 1){ track = false; return; }
@@ -11516,8 +11521,10 @@ document.addEventListener("pointercancel", endCatDrag);
   document.addEventListener("touchmove", function(e){
     if (!picker || finger === null) return;
     const touch = e.touches[0];
-    if (e.touches.length !== 1 || touch.identifier !== finger ||
-        (Math.abs(touch.clientY-sy) > 12 && Math.abs(touch.clientY-sy) > Math.abs(touch.clientX-sx))) finger = null;
+    const dx=Math.abs(touch.clientX-sx), dy=Math.abs(touch.clientY-sy);
+    if (e.touches.length !== 1 || touch.identifier !== finger) finger = null;
+    else if (!horizontal && dy > 12 && dy > dx) finger = null;
+    else if (dx > 12 && dx > dy*RATIO) horizontal = true;
   }, {passive:true});
   document.addEventListener("touchcancel", function(){
     picker = null; finger = null; track = false;
@@ -11527,7 +11534,7 @@ document.addEventListener("pointercancel", endCatDrag);
       const layer = picker, id = finger;
       picker = null; finger = null;
       const touch = e.changedTouches[0];
-      if (!touch || touch.identifier !== id || e.touches.length || mobilePicker() !== layer ||
+      if (!touch || touch.identifier !== id || e.touches.length || mobilePicker(document.elementFromPoint(sx,sy)) !== layer ||
           layer.__lp || Date.now()-st > T_MAX) return;
       const dx = Math.abs(touch.clientX-sx), dy = Math.abs(touch.clientY-sy);
       if (dx >= H_MIN && dx > dy*RATIO){
@@ -11538,7 +11545,7 @@ document.addEventListener("pointercancel", endCatDrag);
     }
     if (!track){ return; }
     track = false;
-    if (skip) return;
+    if (skip || document.querySelector("dialog[open],#dataSafetyPanel,#confirmBg.open")) return;
     if (e.changedTouches.length !== 1) return;
     const t = e.changedTouches[0];
     const dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
@@ -13362,7 +13369,7 @@ const mountCustomerColorPalette = (() => {
   document.head.append(rules,draftRules);
   const controls = {}, saved = new Map();
   let current = null;
-  let picker = null, picking = null;
+  let picker = null, picking = null, colorAtOpen;
   function closePicker(){
     picker?.destroy();
     picker=null;
@@ -13430,7 +13437,7 @@ const mountCustomerColorPalette = (() => {
     color.onclick=()=>{
       if(picker&&!picker.validate())return;
       const again=part===picking;closePicker();if(again)return;
-      picking=part;color.setAttribute('aria-expanded','true');
+      picking=part;colorAtOpen=current.draft[part].color;color.setAttribute('aria-expanded','true');
       picker=mountCustomerColorPalette(dialog.querySelector('.ct-palette'),{textLabel:label+'字色',color:current.draft[part].color,onPreview(value){
         if(value)current.draft[part].color=value.toLowerCase();
         else delete current.draft[part].color;
@@ -13524,6 +13531,13 @@ const mountCustomerColorPalette = (() => {
       else localStorage.removeItem(keyPrefix+field);
       saved.set(field,next);paint();dialog.close();toast('已儲存欄位文字設定');
     }catch{error.textContent='未能儲存欄位設定，請再試一次。';}
+  });
+  dialog.addEventListener('cancel',event=>{
+    if(!picker)return;
+    event.preventDefault();
+    if(colorAtOpen===undefined)delete current.draft[picking].color;
+    else current.draft[picking].color=colorAtOpen;
+    closePicker();showDraft();
   });
   dialog.addEventListener('close',()=>{if(!dialog.open){closePicker();current=null;preview.querySelector('tbody').replaceChildren();draftRules.textContent='';}});
   window.addEventListener('storage',e=>{
