@@ -1375,9 +1375,10 @@
   /* 建檔日欄「生成買方名稱」面板:滑到該格最左窄感應帶,面板從左滑入覆蓋整格,點任一處生成並複製 */
   td.datewrap{position:relative;}
   .ptable thead th[data-field="date"]{padding-inline:2px;}
-  .date-probe{position:absolute;inset-inline-start:0;top:0;display:block;visibility:hidden;pointer-events:none;
-    width:max-content;padding:0;border:0;white-space:nowrap;font:inherit;letter-spacing:inherit;font-variant-numeric:inherit;}
-  .date-probe::before{content:attr(data-text);}
+  .ptable [data-full-date]{container:date-cell / inline-size;}
+  @container date-cell (width < calc(5ch - .5px)){.date-year[data-digits="5"]{display:none;}}
+  @container date-cell (width < calc(6ch - .5px)){.date-year[data-digits="6"]{display:none;}}
+  @container date-cell (width < calc(7ch - .5px)){.date-year[data-digits="7"]{display:none;}}
   .gen-edge{position:absolute;left:0;top:0;bottom:0;width:14px;z-index:3;}
   .gen-btn{position:absolute;left:0;top:0;bottom:0;width:calc(100% + 1px);display:inline-flex;align-items:center;justify-content:center;
     border:none;border-right:1px solid var(--accent-tint-bd);background:var(--accent-tint);color:var(--accent-deep);cursor:pointer;
@@ -3066,7 +3067,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02N";
+const APP_VERSION = "2026.12.02O";
 // ---- Seed data (示範資料;實際資料請用「設定→匯入備份檔」或雲端同步帶入) ----
 const SEED = [
   {"date": "1150713", "area": "北屯區", "cat": "大樓", "budget": "2000-2500萬", "bMin": 2000, "bMax": 2500, "rooms": "3房", "parking": "平面車位", "pType": "平面車位", "pNum": 1, "cust": "王先生", "tel": "0912345678", "line": "wang168", "ask": "麗晨卓爾", "need": "# 主要條件\n近捷運、屋齡新、雙衛浴", "need2": "麗晨卓爾／坤峰硯", "t2": "想看", "need3": "6/28 坤峰硯→嫌車位小", "t3": "看過"},
@@ -3827,7 +3828,7 @@ function isOptOrphan(optKey, value){
     return false;
   }
 }
-function multiInnerHTML(vals, optKey, displayKey=optKey){
+function multiInnerHTML(vals, optKey, displayKey=optKey, wrapSingle=false){
   const a = asFieldVals(vals);
   const primary = a[0] || "";
   const multi = a.length > 1;
@@ -3835,7 +3836,8 @@ function multiInnerHTML(vals, optKey, displayKey=optKey){
   const orphan = !!optKey && isOptOrphan(optKey, primary);
   const dot = multi ? `<span class="multi-dot" aria-hidden="true"></span>` : "";
   const tip = orphan ? ` title="已從下拉選單移除（資料仍保留）"` : "";
-  return { a, primary, multi, orphan, html: `<span class="multi-wrap"><span class="multi-pri${orphan?" opt-orphan":""}"${tip}>${esc(optionDisplayName(displayKey,primary))}</span>${dot}</span>` };
+  const label=`<span class="multi-pri${orphan?" opt-orphan":""}"${tip}>${esc(optionDisplayName(displayKey,primary))}</span>`;
+  return {a,primary,multi,orphan,html:multi || wrapSingle ? `<span class="multi-wrap">${label}${dot}</span>` : label};
 }
 function toggleFieldVal(cur, v, asPrimary){
   const a = asFieldVals(cur);
@@ -3992,43 +3994,7 @@ function tableDateLabelHTML(raw){
   const year = Number(full.slice(0,-4)), month = Number(full.slice(-4,-2)), day = Number(full.slice(-2));
   const date = new Date(Date.UTC(1911 + year, month - 1, day));
   if (!year || date.getUTCFullYear() !== 1911 + year || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day) return esc(full);
-  return '<span class="date-shown">' + full + '</span><span class="date-probe" aria-hidden="true" data-text="' + full + '"></span>';
-}
-// Read the actual digit string in its rendered font. Gather reads before writes,
-// so resizing a long table never forces a separate layout for each row.
-function fitTableDateCells(cells){
-  const changes = [];
-  for (const cell of cells){
-    const probe = cell.querySelector(".date-probe");
-    if (!probe || cell.clientWidth === 0) continue;
-    const style = getComputedStyle(cell);
-    const available = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const full = cell.dataset.fullDate;
-    const shown = probe.getBoundingClientRect().width > available + 0.5 ? full.slice(-4) : full;
-    const label = cell.querySelector(".date-shown");
-    if (label.textContent !== shown) changes.push([label, shown]);
-  }
-  for (const [label, shown] of changes) label.textContent = shown;
-}
-const tableDateObserver = window.ResizeObserver ? new ResizeObserver(entries => {
-  const cells = new Set();
-  for (const {target} of entries){
-    const cell = target.closest("[data-full-date]");
-    if (cell && cell.isConnected) cells.add(cell);
-  }
-  fitTableDateCells(cells);
-}) : null;
-function observeTableDate(cell){
-  const probe = cell.querySelector(".date-probe");
-  if (!probe || !tableDateObserver) return;
-  tableDateObserver.observe(cell);
-  tableDateObserver.observe(probe);
-}
-function bindTableDates(){
-  tableDateObserver?.disconnect();
-  const cells = tableWrap.querySelectorAll(".tbody-wrap [data-full-date]");
-  cells.forEach(observeTableDate);
-  fitTableDateCells(cells);
+  return '<span class="date-year" data-digits="'+full.length+'">'+full.slice(0,-4)+'</span>'+full.slice(-4);
 }
 function trowHTML(d, fields = visibleTableFields()){
   const catVals = fieldVals(d, "cat");
@@ -4083,8 +4049,7 @@ function trowHTML(d, fields = visibleTableFields()){
 function viewMarkupCache(host){
   let previous=null;
   const invalidate=changes=>{
-    if(changes.some(m=>!(m.target===host && m.type==="attributes") &&
-      !(m.type==="childList" && m.target.matches?.(".date-shown")))){
+    if(changes.some(m=>!(m.target===host && m.type==="attributes"))){
       previous=null;
       observer.disconnect();
     }
@@ -4107,7 +4072,6 @@ function renderTable(list,reuseView=false){
   if (!fields.length){
     tableMarkupCache.remember(null);
     tableLayoutObserver?.disconnect();
-    tableDateObserver?.disconnect();
     if (tableWrap._scrollUnbind){ tableWrap._scrollUnbind(); tableWrap._scrollUnbind = null; }
     tableWrap.innerHTML = '<p class="discreet-empty">表格欄位已全部隱藏</p>';
     return;
@@ -4154,7 +4118,6 @@ function renderTable(list,reuseView=false){
     tableLayoutObserver.observe(bodyWrap);
     tableLayoutObserver.observe(bodyWrap.querySelector(".ptable"));
   }
-  bindTableDates();
   syncTableChrome();
   if (headWrap && bodyWrap) bindTableScrollSync(headWrap, bodyWrap);
   // 切模式/重繪後還原原本展開的那一列(不搶焦點)
@@ -7443,14 +7406,10 @@ function openTableCal(trigger){
       }
       window.scheduleSync();
       const lbl = trigger.querySelector(".topt-label");
-      const oldProbe = trigger.querySelector(".date-probe");
-      if (oldProbe) tableDateObserver?.unobserve(oldProbe);
       if (lbl) lbl.innerHTML = tableDateLabelHTML(nv);
       trigger.dataset.fullDate = nv;
       trigger.title = nv;
       trigger.setAttribute("aria-label", "建檔日 " + nv);
-      observeTableDate(trigger);
-      fitTableDateCells([trigger]);
     }
   });
 }
@@ -10076,7 +10035,7 @@ function openDetail(id){
   const cellMulti = (k, field, ic) => {
     const vals = fieldVals(_d, field);
     if (!vals.length) return cell(k, "", ic);
-    const m = multiInnerHTML(vals, null, field);
+    const m = multiInnerHTML(vals, null, field, true);
     const copy = vals.map(v=>optionDisplayName(field,v)).join("、");
     const attrs = m.multi ? ` data-multifield="${field}" data-multivals="${esc(vals.join("\u001f"))}"` : "";
     return `<div class="dtl-cell">${ic||""}<span class="dtl-k">${esc(k)}</span><span class="dtl-v dtl-copy" data-copy="${esc(copy)}"${attrs}>${m.html}</span></div>`;
@@ -13024,7 +12983,6 @@ let syncConnected = false, syncEmail = null;
   const active=td.querySelector('.tcell[contenteditable="true"]');if(active)tCellExitEdit(active,{flash:false});
   if(window._saveError)return;
   const fresh=cellHTML(item,field,editMode);quickCells.delete(td);td.replaceWith(fresh);
-  if(field==='date'){const date=fresh.querySelector('[data-full-date]');if(date){observeTableDate(date);fitTableDateCells([date]);}}
  }
  function cleanCells(){for(const td of [...quickCells]){
   if(!td.isConnected){quickCells.delete(td);continue;}
@@ -13463,11 +13421,8 @@ const mountCustomerColorPalette = (() => {
     }
     draftRules.textContent=styleRules('#columnTextDialog',current.field,current.draft);
     if(current.field==='date' && current.dateWidth){
-      const sample=preview.querySelector('[data-full-date]'),probe=sample?.querySelector('.date-probe');
-      if(probe){
-        const css=getComputedStyle(sample),available=current.dateWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
-        sample.querySelector('.date-shown').textContent=probe.getBoundingClientRect().width>available+.5?sample.dataset.fullDate.slice(-4):sample.dataset.fullDate;
-      }
+      const sample=preview.querySelector('[data-full-date]');
+      if(sample)Object.assign(sample.style,{width:current.dateWidth+'px',maxWidth:'100%',marginInline:'auto'});
     }
   }
   function open(th){
