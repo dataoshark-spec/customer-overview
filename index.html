@@ -3055,7 +3055,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02U";
+const APP_VERSION = "2026.12.02V";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4949,7 +4949,10 @@ function openNeedExp(tr, doFocus){
   if (!tr) return;
   closeOtherOverlays("exp");   // 只留展開,關掉類別/下拉/篩選/懸浮
   const id = tr.dataset.id;
+  // Keep focus dimming and the scroll anchor when changing editors on the same row.
+  const existing = tr.nextElementSibling?.matches("tr.needexp") && tr.nextElementSibling.dataset.for === id ? tr.nextElementSibling : null;
   tableWrap.querySelectorAll(".needexp").forEach(ex => {
+    if (ex === existing) return;
     commitAllSegs(ex);
     const orow = tableWrap.querySelector(`tr[data-id="${ex.dataset.for}"]`); if (orow) orow.classList.remove("exp-open", "exp-editing");
     ex.remove();
@@ -4974,7 +4977,9 @@ function openNeedExp(tr, doFocus){
     : `<div class="needexp-ed needexp-view nseg-ed" data-seg="${sg}"></div>`;
   const seg = (sg) => `<div class="nseg" data-need-font-seg="${sg}">${head(sg)}${body(sg)}</div>`;
   exp.innerHTML = `<td colspan="${nCols}"><div class="needexp-wrap"><div class="nseg-grid">${needOrder(it).map(seg).join("")}</div></div></td>`;
-  tr.after(exp); tr.classList.add("exp-open"); tr.classList.toggle("exp-editing", editMode); openNeedId = id;
+  if (existing) existing.replaceWith(exp);
+  else tr.after(exp);
+  tr.classList.add("exp-open"); tr.classList.toggle("exp-editing", editMode); openNeedId = id;
   initNeedFontControls(exp, () => items.find(x => x.id === id), (sg, size) => commitNeedFontSize(id, sg, size));
   initNeedOrderControls(exp.querySelector(".nseg-grid"),()=>items.find(x=>x.id===id),order=>{if(commitAllSegs(exp)===false)return false;return commitNeedOrder(id,order);});
   if (typeof hideNeedHover === "function") hideNeedHover();   // 展開時收掉可能還開著的懸浮預覽
@@ -12915,16 +12920,17 @@ let syncConnected = false, syncEmail = null;
  }
  const originalCloseNeed=closeNeedExp;
  closeNeedExp=function(){if(quickNeedId&&!editMode&&!commitOpenLinkDraft())return false;const result=originalCloseNeed();if(result!==false)quickNeedId=null;refreshQuickModeIndicator();return result;};
- function openQuickNeeds(id,sg=1){
+ function openQuickNeeds(id,sg=1,title=false){
   if(!finishCellEditing())return;closeOptMenu();closeCatMenu();closeLinkPop();
   const current=tableWrap.querySelector(`tr.needexp[data-for="${id}"]`);
-  if(quickNeedId===id&&current?.classList.contains('editing')){current.querySelector(`.nseg-ed[data-seg="${sg}"]`)?.focus({preventScroll:true});return;}
+  const target=(title?'.nseg-t':'.nseg-ed')+`[data-seg="${sg}"]`;
+  if(quickNeedId===id&&current?.classList.contains('editing')){current.querySelector(target)?.focus({preventScroll:true});return;}
   if(!commitOpenNeedEditors())return;
   quickNeedId=id;const tr=tableWrap.querySelector(`tr[data-id="${id}"]`);if(!tr)return;
   openNeedExp(tr,false);const exp=tableWrap.querySelector(`tr.needexp[data-for="${id}"]`);
   if(!exp)return;
   sizeNeedExp();
-  const ed=exp.querySelector(`.nseg-ed[data-seg="${sg}"]`);ed?.focus({preventScroll:true});
+  exp.querySelector(target)?.focus({preventScroll:true});
  }
  function identify(target){
   if(!tableWrap.contains(target)||tselMode)return null;
@@ -12932,7 +12938,7 @@ let syncConnected = false, syncEmail = null;
   if(target.closest('input,textarea,[contenteditable="true"]'))return null;
   const selected=getSelection();if(selected&&!selected.isCollapsed&&tableWrap.contains(selected.anchorNode))return null;
   const exp=target.closest('tr.needexp');
-  if(exp){const seg=target.closest('[data-seg],[data-need-font-seg]');return {id:exp.dataset.for,field:'need',sg:Number(seg?.dataset.seg||seg?.dataset.needFontSeg||1),link:target.closest('.need-link')?.getAttribute('data-url')};}
+  if(exp){const seg=target.closest('[data-seg],[data-need-font-seg]');return {id:exp.dataset.for,field:'need',sg:Number(seg?.dataset.seg||seg?.dataset.needFontSeg||1),title:!!target.closest('.nseg-t'),link:target.closest('.need-link')?.getAttribute('data-url')};}
   const tr=target.closest('tr[data-id]'),td=target.closest('td');if(!tr||!td)return null;
   const field=visibleTableFields()[td.cellIndex];
   if(field==='need')return {id:tr.dataset.id,field,sg:needSummaryInfo(getItem(tr.dataset.id)).sg};
@@ -12942,7 +12948,7 @@ let syncConnected = false, syncEmail = null;
   // A right click does not trigger the link panel's normal outside-click save.
   if(!commitOpenLinkDraft())return;
   if(editMode){const trigger=e.target.closest('.topt-trigger,.tcat-trigger');if(trigger){trigger.classList.contains('tcat-trigger')?openCatMenu(trigger):trigger.dataset.cal?openTableCal(trigger):openOptMenu(trigger);}else if(info.field==='need')openQuickNeeds(info.id,info.sg);else{const c=e.target.closest('.tcell[data-field]');if(c)tCellEdit(c,e.clientX,e.clientY);}return;}
-  if(info.field==='need'){openQuickNeeds(info.id,info.sg);if(info.link){const chip=[...tableWrap.querySelectorAll('.needexp .nseg-ed')].filter(ed=>ed.closest('.needexp').dataset.for===info.id&&Number(ed.dataset.seg)===Number(info.sg||1)).flatMap(ed=>[...ed.querySelectorAll('.need-link-chip')]).find(x=>x.dataset.url===info.link);if(chip)openLinkPopNeed(chip);}return;}
+  if(info.field==='need'){openQuickNeeds(info.id,info.sg,info.title);if(info.link){const chip=[...tableWrap.querySelectorAll('.needexp .nseg-ed')].filter(ed=>ed.closest('.needexp').dataset.for===info.id&&Number(ed.dataset.seg)===Number(info.sg||1)).flatMap(ed=>[...ed.querySelectorAll('.need-link-chip')]).find(x=>x.dataset.url===info.link);if(chip)openLinkPopNeed(chip);}return;}
   if(!finishCellEditing()||closeNeedExp()===false)return;
   closeOptMenu();closeCatMenu();closeLinkPop();cleanCells();hideNeedHover();
   const tr=tableWrap.querySelector(`tr[data-id="${info.id}"]`);if(!tr)return;
@@ -12958,6 +12964,23 @@ let syncConnected = false, syncEmail = null;
  window.addEventListener('pointerdown',e=>{pencilEndsQuick=e.button===0&&!!e.target.closest('#modeBtn')&&!editMode&&hasQuickEditing();},true);
  window.addEventListener('pointerup',e=>{if(!e.target.closest('#modeBtn'))pencilEndsQuick=false;},true);
  window.addEventListener('pointercancel',()=>{pencilEndsQuick=false;},true);
+ const needEditControls='tr.needexp [contenteditable="true"],tr.needexp button,.need-order-menu,#linkpop';
+ let startedInNeedControl=false;
+ window.addEventListener('pointerdown',e=>{
+  startedInNeedControl=!!(quickNeedId&&e.target.closest(needEditControls));
+ },true);
+ window.addEventListener('click',e=>{
+  if(!quickNeedId||editMode||e.button!==0||e.target.closest('#modeBtn')||
+     e.target.closest(needEditControls)||(e.detail&&startedInNeedControl))return;
+  const row=tableWrap.querySelector('tr.exp-open');
+  if(row?.dataset.id!==quickNeedId)return;
+  if(!commitOpenLinkDraft()||!commitOpenNeedEditors()){
+   e.preventDefault();e.stopImmediatePropagation();return;
+  }
+  quickNeedId=null;
+  originalOpenNeed(row,false);
+  refreshQuickModeIndicator();
+ },true);
  window.addEventListener('click',e=>{
   const endQuick=!!e.target.closest('#modeBtn')&&!editMode&&(pencilEndsQuick||hasQuickEditing());pencilEndsQuick=false;
   if(!endQuick)return;
