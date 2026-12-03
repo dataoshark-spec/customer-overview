@@ -3081,7 +3081,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03B";
+const APP_VERSION = "2026.12.03C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3875,7 +3875,7 @@ function buildOptMenuHTML(optKey, curArr, multi, emptyOn, curSingle){
     }).join("")
     + optionMenuFooter();
 }
-const T_COLS = ["建檔日","狀態","區域","類型","預算","房數","車類","車數","客戶","電話","LINE","來源","詢問","共有","客戶需求"];
+const T_COLS = ["建檔","狀態","區域","類型","預算","房數","車類","車數","客戶","電話","LINE","來源","詢問","共有","客戶需求"];
 const T_FIELDS = ["date","status","area","cat","budget","rooms","pType","pNum","cust","tel","line","source","ask","shared","need"];
 const HIDDEN_STATUS_KEY = "customer_app_hidden_status_v1";
 function readHiddenStatus(){
