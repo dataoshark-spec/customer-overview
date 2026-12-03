@@ -947,12 +947,11 @@
   .btn-del:hover{background:var(--danger-tint);}
 
   /* Manage-categories dialog */
-  .cat-heading{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:4px;}
-  .cat-heading h2{flex:none;}
-  .cat-help{display:flex;}
-  #catHelpTip{position:absolute;z-index:3;top:100%;left:0;width:min(290px,100%);padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);box-shadow:0 4px 16px rgba(0,0,0,.14);font-size:.86rem;line-height:1.55;}
-  #catHelpTip p{margin:0;}
-  #catHelpTip p+p{margin-top:4px;}
+  #catBg .modal-foot{flex:none;}
+  .cat-guide{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 6px;margin:0;font-size:12px;line-height:18px;color:var(--ink-soft);}
+  .cat-guide dt{font-weight:600;}
+  .cat-guide dd{margin:0;}
+  #catDone{flex:none;}
   .cat-add{flex:none;display:flex;gap:10px;padding:16px 20px 0;}
   .cat-add input{flex:1;min-width:0;font-family:inherit;font-size:1rem;color:var(--ink);background:var(--card);
     border:1px solid var(--line);border-radius:10px;padding:11px 13px;outline:none;transition:border-color .15s ease,box-shadow .15s ease;}
@@ -2238,16 +2237,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
   <div class="modal-bg" id="catBg">
     <div class="modal">
       <div class="modal-head">
-        <div class="cat-heading">
-          <h2>管理類別</h2>
-          <div class="cat-help">
-            <button type="button" class="search-help-btn" id="catHelpBtn" aria-label="類別排序與顏色說明" aria-describedby="catHelpTip" aria-expanded="false" aria-controls="catHelpTip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r=".75" fill="currentColor" stroke="none"/></svg></button>
-            <div id="catHelpTip" role="tooltip" hidden>
-              <p><strong>排序</strong>　拖曳類別，可調整上方類型篩選按鈕的順序。</p>
-              <p><strong>顏色</strong>　色塊決定表格中該類型的外框顏色。</p>
-            </div>
-          </div>
-        </div>
+        <h2>管理類別</h2>
         <button class="x" id="catCloseX" aria-label="關閉">✕</button>
       </div>
       <div class="cat-add">
@@ -2258,7 +2248,10 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
         <div class="cat-list" id="catList"></div>
       </div>
       <div class="modal-foot">
-        <span class="spacer"></span>
+        <dl class="cat-guide">
+          <dt>排序</dt><dd>拖曳可調整篩選按鈕順序</dd>
+          <dt>顏色</dt><dd>設定表格中類型的外框顏色</dd>
+        </dl>
         <button class="btn-primary" id="catDone">完成</button>
       </div>
     </div>
@@ -3146,7 +3139,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03N";
+const APP_VERSION = "2026.12.03O";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10905,7 +10898,6 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter" && confirmBg.classList.contains("open")){ e.preventDefault(); document.getElementById("confirmOk").click(); return; }
   if (e.key === "Tab") return;   // Tab 已由 capture 階段 trapFocusKey 處理
   if (e.key !== "Escape") return;
-  if (catBg.classList.contains("open") && !catHelpTip.hidden){ e.preventDefault(); showCategoryHelp(false); return; }
   if (!searchHelpPop.hidden){ e.preventDefault(); closeSearchHelp(); searchHelpBtn.focus(); return; }
   const ib = document.getElementById("installBar");
   if (ib && ib.classList.contains("show")){ ib.classList.remove("show"); try { localStorage.setItem("customer_app_install_dismiss_v1", "1"); } catch(err){} return; }
@@ -11291,19 +11283,6 @@ applyTheme();
 const catBg = document.getElementById("catBg");
 const catListEl = document.getElementById("catList");
 const catNewEl = document.getElementById("catNew");
-const catHelpBtn = document.getElementById("catHelpBtn");
-const catHelpTip = document.getElementById("catHelpTip");
-function showCategoryHelp(show){
-  catHelpTip.hidden = !show;
-  catHelpBtn.setAttribute("aria-expanded", String(show));
-}
-catHelpBtn.addEventListener("pointerenter", e => { if(e.pointerType==="mouse") showCategoryHelp(true); });
-catHelpBtn.parentElement.addEventListener("pointerleave", e => { if(e.pointerType==="mouse") showCategoryHelp(false); });
-catHelpBtn.addEventListener("focus", () => { if(catHelpBtn.matches(":focus-visible")) showCategoryHelp(true); });
-catHelpBtn.addEventListener("blur", () => showCategoryHelp(false));
-catHelpBtn.addEventListener("click", e => showCategoryHelp(e.pointerType==="mouse" || catHelpTip.hidden));
-catBg.addEventListener("pointerdown", e => { if(!catHelpBtn.parentElement.contains(e.target)) showCategoryHelp(false); });
-
 function renderCatList(){
   catListEl.innerHTML = cats.map(c => `
     <div class="cat-item" data-key="${esc(c.key)}">
@@ -11316,7 +11295,7 @@ function renderCatList(){
     </div>`).join("");
 }
 function openCatManager(){ renderCatList(); catNewEl.value = ""; catBg.classList.add("open"); lockOverlay(); }
-function closeCatManager(){ showCategoryHelp(false); catBg.classList.remove("open"); unlockOverlay(); applyPendingMergeIfAny(); }
+function closeCatManager(){ catBg.classList.remove("open"); unlockOverlay(); applyPendingMergeIfAny(); }
 document.getElementById("catManage").addEventListener("click", openCatManager);
 document.getElementById("catCloseX").addEventListener("click", closeCatManager);
 document.getElementById("catDone").addEventListener("click", closeCatManager);
