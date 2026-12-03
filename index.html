@@ -3131,7 +3131,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03H";
+const APP_VERSION = "2026.12.03I";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8759,7 +8759,13 @@ tableWrap.addEventListener("keydown",e=>{
   const surface=".list-header,.topbar,#listTitle,.list-count-space,.tabs-row,.tabs,.search,.controls,.ctrl-right,.table-wrap,.tbody-wrap";
   const controls="button,a,input,select,textarea,label,[contenteditable=true],[role=button],[role=link],.tchip,.col-resize,.tneedcell,.tdel";
   function isOutside(target){
-    if(target.closest(controls))return false;
+    const control=target.closest(controls);
+    if(control){
+      // 瀏覽模式的選項格顯示資料。聚焦時，先讓淡化列的這一擊收合。
+      return !editMode && tableWrap.classList.contains("exp-focus-on") &&
+        control.matches(".topt-trigger,.tcat-trigger") && !control.closest("[data-quick-edit]") &&
+        !!control.closest(".tbody-wrap tr[data-id]:not(.exp-open)");
+    }
     if(target.matches(surface))return true;
     return !!target.closest(".tbody-wrap tr[data-id]:not(.exp-open)") &&
       (target.matches("td") || tableWrap.classList.contains("exp-focus-on"));
@@ -8775,7 +8781,11 @@ tableWrap.addEventListener("keydown",e=>{
   }
   for(const type of ["pointermove","pointerup","pointercancel"])document.addEventListener(type,track,{capture:true,passive:true});
   listView.addEventListener("click",e=>{
-    if(viewMode!=="table" || !openNeedId || tselMode || !isOutside(e.target) || window.getSelection()?.toString())return;
+    if(viewMode!=="table" || !openNeedId || tselMode || !isOutside(e.target))return;
+    if(window.getSelection()?.toString()){
+      if(!editMode && tableWrap.classList.contains("exp-focus-on"))e.stopPropagation();
+      return;
+    }
     if(e.detail && (!press || press.moved)){e.stopPropagation();return;}
     press=null;e.stopPropagation();closeNeedExp();
   },true);
