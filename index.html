@@ -979,7 +979,7 @@
   #catBg .modal-body{flex:0 1 auto;min-height:0;overscroll-behavior:contain;}
   #catBg button{touch-action:manipulation;}
   .cat-item .cat-color{flex:0 1 auto;min-width:0;max-width:96px;margin-inline-end:auto;
-    background:var(--tc);color:var(--tctext);border-color:var(--tc);transition:none;}
+    background:var(--tc);color:var(--tctext);border-color:var(--tc-border,var(--tc));transition:none;}
   .cat-item .cat-name{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
   .cat-ink.cselect-btn{flex:0 0 62px;height:34px;padding:0 7px;gap:4px;border-radius:8px;font-size:.78rem;color:var(--ink-soft);}
   .cat-ink .cselect-chev{width:6px;height:3px;background:currentColor;clip-path:polygon(0 0,100% 0,50% 100%);}
@@ -1003,7 +1003,7 @@
     #catBg .opt-rename-btn{padding-inline:4px;}
     .cat-item .cat-del{width:30px;}
   }
-  #tabs .cat-tab.active{background:var(--tc);border-color:var(--tc);color:var(--tctext);}
+  #tabs .cat-tab.active{background:var(--tc);border-color:var(--tc-border,var(--tc));color:var(--tctext);}
   .cat-item .cat-color:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
   /* Confirm dialog (centered) + toast */
   .modal-bg.center{align-items:center;padding:24px;}
@@ -3175,7 +3175,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03V";
+const APP_VERSION = "2026.12.03W";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3511,7 +3511,8 @@ function categoryButtonStyle(cat,fill=safeColor(cat.color)){
   const rgb=statusColorRGB(fill);
   const auto=statusColorContrast([255,255,255],rgb)>=statusColorContrast([0,0,0],rgb)?"#ffffff":"#000000";
   const ink=cat.ink==="black"?"#000000":cat.ink==="white"?"#ffffff":auto;
-  return "--tc:"+fill+";--tctext:"+ink;
+  const border=rgb.every(channel=>channel===255)?";--tc-border:#8A939C":"";
+  return "--tc:"+fill+";--tctext:"+ink+border;
 }
 function renderTabs(){
   document.getElementById("tabs").innerHTML =
