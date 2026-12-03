@@ -802,9 +802,9 @@
   @keyframes sheet{from{transform:translateY(26px);opacity:.5;}to{transform:translateY(0);opacity:1;}}
   .modal-head{display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line);}
   .modal-head h2{font-family:"Noto Serif TC",serif;font-size:1.25rem;font-weight:700;flex:1;}
-  .modal-head .x{appearance:none;border:none;background:var(--surface-2);width:34px;height:34px;border-radius:9px;
+  .modal-head .x,.data-dialog-head .x{appearance:none;border:none;background:var(--surface-2);width:34px;height:34px;border-radius:9px;
     font-size:1rem;color:var(--ink-soft);cursor:pointer;flex:none;}
-  .modal-head .x:hover{background:var(--surface-3);}
+  .modal-head .x:hover,.data-dialog-head .x:hover{background:var(--surface-3);}
   .modal-body{padding:16px 20px;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:11px;}
   /* 唯讀詳情:摘要資訊列 + 三段需求(沿用展開框樣式,改為直排;空段落框縮小) */
   /* 客戶資料檢視:分區排版(圖示標題 + 白卡格線) */
@@ -3131,7 +3131,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03L";
+const APP_VERSION = "2026.12.03M";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -12349,6 +12349,9 @@ function openOptionRenameDialog(key,oldName,returnFocus){
   const label=RENAME_FIELDS[key];
   const {dialog,body}=dataDialog("重新命名"+label);
   dialog.id="optionRenameDialog";
+  const closeButton=dialog.querySelector(".data-dialog-head button");
+  closeButton.className="x";
+  closeButton.textContent="✕";
   const heading=dialog.querySelector("h2");
   heading.id="optionRenameTitle";
   dialog.setAttribute("aria-labelledby",heading.id);
