@@ -3139,7 +3139,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03P";
+const APP_VERSION = "2026.12.03Q";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3479,7 +3479,12 @@ function renderTabs(){
     cats.map(c => `<button class="tab" data-cat="${esc(c.key)}">${esc(optionDisplayName("cat",c.key))}</button>`).join("");
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.cat === currentCat));
 }
-function refreshCategories(){
+function refreshCategories(nextCats=cats){
+  // Commit the category list before publishing it to the screen or legacy mirror.
+  if(!storeCurrentState(null, {}, null, null, nextCats)){
+    toast("類別未儲存，請確認資料狀態後再試");return false;
+  }
+  cats=nextCats;
   saveCats();
   if (typeof touchCats === "function") touchCats();
   renderCover();
@@ -3487,6 +3492,7 @@ function refreshCategories(){
   renderCatOptions();
   applyFilter();
   if (typeof scheduleSync === "function") scheduleSync();
+  return true;
 }
 renderCover();
 
@@ -11305,8 +11311,8 @@ function addCategory(){
   const name = catNewEl.value.trim();
   if (!name){ catNewEl.focus(); return; }
   if (cats.some(c => c.key===name||optionDisplayName("cat",c.key)===name)){ toast("類別名稱重複"); return; }
-  cats.push({ key: name, label: "", color: nextColor() });
-  refreshCategories();
+  if(name.length>100 || cats.length>=200){toast(name.length>100?"類別名稱最多 100 字":"類別數量已達 200 個");return;}
+  if(!refreshCategories([...cats,{key:name,label:"",color:nextColor()}]))return;
   renderCatList();
   catNewEl.value = "";
   toast("已新增類別");
@@ -11393,8 +11399,12 @@ catListEl.addEventListener("click", e => {
   const cat = cats.find(c => c.key === item.dataset.key); if (!cat) return;
   openColorPick(cb, cat.color, {
     onLive: hex => { cb.style.background = hex; },
-    onCommit: hex => { cb.style.background = hex; cb.dataset.color = hex;
-      if (cat.color !== hex){ cat.color = hex; refreshCategories(); } }
+    onCommit: hex => {
+      const current=cats.find(c=>c.key===cat.key);
+      if(!current)return;
+      const saved=current.color===hex || refreshCategories(cats.map(c=>c===current?{...c,color:hex}:c));
+      cb.style.background=cb.dataset.color=saved?hex:current.color;
+    }
   });
 });
 catListEl.addEventListener("change", e => {
@@ -11404,8 +11414,7 @@ catListEl.addEventListener("change", e => {
   const cat = cats.find(c => c.key === oldKey);
   if (!cat) return;
   if (e.target.classList.contains("cat-color")){
-    cat.color = e.target.value;
-    refreshCategories();
+    refreshCategories(cats.map(c=>c===cat?{...c,color:e.target.value}:c));
     return;
   }
 });
@@ -11467,9 +11476,10 @@ function endCatDrag(){
   document.body.style.userSelect = "";
   catDrag = null;
   if (from !== to){
-    const moved = cats.splice(from, 1)[0];
-    cats.splice(to, 0, moved);
-    refreshCategories();
+    const reordered=cats.slice();
+    const [moved]=reordered.splice(from,1);
+    reordered.splice(to,0,moved);
+    if(!refreshCategories(reordered))return;
     renderCatList();
     toast("已調整順序");
   }
@@ -11843,7 +11853,7 @@ function travelCustomerHistory(move,skipId){
   }
 }
 
-function storeCurrentState(observed, changedSettings, statusEdit, markGuard){
+function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nextCats){
   if(applyingDataState)return true;
   if(window._storageCorrupt)return false;
   const unrelatedSaveError = window._saveError && !onlyStatusWriteFailed;
@@ -11855,6 +11865,7 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard){
     const view = changedSettings
       ? {...savedDataView, settings:{...savedDataView.settings, ...DataCore.clone(changedSettings)}}
       : DataCore.clone(dataView());
+    if(nextCats){DataCore.categories(nextCats);view.cats=DataCore.clone(nextCats);}
     const nextPrefs=DataCore.clone({cats:view.cats,settings:view.settings});
     const raw=localStorage.getItem(DATA_V6_KEY);
     let base=DataCore.clone(dataState);
@@ -11865,6 +11876,12 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard){
       base=DataCore.merge(base,stored);
     }
     if(observed)base=DataCore.merge(base,observed);
+    if(nextCats && (needsDataPaint || window._pendingMerge ||
+       DataCore.epochCmp(base.epoch,savedViewState.epoch)!==0 ||
+       !DataCore.equal(base.prefs.cats??null,savedViewState.prefs.cats??null) ||
+       (base.prefs.cats?.choices.length||0)>1)){
+      queueMergedState(base);scheduleAutoLatest();return false;
+    }
     if(markGuard){
       if(window._pendingMerge)base=DataCore.merge(base,window._pendingMerge);
       const rec=base.records[markGuard.id],cell=rec?.priorityMark,pref=base.prefs["setting:markAppearance"];
@@ -11904,7 +11921,7 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard){
     const recoveryBefore=received&&!pendingLocalBackup?DataCore.clone(captureLocalState()):null;
     // A status transaction changes the visible row only after this write succeeds.
     // An idle storage event may retry the same rolled-back state against another tab's update.
-    retryableStatusWrite = !!statusEdit || (onlyStatusWriteFailed && !!observed && DataCore.equal(view,savedDataView));
+    retryableStatusWrite = !!statusEdit || !!nextCats || (onlyStatusWriteFailed && !!observed && DataCore.equal(view,savedDataView));
     const event=changedSettings&&!statusEdit?null:customerHistoryChange(previousView,view,base,next);
     writeCustomerHistoryState(base,next,event);
     if(event)queueMicrotask(()=>window.customerHistoryUI?.refresh(dataState));
@@ -11914,7 +11931,7 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard){
     savedDataView=view;savedViewState=local;
     if(received){needsDataPaint=true;if(recoveryBefore)pendingLocalBackup=recoveryBefore;}
     if(needsDataPaint){queueMergedState(next);scheduleAutoLatest();}
-    if (!statusEdit || !unrelatedSaveError) window._saveError=false;
+    if ((!statusEdit && !nextCats) || !unrelatedSaveError) window._saveError=false;
     updateDataNotice();return true;
   }catch(e){
     onlyStatusWriteFailed = retryableStatusWrite && !unrelatedSaveError;
