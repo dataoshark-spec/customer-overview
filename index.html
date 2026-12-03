@@ -123,6 +123,7 @@
     --paper:#0F1519;
     --card:#1A232A;
     --card-budget-surface:#dbe5ef;
+    --compact-budget-ink:#fff;
     --card-pill-surface:rgba(255,255,255,.12);
     --ink:#E6EDF1;
     --ink-soft:#96A4AC;
@@ -1488,7 +1489,8 @@
     border:1.7px solid var(--line);border-radius:7px;padding:4px;font-family:inherit;font-size:.77rem;font-weight:700;
     color:var(--ink);cursor:pointer;transition:background .13s;overflow:hidden;}
   .ptable.ro td:not([data-quick-edit])>.tcat-trigger{cursor:default;background:transparent;}
-  .tcat-trigger:hover{background:var(--surface-2);}
+  @media (hover:hover){ .tcat-trigger:hover{background:var(--surface-2);} }
+  @media (hover:none){ .tcat-trigger:active{outline:1px solid currentColor;outline-offset:-3px;} }
   @media (hover:hover){ .exp-open .tcat-trigger:hover,.exp-open .segcell .seg:hover{background:transparent;} }
   /* 編輯模式的 .tcat-trigger 內多包了一層 .tcat-label,正常模式的 .tcat-badge 沒有。
      .tcat-label 原本是 block,會自成一個行盒(line box):裡面的 .multi-wrap 是 inline-flex + vertical-align:middle,
@@ -1712,7 +1714,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #cards > .compact-card[data-status-tint] .name{color:var(--status-ink)}
 #cards > .compact-card[data-status-tint] :is(.addr,.addr-sep,.cv-empty,.price .unit){color:var(--status-soft)}
 #cards > .card .price .num{color:var(--card-budget-ink);background-color:var(--card-budget-surface);border-radius:4px;box-shadow:0 0 0 2px var(--card-budget-surface)}
-#cards > .compact-card .price-tag{color:var(--card-budget-ink);background:transparent;box-shadow:none}
+#cards > .compact-card .price-tag{color:var(--compact-budget-ink,var(--card-budget-ink));background:transparent;box-shadow:none}
 #cards > .compact-card[data-status-tint] .name .seg-plain{color:var(--status-ink)}
 #cards > .card[data-status-tint] .card-top,
 #cards > .compact-card[data-status-tint] .addr .opt-orphan,
@@ -3069,7 +3071,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.02W";
+const APP_VERSION = "2026.12.03A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -9357,7 +9359,7 @@ function statusColorFor(name, preview=true){
 function statusColorBackground(value){ return "color-mix(in srgb,"+value.hex+" "+value.alpha+"%,var(--card))"; }
 // Presentation only: never modify the chosen color, percentage, records, or preferences.
 const statusTextColorCache=new Map();
-const STATUS_ROW_STYLE_KEYS=["--status-bg","--status-dot","--status-hover-bg","--status-ink","--status-soft","--status-faint","--status-badge","--status-badge-opacity","--card-budget-surface","--card-pill-surface","--profile-pill-ink","--trash-ink","--trash-press-ink","--trash-hover-ink","--trash-hover-press-ink"];
+const STATUS_ROW_STYLE_KEYS=["--status-bg","--status-dot","--status-hover-bg","--status-ink","--status-soft","--status-faint","--status-badge","--status-badge-opacity","--card-budget-surface","--compact-budget-ink","--card-pill-surface","--profile-pill-ink","--trash-ink","--trash-press-ink","--trash-hover-ink","--trash-hover-press-ink"];
 function statusColorRGB(value){
   const text=String(value).trim();
   if(/^#[0-9a-f]{6}$/i.test(text))return [1,3,5].map(i=>parseInt(text.slice(i,i+2),16));
@@ -9426,6 +9428,11 @@ function statusTextColors(value, tableRow=false){
     if(!tableRow && statusColorContrast(statusColorRGB(displayed),background)<4.5)result["--profile-pill-ink"]=adaptiveInk;
     for(const key of ["ink","soft","faint","badge"])result["--status-"+key]=displayed;
     result["--status-badge-opacity"]="1";
+  }
+  if(!tableRow){
+    if(mode==="white"||mode==="black")result["--compact-budget-ink"]="var(--status-ink)";
+    else if(surfaces.every(bg=>statusColorContrast(budgetInk,bg)>=4.5))result["--compact-budget-ink"]="var(--card-budget-ink)";
+    else result["--compact-budget-ink"]=statusColorContrast([255,255,255],background)>=4.5?"#fff":"#000";
   }
   if(tableRow){
     const preferred=statusColorRGB(result["--status-soft"])||soft;
