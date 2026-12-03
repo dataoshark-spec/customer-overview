@@ -3176,7 +3176,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03Z";
+const APP_VERSION = "2026.12.04A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3483,7 +3483,15 @@ function saveCats(){if(window._storageCorrupt||!storageOK)return;try{localStorag
 
 let cats = loadCats();
 
-const catCount = key => items.filter(d => fieldHas(d, "cat", key)).length;
+function countCategories(rows){
+  const counts=new Map(cats.map(c=>[c.key,0]));
+  for(const item of rows){
+    for(const key of fieldVals(item,"cat")){
+      if(counts.has(key))counts.set(key,counts.get(key)+1);
+    }
+  }
+  return counts;
+}
 const catColor = key => { const c = cats.find(x => x.key === key); return c ? safeColor(c.color) : "#8494A0"; };
 
 // 首頁類別清單:內容超出可捲時,底部顯示淡出+往下箭頭提示;捲到底自動隱藏
@@ -3498,11 +3506,12 @@ function updateCatsMore(){
   window.addEventListener("resize", updateCatsMore);
 })();
 function renderCover(){
+  const counts=countCategories(items);
   document.getElementById("cats").innerHTML = cats.map(c => `
     <button class="cat-btn" data-cat="${esc(c.key)}">
       <span class="cat-dot" style="background:${safeColor(c.color)}"></span>
       <span class="cat-main"><b>${esc(optionDisplayName("cat",c.key))}</b></span>
-      <span class="cat-ct">${catCount(c.key)}</span>
+      <span class="cat-ct">${counts.get(c.key)}</span>
       <span class="arrow">→</span>
     </button>`).join("");
   document.getElementById("coverCount").textContent = items.length;
@@ -3708,8 +3717,7 @@ const listCounter=(()=>{
   }
   function refresh(list,reuseView=false){
     if(Array.isArray(list))headerCountRows=list;
-    const counts=new Map(cats.map(c=>[c.key,0]));
-    for(const item of headerCountRows)for(const key of fieldVals(item,"cat"))if(counts.has(key))counts.set(key,counts.get(key)+1);
+    const counts=countCategories(headerCountRows);
     entries=cats.map(c=>({name:optionDisplayName("cat",c.key),count:counts.get(c.key)||0}));
     const key=JSON.stringify(entries);
     // The existing ResizeObserver handles the new viewport when only the view changes.
@@ -7246,6 +7254,8 @@ function setEditMode(on){
 /* menu-scroll-anchor:start */let catMenuAnchorBox=null,optMenuAnchorBox=null;
 function menuAnchorMoved(trigger,box){
   if(!trigger||!trigger.isConnected||!box)return true;
+  // A centered mobile dialog stays in place when the table finishes scrolling.
+  if(matchMedia("(max-width:819px)").matches)return false;
   const rect=trigger.getBoundingClientRect();
   return ["left","top","right","bottom"].some(key=>Math.abs(rect[key]-box[key])>.5);
 }
@@ -11340,12 +11350,13 @@ const CAT_INK_LABELS={auto:"自動",black:"黑字",white:"白字"};
 let catInkAnchor=null;
 
 function renderCatList(){
+  const counts=countCategories(items);
   closeCatInkMenu();
   catListEl.innerHTML = cats.map(c => `
     <div class="cat-item" data-key="${esc(c.key)}">
       <span class="cat-drag" aria-label="拖曳排序" title="拖曳排序"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><g fill="currentColor"><circle cx="6" cy="4" r="1.25"/><circle cx="10" cy="4" r="1.25"/><circle cx="6" cy="8" r="1.25"/><circle cx="10" cy="8" r="1.25"/><circle cx="6" cy="12" r="1.25"/><circle cx="10" cy="12" r="1.25"/></g></svg></span>
       <button type="button" class="tab cat-color" data-color="${safeColor(c.color)}" style="${categoryButtonStyle(c)}" aria-label="選擇「${esc(optionDisplayName("cat",c.key))}」底色" title="${esc(optionDisplayName("cat",c.key))}"><span class="cat-name">${esc(optionDisplayName("cat",c.key))}</span></button>
-      <span class="cat-count">${catCount(c.key)} 筆</span>
+      <span class="cat-count">${counts.get(c.key)} 筆</span>
       <button type="button" class="cselect-btn cat-ink" data-ink="${categoryInkMode(c)}" aria-label="「${esc(optionDisplayName("cat",c.key))}」字色" aria-haspopup="listbox" aria-controls="catInkMenu" aria-expanded="false"><span class="cselect-txt">${CAT_INK_LABELS[categoryInkMode(c)]}</span><span class="cselect-chev" aria-hidden="true"></span></button>
       ${renameOptionButton("cat",c.key)}
       <button type="button" class="cat-del" aria-label="刪除類別">${ICON_TRASH}</button>
@@ -12882,7 +12893,13 @@ let syncConnected = false, syncEmail = null;
     const displayKind=syncDisplayKind(kind);
     return {kind:displayKind,text:displayKind==="warn"&&displayErrorText?displayErrorText:displayKind==="ok"&&kind==="busy"?"已同步":text};
   }
+  let checkFrame=0;
+  function queueSyncCheck(){
+    if(checkFrame)return;
+    checkFrame=requestAnimationFrame(()=>{checkFrame=0;updateSyncCheck()});
+  }
   function updateSyncCheck(cls){
+    if(checkFrame){cancelAnimationFrame(checkFrame);checkFrame=0;}
     if(paintingCheck)return;paintingCheck=true;
     try{
       const wasQuiet=quietCheck;
@@ -12901,11 +12918,9 @@ let syncConnected = false, syncEmail = null;
   for(const type of ["input","compositionstart","compositionend"]){document.addEventListener(type,e=>{
     if(e.target?.closest?.("#tableWrap, #modalBg")){if(inFlight&&quietCheck)showSyncWork();else clearSyncCheck();}
   },true);}
-  for(const type of ["click","pointerup","keydown","focusin","focusout","change"]){document.addEventListener(type,()=>{
-    updateSyncCheck();Promise.resolve().then(()=>updateSyncCheck());
-  },true);}
+  for(const type of ["click","pointerup","keydown","focusin","focusout","change"]){document.addEventListener(type,queueSyncCheck,true);}
   if(typeof MutationObserver!=="undefined")new MutationObserver(records=>{
-    if(records.some(r=>!["listLed","coverLed","gDot"].includes(r.target.id)))updateSyncCheck();
+    if(records.some(r=>!["listLed","coverLed","gDot"].includes(r.target.id)))queueSyncCheck();
   }).observe(document.body,{subtree:true,attributes:true,attributeFilter:["class","open","contenteditable","aria-invalid"]});
   window.addEventListener("storage",e=>{
     if(e.key===null||e.key==="customer_app_gauth_v1")resetSyncCheckAccount();
@@ -14240,9 +14255,10 @@ touchView.addEventListener('change',schedule);
 const resize=new ResizeObserver(schedule);resize.observe(table);
 new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['class']});
 document.addEventListener('scroll',event=>{
- if(touchView.matches){
-  if(event.target?.matches?.('.tbody-wrap,.thead-wrap'))return;
- }
+ const source=event.target;
+ // The table only moves when its viewport or an ancestor scrolls.
+ if(source!==document && !source.contains(table) &&
+    !(source.matches?.('.tbody-wrap') && table.contains(source) && !touchView.matches))return;
  schedule();
 },{capture:true,passive:true});
 window.addEventListener('resize',schedule);
