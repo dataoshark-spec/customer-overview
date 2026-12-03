@@ -3139,7 +3139,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03Q";
+const APP_VERSION = "2026.12.03R";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3434,7 +3434,9 @@ const DEFAULT_CATS = [
   {key:"透套", label:"透天套房", color:"#4A6B2A"},
   {key:"商辦", label:"商業辦公", color:"#B03060"},
 ];
-const CAT_PALETTE = ["#2B5CA8","#2C68A6","#C2790B","#7A4F9E","#B4472E","#0E8A8A","#4A6B2A","#B03060"];
+// Keep a valid six-digit fallback for backups opened in older app versions.
+const newCategory = key => ({key,label:"",color:"#ffffff",colorUnset:true});
+const categoryPaint = c => c.colorUnset === true && c.color.toLowerCase() === "#ffffff" ? "transparent" : safeColor(c.color);
 const CATS_KEY = "customer_app_cats_v4";
 
 function loadCats(){
@@ -3448,8 +3450,8 @@ function saveCats(){if(window._storageCorrupt||!storageOK)return;try{localStorag
 let cats = loadCats();
 
 const catCount = key => items.filter(d => fieldHas(d, "cat", key)).length;
-const catColor = key => { const c = cats.find(x => x.key === key); return c ? safeColor(c.color) : "#8494A0"; };
-const nextColor = () => CAT_PALETTE.find(col => !cats.some(c => c.color === col)) || CAT_PALETTE[cats.length % CAT_PALETTE.length];
+const catColor = key => { const c = cats.find(x => x.key === key); return c ? categoryPaint(c) : "#8494A0"; };
+
 
 // 首頁類別清單:內容超出可捲時,底部顯示淡出+往下箭頭提示;捲到底自動隱藏
 function updateCatsMore(){
@@ -3465,7 +3467,7 @@ function updateCatsMore(){
 function renderCover(){
   document.getElementById("cats").innerHTML = cats.map(c => `
     <button class="cat-btn" data-cat="${esc(c.key)}">
-      <span class="cat-dot" style="background:${safeColor(c.color)}"></span>
+      <span class="cat-dot" style="background:${categoryPaint(c)}"></span>
       <span class="cat-main"><b>${esc(optionDisplayName("cat",c.key))}</b></span>
       <span class="cat-ct">${catCount(c.key)}</span>
       <span class="arrow">→</span>
@@ -7337,7 +7339,7 @@ function renderCatMenu(){
   catmenu.innerHTML = tablePickerHeading("類型")+cats.map(c => {
     const on = cur.includes(c.key);
     const pri = on && cur[0] === c.key;
-    const option=`<button type="button" aria-keyshortcuts="F2" class="catmenu-opt${on?" sel":""}${pri?" is-pri":""}" data-key="${esc(c.key)}" aria-pressed="${on}">${optionRing}<span class="nm">${esc(optionDisplayName("cat",c.key))}</span>${on?(pri?`<span class="pri-pin" data-pin="1" title="目前優先顯示">優</span>`:`<span class="pri-pin is-set" data-pin="1" title="設為優先顯示">設為優先</span>`):""}<span class="dot" style="background:${safeColor(c.color)}"></span></button>`;
+    const option=`<button type="button" aria-keyshortcuts="F2" class="catmenu-opt${on?" sel":""}${pri?" is-pri":""}" data-key="${esc(c.key)}" aria-pressed="${on}">${optionRing}<span class="nm">${esc(optionDisplayName("cat",c.key))}</span>${on?(pri?`<span class="pri-pin" data-pin="1" title="目前優先顯示">優</span>`:`<span class="pri-pin is-set" data-pin="1" title="設為優先顯示">設為優先</span>`):""}<span class="dot" style="background:${categoryPaint(c)}"></span></button>`;
     return namedOptionRow(option,"cat",c.key);
   }).join("")+categoryFooter;
   catMenuSyncIdx();
@@ -9292,7 +9294,7 @@ function installCategoryAdd(menu,form){
     const values=asFieldVals(form?formCats:item.cat);
     const value=packFieldVals(values.includes(key)?values:[...values,key]);
     const changed=item && !DataCore.equal(asFieldVals(item.cat),asFieldVals(value));
-    if(!existing)cats=[...cats,{key,label:"",color:nextColor()}];
+    if(!existing)cats=[...cats,newCategory(key)];
     if(changed){item.cat=value;item.updatedAt=Date.now();}
     if(!existing || changed){
       if(!storeCurrentState()){
@@ -9321,7 +9323,7 @@ function renderCatOptions(){
     <button type="button" aria-keyshortcuts="F2" class="cselect-opt${on?" sel":""}${pri?" is-pri":""}" data-key="${esc(c.key)}" role="option" aria-selected="${on}">
       ${optionRing}<span class="nm">${esc(optionDisplayName("cat",c.key))}</span>
       ${on?(pri?`<span class="pri-pin" data-pin="1" title="目前優先顯示">優</span>`:`<span class="pri-pin is-set" data-pin="1" title="設為優先顯示">設為優先</span>`):""}
-      <span class="dot" style="background:${safeColor(c.color)}"></span>
+      <span class="dot" style="background:${categoryPaint(c)}"></span>
     </button>`;
     return namedOptionRow(option,"cat",c.key);
   }).join("")+categoryFooter;
@@ -11293,7 +11295,7 @@ function renderCatList(){
   catListEl.innerHTML = cats.map(c => `
     <div class="cat-item" data-key="${esc(c.key)}">
       <span class="cat-drag" aria-label="拖曳排序" title="拖曳排序"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><g fill="currentColor"><circle cx="6" cy="4" r="1.25"/><circle cx="10" cy="4" r="1.25"/><circle cx="6" cy="8" r="1.25"/><circle cx="10" cy="8" r="1.25"/><circle cx="6" cy="12" r="1.25"/><circle cx="10" cy="12" r="1.25"/></g></svg></span>
-      <button type="button" class="cat-color" data-color="${esc(safeColor(c.color))}" style="background:${safeColor(c.color)}" aria-label="顏色"></button>
+      <button type="button" class="cat-color" data-color="${categoryPaint(c)}" style="background:${categoryPaint(c)}" aria-label="顏色"></button>
       <span class="cat-name" title="${esc(optionDisplayName("cat",c.key))}">${esc(optionDisplayName("cat",c.key))}</span>
       <span class="cat-count">${catCount(c.key)} 筆</span>
       ${renameOptionButton("cat",c.key)}
@@ -11312,7 +11314,7 @@ function addCategory(){
   if (!name){ catNewEl.focus(); return; }
   if (cats.some(c => c.key===name||optionDisplayName("cat",c.key)===name)){ toast("類別名稱重複"); return; }
   if(name.length>100 || cats.length>=200){toast(name.length>100?"類別名稱最多 100 字":"類別數量已達 200 個");return;}
-  if(!refreshCategories([...cats,{key:name,label:"",color:nextColor()}]))return;
+  if(!refreshCategories([...cats,newCategory(name)]))return;
   renderCatList();
   catNewEl.value = "";
   toast("已新增類別");
@@ -11344,9 +11346,9 @@ const cpHue = document.getElementById("cpHue"), cpHueKnob = document.getElementB
 const cpLit = document.getElementById("cpLit"), cpLitKnob = document.getElementById("cpLitKnob"), cpLitLab = document.getElementById("cpLitLab");
 const cpPrev = document.getElementById("cpPrev"), cpHex = document.getElementById("cpHex"), cpPresetsEl = document.getElementById("cpPresets");
 cpPresetsEl.innerHTML = CP_PRESETS.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join("");
-let cpH = 210, cpS = .6, cpV = .6, cpCb = null, cpAnchor = null;
+let cpH = 210, cpS = .6, cpV = .6, cpCb = null, cpAnchor = null, cpDirty = false;
 function cpHex6(){ const [r, g, b] = hsvToRgb(cpH, cpS, cpV); return rgbToHex(r, g, b); }
-function cpPaint(fromHexInput){
+function cpPaint(fromHexInput, edited=true){
   const hex = cpHex6();
   cpSv.style.setProperty("--cp-hue", rgbToHex.apply(null, hsvToRgb(cpH, 1, 1)));
   cpSvKnob.style.left = (cpS * 100) + "%"; cpSvKnob.style.top = ((1 - cpV) * 100) + "%";
@@ -11356,16 +11358,17 @@ function cpPaint(fromHexInput){
   cpLitLab.textContent = "深淺 " + Math.round(cpV * 100) + "%";
   cpPrev.style.background = hex;
   if (!fromHexInput) cpHex.value = hex;
-  if (cpCb && cpCb.onLive) cpCb.onLive(hex);
+  if(edited){cpDirty=true;cpCb?.onLive?.(hex);}
 }
-function cpCommit(){ if (cpCb && cpCb.onCommit) cpCb.onCommit(cpHex6()); }
-function cpClose(commit){ if (commit) cpCommit(); cpick.classList.remove("show"); cpCb = null; cpAnchor = null; document.removeEventListener("pointerdown", cpOutside, true); }
+function cpCommit(){ if(cpDirty){cpDirty=false;cpCb?.onCommit?.(cpHex6());} }
+function cpClose(commit){ if (commit) cpCommit(); else if(cpDirty && cpAnchor) cpCb?.onLive?.(cpAnchor.dataset.color); cpDirty=false; cpick.classList.remove("show"); cpCb = null; cpAnchor = null; document.removeEventListener("pointerdown", cpOutside, true); }
 function cpOutside(e){ if (e.target.closest("#cpick") || (cpAnchor && e.target === cpAnchor)) return; cpClose(true); }
 function openColorPick(anchor, hex, cb){
   const rgb = hexToRgb(hex) || [46, 125, 140];
   const hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]); cpH = hsv[0]; cpS = hsv[1]; cpV = hsv[2];
   cpCb = cb || null; cpAnchor = anchor || null;
-  cpick.classList.add("show"); cpPaint(false);
+  cpick.classList.add("show"); cpDirty=false;cpPaint(false,false);
+  if(!hex){cpHex.value="";cpPrev.style.background="transparent";}
   const r = anchor ? anchor.getBoundingClientRect() : { left: 40, bottom: 40, top: 40 };
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
   let left = Math.min(r.left, vw - cpick.offsetWidth - 12); left = Math.max(12, left);
@@ -11397,13 +11400,13 @@ catListEl.addEventListener("click", e => {
   const cb = e.target.closest(".cat-color"); if (!cb) return;
   const item = cb.closest(".cat-item"); if (!item) return;
   const cat = cats.find(c => c.key === item.dataset.key); if (!cat) return;
-  openColorPick(cb, cat.color, {
+  openColorPick(cb, categoryPaint(cat)==="transparent" ? "" : cat.color, {
     onLive: hex => { cb.style.background = hex; },
     onCommit: hex => {
       const current=cats.find(c=>c.key===cat.key);
       if(!current)return;
-      const saved=current.color===hex || refreshCategories(cats.map(c=>c===current?{...c,color:hex}:c));
-      cb.style.background=cb.dataset.color=saved?hex:current.color;
+      const saved=categoryPaint(current)===hex || refreshCategories(cats.map(c=>c===current?{...c,color:hex,colorUnset:false}:c));
+      cb.style.background=cb.dataset.color=saved?hex:categoryPaint(current);
     }
   });
 });
@@ -11414,7 +11417,7 @@ catListEl.addEventListener("change", e => {
   const cat = cats.find(c => c.key === oldKey);
   if (!cat) return;
   if (e.target.classList.contains("cat-color")){
-    refreshCategories(cats.map(c=>c===cat?{...c,color:e.target.value}:c));
+    refreshCategories(cats.map(c=>c===cat?{...c,color:e.target.value,colorUnset:false}:c));
     return;
   }
 });
