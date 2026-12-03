@@ -1507,6 +1507,25 @@
   .ptable td:has(> :is(.topt-trigger,.tcat-trigger)){position:relative;}
   .ptable td>:is(.topt-trigger,.tcat-trigger)::after{content:"";position:absolute;inset:0;cursor:pointer;}
 
+  .tbody-wrap tr[data-id] > td[data-hover-heading]:has(
+    > .tcell:not([contenteditable="true"]):empty,
+    > .tcell[contenteditable="false"][title=""] > br:only-child,
+    > .topt-trigger > .topt-label:empty,
+    > .tcat-trigger > .tcat-label:empty,
+    > .tneed > .tneed-ph
+  ){
+    position:relative;
+    &::after{
+      content:"";position:absolute;inset:0;margin:auto;width:12px;height:1px;
+      background:var(--empty-dash-ink,var(--text-faint));pointer-events:none;
+      display:var(--empty-dash-display,block);
+    }
+    & :is(.tcell,.topt-label,.tcat-label):empty::before,& .tneed > .tneed-ph{opacity:0}
+    &:has(> .tcell:focus){--empty-dash-display:none}
+  }
+  .tbody-wrap tr[data-status-tint]:not(.exp-open,.tsel-row,.history-highlight) > td[data-hover-heading]{
+    --empty-dash-ink:var(--status-faint);
+  }
   /* Only a real mouse drives table-row-hover. Use the live control's empty state
      so in-place edits and option changes take effect without rebuilding the table. */
   @media (hover:hover) and (pointer:fine){
@@ -1526,7 +1545,7 @@
         font:400 11px/1.1 system-ui,sans-serif;color:var(--empty-hint-ink,var(--ink-soft));opacity:.85;
         pointer-events:none;user-select:none;
       }
-      & :is(.tcell,.topt-label,.tcat-label):empty::before,& .tneed-ph{opacity:0}
+      --empty-dash-display:none;
     }
   }
   /* dropdown menu */
@@ -3103,7 +3122,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03D";
+const APP_VERSION = "2026.12.03E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
