@@ -3176,7 +3176,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03Y";
+const APP_VERSION = "2026.12.03Z";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4334,7 +4334,7 @@ function isNeedExpEditing(){
 // 編輯中(格子聚焦、連結框或類別選單開啟)時,暫停同步重繪,避免游標被打斷、畫面跳動。
 // 注意:唯讀詳情(detailBg)不算忙碌——雲端合併已走 _pendingMerge,關詳情再套用;
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
-window.isTableBusy = function(){
+window.isTableBusy = function({includeCategoryManager=true}={}){
   if(needOrderBusy)return true;
   if(document.querySelector("dialog.data-dialog[open],#optionDeleteDialog[open],#mark-color-dialog[open]"))return true;
   if (modalBg.classList.contains("open")) return true;   // 編輯/新增表單才算忙碌
@@ -4347,7 +4347,7 @@ window.isTableBusy = function(){
   const tm = document.getElementById("toptmenu"); if (tm && tm.classList.contains("show")) return true;
   const cb = document.getElementById("calBg"); if (cb && cb.classList.contains("open")) return true;
   const fb = document.getElementById("fltBg"); if (fb && fb.classList.contains("open")) return true;
-  const cbg = document.getElementById("catBg"); if (cbg && cbg.classList.contains("open")) return true;
+  const cbg = document.getElementById("catBg"); if (includeCategoryManager && cbg && cbg.classList.contains("open")) return true;
   const cf = document.getElementById("confirmBg"); if (cf && cf.classList.contains("open")) return true;
   return false;
 };
@@ -12837,7 +12837,7 @@ let syncConnected = false, syncEmail = null;
   function checkHasError(){return needReauth||syncError||snapshotError||window._saveError||window._storageCorrupt||window._autoApplyError;}
   function checkContentMatches(){
     try{
-      if(!completedCheckState||completedCheckEmail!==syncEmail||!syncConnected||!navigator.onLine||!syncHasSucceeded||dirty||checkHasError()||displayErrorText||window._pendingMerge||(window.isTableBusy&&window.isTableBusy())||document.querySelector('.tcell[aria-invalid="true"]'))return false;
+      if(!completedCheckState||completedCheckEmail!==syncEmail||!syncConnected||!navigator.onLine||!syncHasSucceeded||dirty||checkHasError()||displayErrorText||window._pendingMerge||window.isTableBusy({includeCategoryManager:false})||document.querySelector('.tcell[aria-invalid="true"]'))return false;
       const raw=localStorage.getItem(DATA_V6_KEY),viewKey=JSON.stringify(dataView());
       const stateKey=JSON.stringify([dataState,savedDataView,savedPreferenceView,savedViewState]);
       const proof=completedCheckProof;
@@ -12929,7 +12929,7 @@ let syncConnected = false, syncEmail = null;
   function refreshLed(){
     let cls;
     if (inFlight) cls = "busy";
-    else if (window.isTableBusy && window.isTableBusy()) cls = "pending";   // 編輯中、變更尚未落地
+    else if (window._pendingMerge || window.isTableBusy({includeCategoryManager:false})) cls = "pending";   // 編輯中、變更尚未落地
     else if (syncConnected && !navigator.onLine) cls = "offline";           // 已連結但目前沒網路:離線(灰),畫面是上次同步的資料
     else if (syncConnected && !needReauth && syncHasSucceeded && !dirty && !syncError && !snapshotError && !window._saveError && !window._storageCorrupt && !window._autoApplyError) cls = "ok";
     else if (syncConnected && !syncError && !needReauth && !window._storageCorrupt) cls = "pending";
@@ -12996,7 +12996,7 @@ let syncConnected = false, syncEmail = null;
     if(window._storageCorrupt||window._saveError){setStatus("本機資料尚未安全保存，請先備份處理","warn");syncError=true;return {ok:false,reason:"local_storage"};}
     if(!navigator.onLine){setStatus("目前離線，連線後重試","offline");return {ok:false,reason:"offline"};}
     if(inFlight)return {ok:false,reason:"busy"};
-    if(window.isTableBusy()||detailBg.classList.contains("open")){clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(),2000);return {ok:false,reason:"editing"};}
+    if(window.isTableBusy({includeCategoryManager:dirty||!!window._pendingMerge})||detailBg.classList.contains("open")){clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(),2000);return {ok:false,reason:"editing"};}
     const thisRun=++syncGen;/* completion-check:start */const syncCheckEmail=syncEmail,syncCheckSession=checkSession;beginSyncDisplay();/* completion-check:end */
     syncAbort=new AbortController();const runAbort=syncAbort;
     const guard=()=>{if(thisRun!==syncGen||runAbort.signal.aborted||!syncConnected)throw new DOMException("同步已中止","AbortError");};
@@ -13011,8 +13011,14 @@ let syncConnected = false, syncEmail = null;
       if(repair){await drive.checkPendingRepair(repair.files);guard();}
       const pulled=await drive.pull(repair?repair.files.map(f=>f.id):[]);guard();
       if(!storeCurrentState())throw new Error("本機儲存失敗");
-      let merged=pulled.state?DataCore.merge(dataState,pulled.state):DataCore.clone(dataState);/* completion-check:start */if(!DataCore.equal(DataCore.autoLatest(merged),dataState))showSyncWork();/* completion-check:end */
-      if(!await acceptMergedState(merged,guard)){scheduleSyncRetry();return {ok:false,reason:"local_change"};}
+      let merged=pulled.state?DataCore.merge(dataState,pulled.state):DataCore.clone(dataState);/* completion-check:start */const sameLocal=DataCore.equal(DataCore.autoLatest(merged),dataState);if(!sameLocal)showSyncWork();/* completion-check:end */
+      // A matching cloud read needs no repaint while the category manager is open.
+      // Keep real merges, repairs and pending local work on the guarded path.
+      const verifiedIdle=catBg.classList.contains("open") && !window.isTableBusy({includeCategoryManager:false}) &&
+        !dirty && !window._pendingMerge && !needsDataPaint && !autoApplyBusy && !window._autoApplyError &&
+        !repair && sameLocal && pulled.loaded.length>0 && DataCore.equal(dataState,pulled.state) &&
+        !DataCore.needsSourceCheckpoint(pulled.loaded,dataState);
+      if(!verifiedIdle && !await acceptMergedState(merged,guard)){scheduleSyncRetry();return {ok:false,reason:"local_change"};}
       guard();merged=DataCore.clone(dataState);
       let published=null;
       const sourceRecovery=DataCore.needsSourceCheckpoint(pulled.loaded,merged);
