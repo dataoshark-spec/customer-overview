@@ -967,14 +967,44 @@
   .cat-item .cat-drag:active{cursor:grabbing;}
   .cat-item.dragging{transition:none;background:var(--card);border-color:var(--border-2);position:relative;z-index:5;
     box-shadow:0 10px 24px rgba(22,34,42,.16);}
-  .cat-item .cat-color{flex:none;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:8px;cursor:pointer;box-shadow:inset 0 0 0 2px var(--card);}
-  .cat-item .cat-name{flex:1;min-width:0;font-size:1rem;font-weight:600;color:var(--ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
-  .cat-item .cat-count{flex:none;font-size:.76rem;color:var(--ink-soft);font-variant-numeric:tabular-nums;}
   .cat-item .cat-del{flex:none;width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--card);
     color:var(--ink-soft);font-size:1rem;cursor:pointer;display:grid;place-items:center;transition:background .15s ease,color .15s ease,border-color .15s ease;}
   .cat-item .cat-del:hover{border-color:var(--danger-tint-bd);color:var(--danger);background:var(--danger-tint);}
   .cat-hint{font-size:.76rem;color:var(--text-faint);line-height:1.6;margin-top:14px;}
 
+  #catBg{inset:var(--cat-viewport-top,0px) 0 auto;height:var(--cat-viewport-height,100dvh);align-items:center;
+    padding:calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));}
+  #catBg > .modal{max-width:480px;height:auto;max-height:100%;padding-bottom:0;border-radius:20px;}
+  #catBg .modal-head,#catBg .modal-foot{flex:none;}
+  #catBg .modal-body{flex:0 1 auto;min-height:0;overscroll-behavior:contain;}
+  #catBg button{touch-action:manipulation;}
+  .cat-item .cat-color{flex:0 1 auto;min-width:0;max-width:96px;margin-inline-end:auto;
+    background:var(--tc);color:var(--tctext);border-color:var(--tc);transition:none;}
+  .cat-item .cat-name{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+  .cat-ink.cselect-btn{flex:0 0 62px;height:34px;padding:0 7px;gap:4px;border-radius:8px;font-size:.78rem;color:var(--ink-soft);}
+  .cat-ink .cselect-chev{width:6px;height:3px;background:currentColor;clip-path:polygon(0 0,100% 0,50% 100%);}
+  .cat-ink[aria-expanded=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-tint);}
+  .cat-ink[aria-expanded=true] .cselect-chev{transform:rotate(180deg);}
+  #catInkMenu{position:fixed;inset:auto;width:120px;min-width:0;overflow:auto;overscroll-behavior:contain;padding:4px;}
+  #catInkMenu:not([hidden]){display:flex;}
+  #catInkMenu .cselect-opt{flex:none;min-height:36px;padding:7px 8px;border:1px solid transparent;font-size:.82rem;color:var(--ink-soft);}
+  #catInkMenu .cselect-opt.sel{background:var(--surface-2);border-color:var(--border-2);color:var(--ink);}
+  #catInkMenu .cselect-opt:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+  .cat-item .cat-count{flex:none;min-width:3.5em;text-align:right;white-space:nowrap;
+    font-size:.76rem;color:var(--ink-soft);font-variant-numeric:tabular-nums;}
+  #catBg .opt-rename-btn{min-height:34px;white-space:nowrap;}
+  @media(max-width:400px){
+    #catBg .modal-head,#catBg .modal-foot,#catBg .modal-body,.cat-add{padding-inline:12px;}
+    .cat-item{gap:4px;padding-inline:6px;}
+    .cat-item .cat-drag{width:16px;}
+    .cat-ink.cselect-btn{flex-basis:55px;}
+    .cat-item .cat-color{max-width:82px;padding-inline:clamp(4px,calc(20vw - 55px),16px);}
+    .cat-item .cat-count{min-width:0;}
+    #catBg .opt-rename-btn{padding-inline:4px;}
+    .cat-item .cat-del{width:30px;}
+  }
+  #tabs .cat-tab.active{background:var(--tc);border-color:var(--tc);color:var(--tctext);}
+  .cat-item .cat-color:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
   /* Confirm dialog (centered) + toast */
   .modal-bg.center{align-items:center;padding:24px;}
   .confirm{background:var(--card);width:100%;max-width:340px;border-radius:18px;padding:26px 24px 18px;
@@ -2047,7 +2077,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
       </header>
       <div class="tabs-row">
         <div class="tabs" id="tabs"></div>
-        <button class="cat-manage" id="catManage" aria-label="管理類別" title="管理類別">＋</button>
+        <button class="cat-manage" id="catManage" aria-label="管理類型" title="管理類型">＋</button>
       </div>
       <div class="search">
         <div class="search-box">
@@ -2236,16 +2266,16 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
   </div>
 
   <!-- ===== Manage categories dialog ===== -->
-  <div class="modal-bg" id="catBg">
+  <div class="modal-bg" id="catBg" role="dialog" aria-modal="true" aria-labelledby="catManagerTitle">
     <div class="modal">
       <div class="modal-head">
-        <h2>管理類別</h2>
+        <h2 id="catManagerTitle">管理類型</h2>
         <button class="x" id="catCloseX" aria-label="關閉">✕</button>
       </div>
       <div class="cat-add">
         <div class="cat-input-wrap">
-          <input id="catNew" type="text" aria-label="新增類別名稱" placeholder="新增類別名稱">
-          <button type="button" id="catNewClear" class="search-clear" aria-label="清除類別名稱" title="清除類別名稱">✕</button>
+          <input id="catNew" type="text" aria-label="新增類型名稱" placeholder="新增類型名稱">
+          <button type="button" id="catNewClear" class="search-clear" aria-label="清除類型名稱" title="清除類型名稱">✕</button>
         </div>
         <button class="btn-primary" id="catAdd">新增</button>
       </div>
@@ -2255,11 +2285,12 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
       <div class="modal-foot">
         <dl class="cat-guide">
           <dt>排序</dt><dd>拖曳可調整篩選按鈕的順序</dd>
-          <dt>顏色</dt><dd>設定表格中類別的外框顏色</dd>
+          <dt>顏色</dt><dd>底色套用至篩選鈕與表格類型外框，字色套用至篩選鈕</dd>
         </dl>
         <button class="btn-primary" id="catDone">完成</button>
       </div>
     </div>
+    <div id="catInkMenu" class="cselect-menu" role="listbox" hidden></div>
   </div>
 
   <!-- ===== Confirm dialog ===== -->
@@ -3144,7 +3175,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03U";
+const APP_VERSION = "2026.12.03V";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3476,11 +3507,17 @@ function renderCover(){
   document.getElementById("coverCount").textContent = items.length;
   requestAnimationFrame(updateCatsMore);   // 版面算好後再判斷要不要顯示往下箭頭
 }
+function categoryButtonStyle(cat,fill=safeColor(cat.color)){
+  const rgb=statusColorRGB(fill);
+  const auto=statusColorContrast([255,255,255],rgb)>=statusColorContrast([0,0,0],rgb)?"#ffffff":"#000000";
+  const ink=cat.ink==="black"?"#000000":cat.ink==="white"?"#ffffff":auto;
+  return "--tc:"+fill+";--tctext:"+ink;
+}
 function renderTabs(){
   document.getElementById("tabs").innerHTML =
     `<button class="tab" data-cat="">全部</button>` +
-    cats.map(c => `<button class="tab" data-cat="${esc(c.key)}">${esc(optionDisplayName("cat",c.key))}</button>`).join("");
-  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.cat === currentCat));
+    cats.map(c => `<button class="tab cat-tab" data-cat="${esc(c.key)}" style="${categoryButtonStyle(c)}">${esc(optionDisplayName("cat",c.key))}</button>`).join("");
+  document.querySelectorAll("#tabs .tab").forEach(t => t.classList.toggle("active", t.dataset.cat === currentCat));
 }
 function refreshCategories(nextCats=cats){
   // Commit the category list before publishing it to the screen or legacy mirror.
@@ -8746,7 +8783,7 @@ function applyFilter(options){
   listCounter.refresh(list,reuseView);
   titleEl.textContent = currentCat ? optionDisplayName("cat",currentCat) + "需求" : "全部需求";
   titleEl.title=titleEl.textContent;
-  document.querySelectorAll(".tab").forEach(t =>
+  document.querySelectorAll("#tabs .tab").forEach(t =>
     t.classList.toggle("active", t.dataset.cat === currentCat));
   if (viewMode === "table"){
     cardsEl.style.display = "none"; tableWrap.style.display = "";
@@ -10901,6 +10938,7 @@ document.addEventListener("keydown", e => {
     toast(editMode ? "編輯模式" : "正常模式");
     return;
   }
+  if(catInkAnchor)closeCatInkMenu(true);
   trapFocusKey(e, tabTrapTarget());       // Shift+TAB / 浮層內:維持原本的欄位切換
 }, true);
 document.addEventListener("keydown", e => {
@@ -10908,6 +10946,8 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter" && confirmBg.classList.contains("open")){ e.preventDefault(); document.getElementById("confirmOk").click(); return; }
   if (e.key === "Tab") return;   // Tab 已由 capture 階段 trapFocusKey 處理
   if (e.key !== "Escape") return;
+  if(catInkAnchor){e.preventDefault();closeCatInkMenu(true);return;}
+  if(catBg.classList.contains("open")&&cpick.classList.contains("show")){e.preventDefault();cpClose(false);return;}
   if (!searchHelpPop.hidden){ e.preventDefault(); closeSearchHelp(); searchHelpBtn.focus(); return; }
   const ib = document.getElementById("installBar");
   if (ib && ib.classList.contains("show")){ ib.classList.remove("show"); try { localStorage.setItem("customer_app_install_dismiss_v1", "1"); } catch(err){} return; }
@@ -11293,19 +11333,109 @@ applyTheme();
 const catBg = document.getElementById("catBg");
 const catListEl = document.getElementById("catList");
 const catNewEl = document.getElementById("catNew");
+const catInkMenu = document.getElementById("catInkMenu");
+const CAT_INK_LABELS={auto:"自動",black:"黑字",white:"白字"};
+let catInkAnchor=null;
+
 function renderCatList(){
+  closeCatInkMenu();
   catListEl.innerHTML = cats.map(c => `
     <div class="cat-item" data-key="${esc(c.key)}">
       <span class="cat-drag" aria-label="拖曳排序" title="拖曳排序"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><g fill="currentColor"><circle cx="6" cy="4" r="1.25"/><circle cx="10" cy="4" r="1.25"/><circle cx="6" cy="8" r="1.25"/><circle cx="10" cy="8" r="1.25"/><circle cx="6" cy="12" r="1.25"/><circle cx="10" cy="12" r="1.25"/></g></svg></span>
-      <button type="button" class="cat-color" data-color="${esc(safeColor(c.color))}" style="background:${safeColor(c.color)}" aria-label="顏色"></button>
-      <span class="cat-name" title="${esc(optionDisplayName("cat",c.key))}">${esc(optionDisplayName("cat",c.key))}</span>
+      <button type="button" class="tab cat-color" data-color="${safeColor(c.color)}" style="${categoryButtonStyle(c)}" aria-label="選擇「${esc(optionDisplayName("cat",c.key))}」底色" title="${esc(optionDisplayName("cat",c.key))}"><span class="cat-name">${esc(optionDisplayName("cat",c.key))}</span></button>
       <span class="cat-count">${catCount(c.key)} 筆</span>
+      <button type="button" class="cselect-btn cat-ink" data-ink="${categoryInkMode(c)}" aria-label="「${esc(optionDisplayName("cat",c.key))}」字色" aria-haspopup="listbox" aria-controls="catInkMenu" aria-expanded="false"><span class="cselect-txt">${CAT_INK_LABELS[categoryInkMode(c)]}</span><span class="cselect-chev" aria-hidden="true"></span></button>
       ${renameOptionButton("cat",c.key)}
       <button type="button" class="cat-del" aria-label="刪除類別">${ICON_TRASH}</button>
     </div>`).join("");
 }
-function openCatManager(){ renderCatList(); catNewEl.value = ""; catBg.classList.add("open"); lockOverlay(); }
-function closeCatManager(){ catBg.classList.remove("open"); unlockOverlay(); applyPendingMergeIfAny(); }
+function positionCatInkMenu(){
+  if(!catInkAnchor)return;
+  const anchor=catInkAnchor.getBoundingClientRect(),list=catListEl.parentElement.getBoundingClientRect();
+  if(!catInkAnchor.isConnected || anchor.bottom<=list.top || anchor.top>=list.bottom){closeCatInkMenu();return;}
+  const viewport=window.visualViewport,edge=8,gap=5;
+  const left=(viewport?.offsetLeft||0)+edge,top=(viewport?.offsetTop||0)+edge;
+  const right=left+(viewport?.width??innerWidth)-edge*2,bottom=top+(viewport?.height??innerHeight)-edge*2;
+  catInkMenu.style.maxWidth=Math.max(0,right-left)+"px";
+  catInkMenu.style.maxHeight="";
+  const below=bottom-anchor.bottom-gap,above=anchor.top-top-gap;
+  const opensUp=catInkMenu.offsetHeight>below && above>below;
+  catInkMenu.style.maxHeight=Math.max(0,opensUp?above:below)+"px";
+  catInkMenu.style.left=Math.max(left,Math.min(anchor.left,right-catInkMenu.offsetWidth))+"px";
+  catInkMenu.style.top=(opensUp?anchor.top-gap-catInkMenu.offsetHeight:anchor.bottom+gap)+"px";
+}
+function closeCatInkMenu(restoreFocus=false){
+  const anchor=catInkAnchor;
+  if(!anchor)return;
+  catInkAnchor=null;
+  catInkMenu.hidden=true;
+  anchor.setAttribute("aria-expanded","false");
+  if(restoreFocus && anchor.isConnected)anchor.focus({preventScroll:true});
+}
+function openCatInkMenu(anchor){
+  closeCatInkMenu();
+  if(cpick.classList.contains("show"))cpClose(true);
+  catInkAnchor=anchor;
+  const current=anchor.dataset.ink;
+  catInkMenu.innerHTML=Object.entries(CAT_INK_LABELS).map(([mode,label])=>`
+    <button type="button" class="cselect-opt${mode===current?' sel':''}" data-mode="${mode}" role="option" aria-selected="${mode===current}" tabindex="-1"><span class="nm">${label}</span><span class="chk" aria-hidden="true">✓</span></button>`).join("");
+  catInkMenu.setAttribute("aria-label",anchor.getAttribute("aria-label"));
+  anchor.setAttribute("aria-expanded","true");
+  catInkMenu.hidden=false;
+  positionCatInkMenu();
+  if(catInkAnchor)catInkMenu.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
+}
+catInkMenu.addEventListener("keydown",e=>{
+  const keys=["ArrowDown","ArrowUp","Home","End"];
+  if(!keys.includes(e.key))return;
+  e.preventDefault();
+  const options=Array.from(catInkMenu.children),index=options.indexOf(document.activeElement);
+  const next=e.key==="Home"?0:e.key==="End"?options.length-1:Math.max(0,Math.min(options.length-1,index+(e.key==="ArrowDown"?1:-1)));
+  options[next].focus();
+});
+catInkMenu.addEventListener("click",e=>{
+  const option=e.target.closest("[data-mode]"),anchor=catInkAnchor;
+  if(!option||!anchor)return;
+  const row=anchor.closest(".cat-item"),key=row.dataset.key;
+  const current=cats.find(c=>c.key===key),mode=option.dataset.mode;
+  closeCatInkMenu(true);
+  if(!current || !Object.hasOwn(CAT_INK_LABELS,mode) || categoryInkMode(current)===mode)return;
+  const updated={...current};
+  if(mode==="auto")delete updated.ink;else updated.ink=mode;
+  if(!refreshCategories(cats.map(cat=>cat===current?updated:cat)))return;
+  anchor.dataset.ink=mode;anchor.querySelector(".cselect-txt").textContent=CAT_INK_LABELS[mode];
+  row.querySelector(".cat-color").style.cssText=categoryButtonStyle(updated);
+});
+catBg.addEventListener("pointerdown",e=>{
+  if(catInkAnchor && !catInkAnchor.contains(e.target) && !catInkMenu.contains(e.target))closeCatInkMenu();
+},true);
+catListEl.parentElement.addEventListener("scroll",positionCatInkMenu,{passive:true});
+function sizeCatManager(){
+  if(!catBg.classList.contains("open"))return;
+  const viewport=window.visualViewport;
+  if(!viewport || viewport.scale!==1){
+    catBg.style.removeProperty("--cat-viewport-top");
+    catBg.style.removeProperty("--cat-viewport-height");
+  }else{
+    catBg.style.setProperty("--cat-viewport-top",viewport.offsetTop+"px");
+    catBg.style.setProperty("--cat-viewport-height",viewport.height+"px");
+  }
+  positionCatInkMenu();
+}
+window.visualViewport?.addEventListener("resize",sizeCatManager);
+window.visualViewport?.addEventListener("scroll",sizeCatManager);
+function categoryInkMode(cat){return cat.ink==="black"||cat.ink==="white"?cat.ink:"auto";}
+window.addEventListener("resize",sizeCatManager);
+catListEl.addEventListener("click",e=>{
+  const anchor=e.target.closest(".cat-ink");if(!anchor)return;
+  if(catInkAnchor===anchor)closeCatInkMenu(true);else openCatInkMenu(anchor);
+});
+catListEl.addEventListener("keydown",e=>{
+  const anchor=e.target.closest(".cat-ink");
+  if(anchor&&["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();openCatInkMenu(anchor);}
+});
+function openCatManager(){ renderCatList(); catNewEl.value = ""; catBg.classList.add("open"); sizeCatManager(); lockOverlay(); }
+function closeCatManager(){ closeCatInkMenu(); catBg.classList.remove("open"); unlockOverlay(); applyPendingMergeIfAny(); }
 document.getElementById("catManage").addEventListener("click", openCatManager);
 document.getElementById("catCloseX").addEventListener("click", closeCatManager);
 document.getElementById("catDone").addEventListener("click", closeCatManager);
@@ -11367,8 +11497,8 @@ function cpPaint(fromHexInput){
   if (cpCb && cpCb.onLive) cpCb.onLive(hex);
 }
 function cpCommit(){ if (cpCb && cpCb.onCommit) cpCb.onCommit(cpHex6()); }
-function cpClose(commit){ if (commit) cpCommit(); cpick.classList.remove("show"); cpCb = null; cpAnchor = null; document.removeEventListener("pointerdown", cpOutside, true); }
-function cpOutside(e){ if (e.target.closest("#cpick") || (cpAnchor && e.target === cpAnchor)) return; cpClose(true); }
+function cpClose(commit){ if (commit) cpCommit(); else cpCb?.onCancel?.(); cpick.classList.remove("show"); cpCb = null; cpAnchor = null; document.removeEventListener("pointerdown", cpOutside, true); }
+function cpOutside(e){ if (e.target.closest("#cpick") || cpAnchor?.contains(e.target)) return; cpClose(true); }
 function openColorPick(anchor, hex, cb){
   const rgb = hexToRgb(hex) || [46, 125, 140];
   const hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]); cpH = hsv[0]; cpS = hsv[1]; cpV = hsv[2];
@@ -11406,12 +11536,13 @@ catListEl.addEventListener("click", e => {
   const item = cb.closest(".cat-item"); if (!item) return;
   const cat = cats.find(c => c.key === item.dataset.key); if (!cat) return;
   openColorPick(cb, cat.color, {
-    onLive: hex => { cb.style.background = hex; },
+    onLive: hex => { cb.style.cssText=categoryButtonStyle(cat,hex); },
+    onCancel: () => { cb.style.cssText=categoryButtonStyle(cat,cb.dataset.color); },
     onCommit: hex => {
       const current=cats.find(c=>c.key===cat.key);
       if(!current)return;
       const saved=current.color===hex || refreshCategories(cats.map(c=>c===current?{...c,color:hex}:c));
-      cb.style.background=cb.dataset.color=saved?hex:current.color;
+      cb.dataset.color=saved?hex:current.color;cb.style.cssText=categoryButtonStyle(current,cb.dataset.color);
     }
   });
 });
@@ -11443,6 +11574,9 @@ catListEl.addEventListener("click", e => {
 
 // ---- 類別拖曳排序 ----
 let catDrag = null;
+catListEl.addEventListener("touchstart",e=>{
+  if(e.touches.length===1 && e.target.closest(".cat-drag") && e.cancelable)e.preventDefault();
+},{passive:false});
 catListEl.addEventListener("pointerdown", e => {
   const handle = e.target.closest(".cat-drag");
   if (!handle) return;
@@ -11476,14 +11610,14 @@ document.addEventListener("pointermove", e => {
     });
   }
 });
-function endCatDrag(){
+function endCatDrag(event){
   if (!catDrag) return;
   const from = catDrag.index, to = catDrag.target, rows = catDrag.rows, row = catDrag.row;
   rows.forEach(r => { r.style.transform = ""; r.classList.remove("dragging"); });
   row.style.transform = "";
   document.body.style.userSelect = "";
   catDrag = null;
-  if (from !== to){
+  if (event.type!=="pointercancel" && from !== to){
     const reordered=cats.slice();
     const [moved]=reordered.splice(from,1);
     reordered.splice(to,0,moved);
@@ -11645,7 +11779,7 @@ document.addEventListener("pointercancel", endCatDrag);
         setTimeout(function(){ suppressClick = false; }, 500);
         return;
       }
-      if (overlayOpen()) return;          // 對話框類(表單/管理類別/確認/排序)維持原行為
+      if (overlayOpen()) return;          // 對話框類(表單/管理類型/確認/排序)維持原行為
       if (currentView() === "cover") return;
       e.preventDefault();                 // 吞掉手勢後的殘留 click
       suppressClick = true;
