@@ -1414,10 +1414,10 @@
   .ptable:not(.ro) .tcell[contenteditable="false"][data-field]:focus{cursor:default;user-select:none;-webkit-user-select:none;}
   .ptable:not(.ro) .tcell[contenteditable="true"][data-field]{cursor:text;user-select:text;-webkit-user-select:text;}
   .tcell.saved{animation:tSaved .7s ease;}
-  #tableWrap .ptable .tcell[data-desktop-editor]:focus{
+  #tableWrap .ptable .tcell[data-field][contenteditable="true"]:focus{
     box-shadow:inset 0 0 0 1px var(--accent);
   }
-  #tableWrap .ptable .tcell[data-desktop-editor]{white-space:pre;}
+  #tableWrap .ptable .tcell[data-field][contenteditable="true"]{white-space:pre;}
   #tableWrap .ptable td:has(> [data-expanded-editor]){
     position:relative;overflow:visible;z-index:7;
   }
@@ -1425,7 +1425,7 @@
     position:absolute;top:0;left:var(--editor-offset);width:var(--editor-width);
     background:var(--card);text-overflow:clip;
   }
-  #tableWrap .ptable .tcell[data-expanded-editor="wrap"]{
+  #tableWrap .ptable .tcell[data-expanded-editor="wrap"][contenteditable="true"]{
     height:auto;min-height:var(--cell-height);max-height:8lh;white-space:pre-wrap;
     overflow-wrap:anywhere;overflow-y:auto;
   }
@@ -3176,7 +3176,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.04B";
+const APP_VERSION = "2026.12.04C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4422,24 +4422,25 @@ function startTableDraft(cell){
   cell.toggleAttribute('data-desktop-editor', matchMedia('(any-pointer: fine)').matches || !!cell.closest('[data-quick-edit]'));
   cell.setAttribute('contenteditable','true');
   editorSizeObserver.disconnect();
-  if (cell.hasAttribute('data-desktop-editor')){
-    editorSizeObserver.observe(cell.closest('.tbody-wrap'));
-    editorSizeObserver.observe(cell.parentElement);
-  }
+  editorSizeObserver.observe(cell.closest('.tbody-wrap'));
+  editorSizeObserver.observe(cell.parentElement);
 }
 function sizeTableEditor(cell){
-  if (!cell?.hasAttribute('data-desktop-editor')) return;
+  if (!tCellIsEditing(cell)) return;
   const td = cell.parentElement, viewport = td.closest('.tbody-wrap');
   const box = td.getBoundingClientRect(), original = box.width - td.clientLeft - parseFloat(getComputedStyle(td).borderRightWidth);
-  const left = viewport.getBoundingClientRect().left + viewport.clientLeft;
-  const right = left + viewport.clientWidth;
+  const bodyLeft = viewport.getBoundingClientRect().left + viewport.clientLeft;
+  const gutter = viewport.querySelector('#mark-outside.native-mark-scroll');
+  const visual = window.visualViewport;
+  const left = Math.max(bodyLeft, gutter?.getBoundingClientRect().right ?? bodyLeft, visual?.offsetLeft ?? 0);
+  const right = Math.min(bodyLeft + viewport.clientWidth, visual ? visual.offsetLeft + visual.width : innerWidth);
   const css = getComputedStyle(cell);
   const needed = _measText(cell.textContent, cell, true) + parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
-  if (needed <= original || box.right <= left || box.left >= right){
+  if (needed <= original || box.right <= left || box.left >= right || right <= left){
     cell.removeAttribute('data-expanded-editor');
     return;
   }
-  const width = Math.min(Math.ceil(needed) + 1, viewport.clientWidth);
+  const width = Math.min(Math.ceil(needed) + 1, right - left);
   const x = Math.max(left, Math.min(box.left + (original - width) / 2, right - width));
   cell.style.setProperty('--editor-width', width + 'px');
   cell.style.setProperty('--editor-offset', (x - box.left) + 'px');
@@ -4447,7 +4448,7 @@ function sizeTableEditor(cell){
 }
 let editorResizeFrame = 0;
 function queueTableEditorSize(){
-  if (editorResizeFrame || !document.activeElement?.hasAttribute('data-desktop-editor')) return;
+  if (editorResizeFrame || !tCellIsEditing(document.activeElement)) return;
   editorResizeFrame = requestAnimationFrame(() => {
     editorResizeFrame = 0;
     sizeTableEditor(document.activeElement);
@@ -4455,12 +4456,14 @@ function queueTableEditorSize(){
 }
 tableWrap.addEventListener('scroll', queueTableEditorSize, true);
 window.addEventListener('resize', queueTableEditorSize);
+window.visualViewport?.addEventListener('resize', queueTableEditorSize);
+window.visualViewport?.addEventListener('scroll', queueTableEditorSize);
 const editorSizeObserver = new ResizeObserver(queueTableEditorSize);
 function tableDraftChanged(cell){
   clearTimeout(cell._saveT);
   if (!tCellIsEditing(cell)) return;
-  if (cell.hasAttribute('data-desktop-editor')) sizeTableEditor(cell);
-  else if (!cell._lineComposing) cell._saveT = setTimeout(() => {
+  sizeTableEditor(cell);
+  if (!cell.hasAttribute('data-desktop-editor') && !cell._lineComposing) cell._saveT = setTimeout(() => {
     if (cell.isConnected && tCellIsEditing(cell)) tCommitCell(cell);
   }, 200);
 }
