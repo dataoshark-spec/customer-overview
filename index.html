@@ -1141,6 +1141,15 @@
   .tcell[data-field="pType"],.tcell[data-field="pNum"],
   .topt-trigger[data-field="pType"],.topt-trigger[data-field="pNum"]{font-size:.72rem;}
   .tneed{cursor:pointer;}
+  .tneed-close,#tableWrap .tbody-wrap tr.exp-open .tneedcell>.tneed{display:none;}
+  #tableWrap .tbody-wrap tr.exp-open .tneedcell{position:relative;--empty-dash-display:none;}
+  #tableWrap .tbody-wrap tr.exp-open .tneed-close{
+    display:grid;place-items:center;position:absolute;inset:0;width:100%;height:100%;padding:0;
+    border:0;background:transparent;color:var(--accent-deep);cursor:pointer;touch-action:manipulation;
+  }
+  .tneed-close::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:1.5px 0 0 1.5px;transform:translateY(2px) rotate(45deg);pointer-events:none;}
+  .tneed-close:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+  @media (hover:hover){#tableWrap .tbody-wrap tr.exp-open .tneed-close:hover{background:color-mix(in srgb,currentColor 7%,transparent);}}
   .tneed-ph{color:var(--text-faint);}
   .tneed .tneed-ph{display:block;text-align:center;font-size:.85rem;}
   @media (hover:hover){ .tneed:hover{color:var(--accent-deep);} }   /* 展開時「客戶需求」欄不再加粗/加深藍(展開重點在下方三個框,上面這欄回原本字重);只保留 hover 的深藍當可點提示 */
@@ -1357,7 +1366,7 @@
   @media (hover:hover){ .tcell:hover{background:var(--surface-2);} }
   @media (hover:hover){ .exp-open .tcell:hover{background:transparent;} }
   /* 內縮焦框:外圈會被 .tbody-wrap overflow 與下一列 hover 背景裁掉下緣;建檔日聚焦時藏 gen-edge 避免蓋左邊 */
-  .tcell:focus{background:var(--card);box-shadow:inset 0 0 0 2px var(--accent);border-radius:5px;overflow:hidden;text-overflow:clip;position:relative;z-index:6;}
+  .tcell:not(.tneed):focus,.tcell.tneed:focus-visible{background:var(--card);box-shadow:inset 0 0 0 2px var(--accent);border-radius:5px;overflow:hidden;text-overflow:clip;position:relative;z-index:6;}
   td.datewrap:has(.tcell:focus) .gen-edge{visibility:hidden;}
   /* 表格內按鈕焦框也改內縮,並抬高聚焦列,避免下一列 hover 蓋掉下緣 */
   .ptable :where(.topt-trigger,.tcat-trigger,.tdel button):focus-visible{box-shadow:var(--focus-ring-inset);}
@@ -3122,7 +3131,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03G";
+const APP_VERSION = "2026.12.03H";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4037,7 +4046,7 @@ function trowHTML(d, fields = visibleTableFields()){
       case "cat": return catCell;
       case "cust": return segCell(f,"tname");
       case "ask": return segCell(f);
-      case "need": return `<td class="tneedcell" ${hint("need")}><div class="tcell tneed" data-need="1"${editMode ? ' tabindex="0"' : ""}>${needSummaryHTML(d)}</div></td>`;
+      case "need": return `<td class="tneedcell" ${hint("need")}><div class="tcell tneed" data-need="1" tabindex="0" role="button" aria-expanded="false">${needSummaryHTML(d)}</div><button type="button" class="tneed-close" aria-expanded="true" aria-label="收合客戶需求" title="收合"></button></td>`;
       case "budget": case "tel": return cell(f);
       default: return optCell(f,f.toLowerCase());
     }
@@ -4496,7 +4505,7 @@ function tNavFieldFromEl(el){
   if (el.classList.contains("tcell") && el.dataset.field) return el.dataset.field;
   if (el.classList.contains("tcat-trigger")) return "cat";
   if (el.classList.contains("topt-trigger") && el.dataset.field) return el.dataset.field;
-  if (el.classList.contains("tneed") && el.dataset.need) return "need";
+  if (el.matches(".tneed[data-need],.tneed-close")) return "need";
   return null;
 }
 function tGetFieldEl(tr, field){
@@ -4504,7 +4513,7 @@ function tGetFieldEl(tr, field){
   if (field === "cat") return tr.querySelector(".tcat-trigger");
   if (field === "date") return tr.querySelector('.topt-trigger[data-field="date"]');
   if (["status","source","line","area","rooms","pType","pNum","shared"].includes(field)) return tr.querySelector(`.topt-trigger[data-field="${field}"]`);
-  if (field === "need") return tr.querySelector(".tneed[data-need]");
+  if (field === "need") return tr.querySelector(tr.classList.contains("exp-open") ? ".tneed-close" : ".tneed[data-need]");
   return tr.querySelector(`.tcell[data-field="${field}"]`);
 }
 function tDataRowSibling(tr, dir){
@@ -5934,7 +5943,6 @@ function closeNeedExp(){
   const ex = tableWrap.querySelector("tr.needexp");
   if (!ex){ openNeedId = null; return; }
   const tr = tableWrap.querySelector(`tr[data-id="${ex.dataset.for}"]`);
-  commitAllSegs(ex);
   ex.remove();
   const it = items.find(x => x.id === ex.dataset.for);
   if (it) refreshNeedSummary(it);
@@ -5943,20 +5951,8 @@ function closeNeedExp(){
   if (window.refreshLed) window.refreshLed();
 }
 function toggleNeedExp(tr){
-  if(!commitOpenNeedEditors())return false;
-  closeNeedOrderUI();
   if (!tr) return;
-  const id = tr.dataset.id;
-  const nx = tr.nextElementSibling;
-  if (nx && nx.classList.contains("needexp") && nx.dataset.for === id){
-    commitAllSegs(nx);
-    nx.remove(); tr.classList.remove("exp-open", "exp-editing"); openNeedId = null;
-    const it = items.find(x => x.id === id);
-    if (it) refreshNeedSummary(it);
-    if (window.refreshLed) window.refreshLed();
-    return;
-  }
-  openNeedExp(tr, true);
+  return openNeedId === tr.dataset.id ? closeNeedExp() : openNeedExp(tr, true);
 }
 // 展開內容寬度=表身可視寬;集中重算,量到異常小(版面未就緒)就不套,避免變窄柱
 function sizeNeedExp(){
@@ -6928,6 +6924,13 @@ tableWrap.addEventListener("click", e=>{
     return;
   }
   // 點「已展開的那一列」任一處 = 先收合(正常/編輯皆同);收合後才恢復編輯、下拉、複製、連結
+  const fold=e.target.closest(".tneed-close");
+  if(fold){
+    e.stopPropagation();
+    const summary=fold.parentElement.querySelector(".tneed");
+    if(closeNeedExp()!==false && e.detail===0)summary.focus({preventScroll:true});
+    return;
+  }
   const openTr = e.target.closest("tr.exp-open");
   if (openTr){ e.stopPropagation(); hideNeedHover(); closeNeedExp(); return; }
   // 手機:點「建檔日」表頭 → 切換所有列的生成面板(桌機維持滑到左緣才出現)
@@ -6975,7 +6978,12 @@ tableWrap.addEventListener("click", e=>{
   }
   // 客戶需求:點欄位往下展開完整內容(正常/編輯皆可)
   const needTrig = e.target.closest(".tneed[data-need]");
-  if (needTrig){ e.stopPropagation(); hideNeedHover(); toggleNeedExp(needTrig.closest("tr")); return; }
+  if (needTrig){
+    e.stopPropagation(); hideNeedHover();
+    const row=needTrig.closest("tr");
+    if(toggleNeedExp(row)!==false && !editMode && e.detail===0)row.querySelector(".tneed-close")?.focus({preventScroll:true});
+    return;
+  }
   // 正常模式:點欄位自動複製內容(類別與連結除外)
   if (!editMode){
     const seg = e.target.closest(".seg[data-copy]");
@@ -7885,7 +7893,7 @@ document.getElementById("lpPaste").addEventListener("click", ()=>{
 lpOpenBtn.addEventListener("click", ()=>{ const u=lpInput.value.trim(); if (u) openExtUrl(u); });
 
 // 瀏覽器可能把列線上的接觸派給附近的按鈕；只接受實際在同一顆按鈕內起落的觸控。
-const tableActionSelector = '.tdel button[data-act="del"], .tcat-trigger, .topt-trigger, .tneed[data-need], .gen-btn, .tchip, .need-link, .need-link-chip';
+const tableActionSelector = '.tneed-close, .tdel button[data-act="del"], .tcat-trigger, .topt-trigger, .tneed[data-need], .gen-btn, .tchip, .need-link, .need-link-chip';
 let tableActionTouch = null;
 function insideTableAction(button, point){
   if (!button || !button.isConnected) return false;
@@ -8742,6 +8750,36 @@ renderTabs();
 // ---- View switching ----
 const cover = document.getElementById("cover");
 const listView = document.getElementById("list");
+tableWrap.addEventListener("keydown",e=>{
+  if(e.target.matches(".tneed[data-need]") && !tselMode && (e.key==="Enter" || e.key===" ")){
+    e.preventDefault();if(!e.repeat)e.target.click();
+  }
+});
+(function(){
+  const surface=".list-header,.topbar,#listTitle,.list-count-space,.tabs-row,.tabs,.search,.controls,.ctrl-right,.table-wrap,.tbody-wrap";
+  const controls="button,a,input,select,textarea,label,[contenteditable=true],[role=button],[role=link],.tchip,.col-resize,.tneedcell,.tdel";
+  function isOutside(target){
+    if(target.closest(controls))return false;
+    if(target.matches(surface))return true;
+    return !!target.closest(".tbody-wrap tr[data-id]:not(.exp-open)") &&
+      (target.matches("td") || tableWrap.classList.contains("exp-focus-on"));
+  }
+  let press=null;
+  listView.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary){if(press)press.moved=true;return;}
+    press=openNeedId && e.button===0 && isOutside(e.target)
+      ? {id:e.pointerId,x:e.clientX,y:e.clientY,moved:false} : null;
+  },{capture:true,passive:true});
+  function track(e){
+    if(press?.id===e.pointerId && (e.type==="pointercancel" || Math.hypot(e.clientX-press.x,e.clientY-press.y)>=6))press.moved=true;
+  }
+  for(const type of ["pointermove","pointerup","pointercancel"])document.addEventListener(type,track,{capture:true,passive:true});
+  listView.addEventListener("click",e=>{
+    if(viewMode!=="table" || !openNeedId || tselMode || !isOutside(e.target) || window.getSelection()?.toString())return;
+    if(e.detail && (!press || press.moved)){e.stopPropagation();return;}
+    press=null;e.stopPropagation();closeNeedExp();
+  },true);
+})();
 function updateLH(){
   const h = document.querySelector(".list-header");
   if (h && listView.classList.contains("active")){
