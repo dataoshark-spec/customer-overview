@@ -3122,7 +3122,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03F";
+const APP_VERSION = "2026.12.03G";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13591,7 +13591,7 @@ const mountCustomerColorPalette = (() => {
 .mark-action:focus-visible{outline:2px solid #39718d;outline-offset:-2px;border-radius:4px}
 html[data-mark-style=rail] .mark-action span{font-size:0;width:4px;height:66%;border-radius:4px;background:currentColor}
 #tableWrap{margin-inline-start:max(28px,1.6vw)}
-#mark-outside{position:fixed;width:26px;overflow:hidden;z-index:2;pointer-events:none}
+#mark-outside{position:absolute;width:26px;overflow:hidden;z-index:2;pointer-events:none}
 #mark-outside .mark-action{width:100%;bottom:auto;pointer-events:auto;color:var(--marked-ink,#815810);touch-action:none;}
 #mark-outside .mark-action:hover,#mark-outside .mark-action:focus-visible{opacity:1}
 html[data-mark-style=combo] #mark-outside .mark-action::after{content:'';position:absolute;right:1px;top:18%;bottom:18%;width:2px;background:currentColor;border-radius:2px}
@@ -13953,21 +13953,23 @@ function layout(){
  const scroll=table.querySelector('.tbody-wrap'),body=scroll?.querySelector('tbody');
  if(!body||isBlocked()||!scroll.clientHeight){gutter.hidden=true;return}
  const native=touchView.matches;
- const parent=native?scroll:document.body;
+ const parent=native?scroll:document.getElementById('app');
  if(gutter.parentNode!==parent)parent.prepend(gutter);
  gutter.classList.toggle('native-mark-scroll',native);
  if(rowBody!==body){if(rowBody)resize.unobserve(rowBody);resize.observe(body);rowBody=body;rows=Array.from(body.querySelectorAll('tr[data-id]'))}
  if(recordList!==items||recordState!==dataState){recordList=items;recordState=dataState;records=new Map(items.map(row=>[row.id,row]))}
  const rect=scroll.getBoundingClientRect(),top=Math.max(rect.top,0),bottom=Math.min(innerHeight,rect.top+scroll.clientHeight);
  if(bottom<=top){gutter.hidden=true;return}
- const left=table.getBoundingClientRect().left-26;
+ // Anchor the desktop gutter to the app so a storage notice moves it with the rows.
+ const hostBox=native?null:parent.getBoundingClientRect();
+ const left=native?0:table.getBoundingClientRect().left-26-hostBox.left-parent.clientLeft;
  const offset=native?0:rect.top-top-scroll.scrollTop;
  // On touch screens both grid tracks move vertically in the same scroll layer.
  // Position each control once in content coordinates, including rows below an expanded note.
  const origin=native?body.closest('table').getBoundingClientRect().top:top+offset;
 
  // The modal backdrop owns pointer hits; row bounds still locate the marks behind it.
- const checkRowHit=!native&&!document.getElementById('columnTextDialog').open;
+ const checkRowHit=!native&&!document.querySelector('dialog:modal');
  const hitX=rect.left+Math.min(8,rect.width/2);
  const visible=new Map();
  let lo=0,hi=rows.length;
@@ -13983,7 +13985,7 @@ function layout(){
   visible.set(row.dataset.id,{y:box.top-origin,height:box.height});
  }
  if(gutter.hidden)gutter.hidden=false;
- styleIfChanged(gutter,'top',native?'auto':top+'px');styleIfChanged(gutter,'height',native?'auto':(bottom-top)+'px');styleIfChanged(gutter,'left',native?'0px':left+'px');
+ styleIfChanged(gutter,'top',native?'auto':(top-hostBox.top-parent.clientTop)+'px');styleIfChanged(gutter,'height',native?'auto':(bottom-top)+'px');styleIfChanged(gutter,'left',native?'0px':left+'px');
  styleIfChanged(track,'transform',native?'none':'translateY('+offset+'px)');
  for(const [id,box] of visible){
   let b=controls.get(id);
