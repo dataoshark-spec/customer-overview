@@ -3122,7 +3122,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03E";
+const APP_VERSION = "2026.12.03F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13966,6 +13966,8 @@ function layout(){
  // Position each control once in content coordinates, including rows below an expanded note.
  const origin=native?body.closest('table').getBoundingClientRect().top:top+offset;
 
+ // The modal backdrop owns pointer hits; row bounds still locate the marks behind it.
+ const checkRowHit=!native&&!document.getElementById('columnTextDialog').open;
  const hitX=rect.left+Math.min(8,rect.width/2);
  const visible=new Map();
  let lo=0,hi=rows.length;
@@ -13976,7 +13978,7 @@ function layout(){
   if(!native){
    if(box.top>=bottom)break;
    const mid=box.top+box.height/2;
-   if(mid<top||mid>=bottom||document.elementFromPoint(hitX,mid)?.closest('tr')!==row)continue;
+   if(mid<top||mid>=bottom||(checkRowHit&&document.elementFromPoint(hitX,mid)?.closest('tr')!==row))continue;
   }
   visible.set(row.dataset.id,{y:box.top-origin,height:box.height});
  }
