@@ -957,6 +957,9 @@
     border:1px solid var(--line);border-radius:10px;padding:11px 13px;outline:none;transition:border-color .15s ease,box-shadow .15s ease;}
   .cat-add input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(43,92,168,.12);}
   .cat-add .btn-primary{flex:none;padding:11px 18px;}
+  .cat-input-wrap{position:relative;display:flex;flex:1;min-width:0;}
+  .cat-input-wrap input{padding-right:38px;}
+  #catNew:not(:placeholder-shown) + .search-clear{display:inline-flex;}
   .cat-list{display:flex;flex-direction:column;gap:9px;}
   .cat-item{display:flex;align-items:center;gap:10px;background:var(--surface-1);border:1px solid var(--line);
     border-radius:11px;padding:8px 10px;transition:transform .16s ease;}
@@ -2241,7 +2244,10 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
         <button class="x" id="catCloseX" aria-label="關閉">✕</button>
       </div>
       <div class="cat-add">
-        <input id="catNew" type="text" aria-label="新增類別名稱" placeholder="新增類別名稱">
+        <div class="cat-input-wrap">
+          <input id="catNew" type="text" aria-label="新增類別名稱" placeholder="新增類別名稱">
+          <button type="button" id="catNewClear" class="search-clear" aria-label="清除類別名稱" title="清除類別名稱">✕</button>
+        </div>
         <button class="btn-primary" id="catAdd">新增</button>
       </div>
       <div class="modal-body">
@@ -3139,7 +3145,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03S";
+const APP_VERSION = "2026.12.03T";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3479,9 +3485,7 @@ function renderTabs(){
 }
 function refreshCategories(nextCats=cats){
   // Commit the category list before publishing it to the screen or legacy mirror.
-  if(!storeCurrentState(null, {}, null, null, nextCats)){
-    toast("類別未儲存，請確認資料狀態後再試");return false;
-  }
+  if(!storeCurrentState(null, {}, null, null, nextCats))return false;
   cats=nextCats;
   saveCats();
   if (typeof touchCats === "function") touchCats();
@@ -11316,7 +11320,11 @@ function addCategory(){
   toast("已新增類別");
 }
 document.getElementById("catAdd").addEventListener("click", addCategory);
-catNewEl.addEventListener("keydown", e => { if (e.key === "Enter") addCategory(); });
+catNewEl.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing && e.keyCode!==229) addCategory(); });
+document.getElementById("catNewClear").addEventListener("click",()=>{
+  catNewEl.value="";
+  catNewEl.focus({preventScroll:true});
+});
 
 // ---- 自訂調色盤(HSV):取代原生 input[type=color] ----
 function hsvToRgb(h, s2, v){ h = ((h % 360) + 360) % 360;
@@ -11853,7 +11861,10 @@ function travelCustomerHistory(move,skipId){
 
 function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nextCats){
   if(applyingDataState)return true;
-  if(window._storageCorrupt)return false;
+  if(window._storageCorrupt){
+    if(nextCats)toast("本機資料無法讀取，請先確認備份");
+    return false;
+  }
   const unrelatedSaveError = window._saveError && !onlyStatusWriteFailed;
   let retryableStatusWrite = false;
   try{
@@ -11874,11 +11885,15 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nex
       base=DataCore.merge(base,stored);
     }
     if(observed)base=DataCore.merge(base,observed);
-    if(nextCats && (needsDataPaint || window._pendingMerge ||
-       DataCore.epochCmp(base.epoch,savedViewState.epoch)!==0 ||
-       !DataCore.equal(base.prefs.cats??null,savedViewState.prefs.cats??null) ||
-       (base.prefs.cats?.choices.length||0)>1)){
-      queueMergedState(base);scheduleAutoLatest();return false;
+    if(nextCats){
+      if(window._pendingMerge)base=DataCore.merge(base,window._pendingMerge);
+      const choices=base.prefs.cats?.choices??[{value:DEFAULT_CATS}];
+      const restored=DataCore.epochCmp(base.epoch,savedViewState.epoch)!==0;
+      if(restored || choices.some(c=>!DataCore.preferenceEqual("cats",c.value,cats))){
+        queueMergedState(base);scheduleAutoLatest();
+        toast(restored?"資料已還原，請關閉類別管理後重新開啟":"類別已在其他裝置更新，請關閉類別管理後重新開啟");
+        return false;
+      }
     }
     if(markGuard){
       if(window._pendingMerge)base=DataCore.merge(base,window._pendingMerge);
@@ -11933,6 +11948,7 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nex
     updateDataNotice();return true;
   }catch(e){
     onlyStatusWriteFailed = retryableStatusWrite && !unrelatedSaveError;
+    if(nextCats)toast(e.name==="QuotaExceededError"?"本機儲存空間不足，類別未儲存":"類別未儲存："+e.message);
     window._saveError=true;updateDataNotice();return false;
   }
 }
