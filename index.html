@@ -3176,7 +3176,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.04A";
+const APP_VERSION = "2026.12.04B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13849,7 +13849,7 @@ html[data-mark-style=combo] #mark-outside .mark-action::after{content:'';positio
   #app.table-mode #tableWrap{overflow:visible;}
   #app.table-mode #tableWrap>.thead-wrap{border-radius:13px 13px 0 0;}
   #app.table-mode #tableWrap>.tbody-wrap{display:grid;grid-template-columns:26px minmax(0,1fr);align-content:start;margin-left:-26px;border-bottom-right-radius:13px;}
-  #app.table-mode #tableWrap>.tbody-wrap>.ptable{grid-column:2;grid-row:1;align-self:start;}
+  #app.table-mode #tableWrap>.tbody-wrap>.ptable{grid-column:2;grid-row:1;align-self:start;isolation:isolate;}
   #mark-outside.native-mark-scroll{grid-column:1;grid-row:1;align-self:stretch;position:sticky;left:0;pointer-events:auto;touch-action:pan-x pan-y pinch-zoom;background:var(--paper);}
   #mark-outside.native-mark-scroll .mark-action{touch-action:pan-x pan-y pinch-zoom;}
 }
