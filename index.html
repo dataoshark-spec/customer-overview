@@ -1411,7 +1411,7 @@
   .ptable tbody tr:has(:focus-visible),
   .ptable tbody tr:has(.tcell:focus){position:relative;z-index:5;}
 
-  .ptable:not(.ro) .tcell[contenteditable="false"][data-field]:focus{cursor:default;user-select:none;-webkit-user-select:none;}
+  .ptable:not(.ro) .tcell[contenteditable="false"][data-field]:focus{cursor:default;user-select:none;-webkit-user-select:none;text-overflow:ellipsis;}
   .ptable:not(.ro) .tcell[contenteditable="true"][data-field]{cursor:text;user-select:text;-webkit-user-select:text;}
   .tcell.saved{animation:tSaved .7s ease;}
   #tableWrap .ptable .tcell[data-field][contenteditable="true"]:focus{
@@ -3176,7 +3176,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.04C";
+const APP_VERSION = "2026.12.04D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
