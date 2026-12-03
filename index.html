@@ -549,7 +549,6 @@
   .sortsel .sort-desc{font-size:.75rem;line-height:1.5;font-weight:400;color:var(--ink-soft);white-space:normal;}
   .sortsel .cselect-opt.sel{background:color-mix(in srgb,var(--ink) 8%,var(--card));}
   .sortsel .cselect-opt.sel .nm{color:var(--ink);}
-  .sortsel .sort-default{font-size:.85rem;line-height:1.4;font-weight:600;color:var(--ink-soft);}
   .sortsel .cselect-opt[data-key="default"]{min-height:40px;padding-block:9px;}
   .sortsel .cselect-opt[data-key="default"] .nm{font-size:.95rem;font-weight:600;color:var(--ink-soft);}
   .sortsel .cselect-opt[data-key="default"] .chk{color:var(--ink-soft);}
@@ -2069,7 +2068,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
         <div class="cselect sortsel" id="sortSel">
           <button type="button" class="cselect-btn" id="sortBtn" aria-haspopup="listbox" aria-expanded="false">
             <span class="sort-ic">⇅</span>
-            <span class="cselect-txt" id="sortTxt">－預設順序－</span>
+            <span class="cselect-txt" id="sortTxt">建檔日 新→舊</span>
             <span class="cselect-chev">▾</span>
           </button>
           <div class="cselect-menu" id="sortMenu" role="listbox"></div>
@@ -3145,7 +3144,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03T";
+const APP_VERSION = "2026.12.03U";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3503,15 +3502,18 @@ let currentCat = "";
 let selectMode = false;
 const selected = new Set();
 const SORTS = [
-  {key:"default",   label:"－預設順序－"},
   {key:"priority",  label:"重要排序", desc:"依狀態篩選的上下順序排列"},
   {key:"date_desc", label:"建檔日 新→舊"},
   {key:"date_asc",  label:"建檔日 舊→新"},
 ];
-function loadSort(){ if (storageOK){ try { return localStorage.getItem("customer_app_sort_v1") || "default"; } catch (e) {} } return "default"; }
+const FALLBACK_SORT="date_desc";
+function normalizeSort(key){return SORTS.some(s=>s.key===key)?key:FALLBACK_SORT;}
+function loadSort(){
+  if(storageOK){try{return normalizeSort(localStorage.getItem("customer_app_sort_v1"));}catch(e){}}
+  return FALLBACK_SORT;
+}
 function saveSort(){ if (storageOK){ try { localStorage.setItem("customer_app_sort_v1", currentSort); } catch (e) {} } }
 let currentSort = loadSort();
-if (!SORTS.find(s => s.key === currentSort)) currentSort = "default";   // 已移除的排序(如舊的客戶稱呼)回退預設
 function sortList(list){
   const dateNum = d => { const n = parseInt(String(d.date||"").replace(/\D/g,""),10); return isNaN(n) ? null : n; };
   // 建檔日只到「天」,同一天新增好幾筆時日期分不出先後,先前只靠 sort 的穩定性 → 順序等於陣列順序,
@@ -9000,10 +9002,10 @@ const sortMenu = document.getElementById("sortMenu");
 function updateSortLabel(){
   const label = document.getElementById("sortTxt");
   if (!label) return;
-  const option = SORTS.find(s => s.key === currentSort) || SORTS[0];
-  const parts = {default:["－預設順序－",""],priority:["重要","排序"],date_desc:["建檔日","新→舊"],date_asc:["建檔日","舊→新"]}[option.key];
+  const option = SORTS.find(s => s.key === normalizeSort(currentSort));
+  const parts = {priority:["重要","排序"],date_desc:["建檔日","新→舊"],date_asc:["建檔日","舊→新"]}[option.key];
   label.replaceChildren();
-  const main = document.createElement("span"); main.className = option.key === "default" ? "sort-default" : "sort-main"; main.textContent = parts[0];
+  const main = document.createElement("span"); main.className = "sort-main"; main.textContent = parts[0];
   const suffix = document.createElement("span"); suffix.className = "sort-suffix"; suffix.textContent = parts[1];
   label.append(main);
   if (parts[1]) label.append(suffix);
@@ -9025,7 +9027,7 @@ function updateSortSelection(){
   });
 }
 function setSort(key){
-  currentSort = SORTS.some(s => s.key === key) ? key : "default";
+  currentSort = normalizeSort(key);
   updateSortLabel();
   updateSortSelection();
   saveSort();
@@ -10942,8 +10944,8 @@ function applySettings(s){
   if (Object.hasOwn(s,"markAppearance"))customerMarkAppearance=s.markAppearance;
   if (Object.prototype.hasOwnProperty.call(s,"optionAliases")) setOptionAliases(s.optionAliases);
   if (s.density === "compact" || s.density === "normal"){ setDensity(s.density); }
-  if (typeof s.sort === "string" && SORTS.some(x => x.key === s.sort)){
-    currentSort = s.sort; saveSort();
+  if (Object.hasOwn(s,"sort")){
+    currentSort = normalizeSort(s.sort); saveSort();
     if (document.getElementById("sortTxt")) updateSortLabel();
     updateSortSelection();
   }
@@ -11658,7 +11660,7 @@ const DATA_V6_KEY = "customer_app_state_v6";
 const DataCore = CustomerDataCore;
 const editActor = deviceId + "-" + DataCore.newId();
 let applyingDataState = false;
-function defaultPreferenceView(){return {cats:DataCore.clone(DEFAULT_CATS),settings:{markAppearance:null,density:"normal",sort:"default",colw:{...DEFAULT_COLW},theme:"light",opts:normOpts(null),statusColors:{},optionAliases:{},fltorder:{},expfocus:false,optorder:{},colFilter:{area:null,cat:null,rooms:null,pType:null,pNum:null,status:null,source:null},fltB:{lo:null,hi:null}}};}
+function defaultPreferenceView(){return {cats:DataCore.clone(DEFAULT_CATS),settings:{markAppearance:null,density:"normal",sort:FALLBACK_SORT,colw:{...DEFAULT_COLW},theme:"light",opts:normOpts(null),statusColors:{},optionAliases:{},fltorder:{},expfocus:false,optorder:{},colFilter:{area:null,cat:null,rooms:null,pType:null,pNum:null,status:null,source:null},fltB:{lo:null,hi:null}}};}
 function legacyPreferenceView(){
   const all=collectSettings(),settings={};
   for(const key of Object.keys(all))if(bootPreferenceStorage[key]!=null)settings[key]=all[key];
