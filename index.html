@@ -947,12 +947,12 @@
   .btn-del:hover{background:var(--danger-tint);}
 
   /* Manage-categories dialog */
-  .cat-add{display:flex;gap:10px;}
+  .cat-add{flex:none;display:flex;gap:10px;padding:16px 20px 0;}
   .cat-add input{flex:1;min-width:0;font-family:inherit;font-size:1rem;color:var(--ink);background:var(--card);
     border:1px solid var(--line);border-radius:10px;padding:11px 13px;outline:none;transition:border-color .15s ease,box-shadow .15s ease;}
   .cat-add input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(43,92,168,.12);}
   .cat-add .btn-primary{flex:none;padding:11px 18px;}
-  .cat-list{display:flex;flex-direction:column;gap:9px;margin-top:16px;}
+  .cat-list{display:flex;flex-direction:column;gap:9px;}
   .cat-item{display:flex;align-items:center;gap:10px;background:var(--surface-1);border:1px solid var(--line);
     border-radius:11px;padding:8px 10px;transition:transform .16s ease;}
   .cat-item .cat-drag{flex:none;width:24px;height:34px;display:grid;place-items:center;color:var(--text-faint);
@@ -1261,15 +1261,15 @@
   #optionDeleteDialog h3{margin:0;overflow-wrap:anywhere;}
   #optionDeleteDialog p,#optionDeleteDialog label{font-size:14px;color:var(--ink-soft);}
   #optionDeleteDialog .replacement-field{margin-top:8px;color:var(--ink-soft);font-size:14px}
-  #optionDeleteDialog .cselect-btn{margin-top:6px;min-height:44px;padding-inline:12px}
-  #optionDeleteDialog .cselect-chev{width:0;height:0;border-inline:3px solid transparent;border-top:3px solid currentColor}
+  #optionDeleteDialog .cselect-btn{margin-top:6px;min-height:44px;padding-inline:12px 14px}
+  #optionDeleteDialog .cselect-chev{width:0;height:0;border-inline:5px solid transparent;border-top:5px solid currentColor}
   #optionDeleteDialog .cselect-btn[aria-expanded=true]{border-color:var(--accent)}
   #optionDeleteDialog .cselect-btn[aria-expanded=true] .cselect-chev{transform:rotate(180deg)}
   #optionDeleteDialog [role=listbox]:not([hidden]){display:grid;gap:3px;max-height:min(30dvh,248px);margin-top:5px;padding:5px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--card)}
   #optionDeleteDialog .cselect-opt{min-height:44px;overflow-wrap:anywhere}
   #optionDeleteDialog .option-ring{pointer-events:none}
-  #optionDeleteDialog footer{display:flex;gap:8px;margin-top:18px;}
-  #optionDeleteDialog footer button{flex:1;min-height:40px;border-radius:9px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit;cursor:pointer;}
+  #optionDeleteDialog footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:18px;}
+  #optionDeleteDialog footer button{min-width:0;min-height:44px;border-radius:9px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit;cursor:pointer;}
   #optionDeleteDialog [data-confirm]{background:var(--danger,#a9444d);color:white;}
   #optionDeleteDialog [data-confirm]:disabled{opacity:.45;cursor:default;}
   #optionDeleteDialog [role="alert"]{color:var(--danger);}
@@ -2235,11 +2235,11 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
         <h2>管理類別</h2>
         <button class="x" id="catCloseX" aria-label="關閉">✕</button>
       </div>
+      <div class="cat-add">
+        <input id="catNew" type="text" aria-label="新增類別名稱" placeholder="新增類別名稱">
+        <button class="btn-primary" id="catAdd">新增</button>
+      </div>
       <div class="modal-body">
-        <div class="cat-add">
-          <input id="catNew" type="text" placeholder="新增類別名稱">
-          <button class="btn-primary" id="catAdd">新增</button>
-        </div>
         <div class="cat-list" id="catList"></div>
       </div>
       <div class="modal-foot">
@@ -3131,7 +3131,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03K";
+const APP_VERSION = "2026.12.03L";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11282,9 +11282,9 @@ function renderCatList(){
       <span class="cat-drag" aria-label="拖曳排序" title="拖曳排序"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><g fill="currentColor"><circle cx="6" cy="4" r="1.25"/><circle cx="10" cy="4" r="1.25"/><circle cx="6" cy="8" r="1.25"/><circle cx="10" cy="8" r="1.25"/><circle cx="6" cy="12" r="1.25"/><circle cx="10" cy="12" r="1.25"/></g></svg></span>
       <button type="button" class="cat-color" data-color="${esc(safeColor(c.color))}" style="background:${safeColor(c.color)}" aria-label="顏色"></button>
       <span class="cat-name" title="${esc(optionDisplayName("cat",c.key))}">${esc(optionDisplayName("cat",c.key))}</span>
-      ${renameOptionButton("cat",c.key)}
       <span class="cat-count">${catCount(c.key)} 筆</span>
-      <button class="cat-del" aria-label="刪除類別">🗑</button>
+      ${renameOptionButton("cat",c.key)}
+      <button type="button" class="cat-del" aria-label="刪除類別">${ICON_TRASH}</button>
     </div>`).join("");
 }
 function openCatManager(){ renderCatList(); catNewEl.value = ""; catBg.classList.add("open"); lockOverlay(); }
