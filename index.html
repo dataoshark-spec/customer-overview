@@ -1489,7 +1489,7 @@
     color:var(--ink);cursor:pointer;transition:background .13s;overflow:hidden;}
   .ptable.ro td:not([data-quick-edit])>.tcat-trigger{cursor:default;background:transparent;}
   @media (hover:hover){ .tcat-trigger:hover{background:var(--surface-2);} }
-  @media (hover:none){ .tcat-trigger:active{outline:1px solid currentColor;outline-offset:-3px;} }
+  @media (hover:none){ :is(.ptable:not(.ro),.ptable.ro td[data-quick-edit]) .tcat-trigger:active{outline:1px solid currentColor;outline-offset:-3px;} }
   @media (hover:hover){ .exp-open .tcat-trigger:hover,.exp-open .segcell .seg:hover{background:transparent;} }
   /* 編輯模式的 .tcat-trigger 內多包了一層 .tcat-label,正常模式的 .tcat-badge 沒有。
      .tcat-label 原本是 block,會自成一個行盒(line box):裡面的 .multi-wrap 是 inline-flex + vertical-align:middle,
@@ -3081,7 +3081,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.03A";
+const APP_VERSION = "2026.12.03B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
