@@ -3178,7 +3178,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.05A";
+const APP_VERSION = "2026.12.05B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8775,6 +8775,26 @@ const SEARCH_NEED_KEYS = { need:1, need2:1, need3:1 };
 // 中文可作為網址路徑、查詢參數或片段。網域之後緊接的中文說明仍是文字。
 const SEARCH_URL_RE = /https?:\/\/[A-Za-z0-9\-._~:\[\]@!$&'()*+,;=%]+(?:[/?#](?:[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]|[^\x00-\x7F\s\u200B\uFEFF§，。！？；：、（）【】《》〈〉「」『』“”‘’])*)?/gi;
 const SEARCH_NOTE_TITLES = new Set(["t1","t2","t3"]);
+const SEARCH_NOTE_TOKEN = new RegExp(SEARCH_URL_RE.source + "|~~|\\n", "gi");
+function withoutSearchURLs(value){
+  let output = "", copiedTo = 0, strikeStart = -1, match;
+  SEARCH_NOTE_TOKEN.lastIndex = 0;
+  while ((match = SEARCH_NOTE_TOKEN.exec(value))){
+    const token = match[0];
+    if (token === "\n"){ strikeStart = -1; continue; }
+    if (token === "~~"){ strikeStart = strikeStart < 0 ? match.index : -1; continue; }
+    output += value.slice(copiedTo, match.index) + " ";
+    copiedTo = SEARCH_NOTE_TOKEN.lastIndex;
+    // Only an already open strike can end inside the matched URL.
+    // Resume scanning at its delimiter so adjacent prose and links are processed normally.
+    if (strikeStart >= 0){
+      let close = token.endsWith("~~") ? token.length - 2 : -1;
+      if (close < 0 && strikeStart + 2 === match.index) close = token.lastIndexOf("~~");
+      if (close >= 0) SEARCH_NOTE_TOKEN.lastIndex = copiedTo = match.index + close;
+    }
+  }
+  return output + value.slice(copiedTo);
+}
 function searchHay(d){
   let s = "";
   for (const k of SEARCH_FIELDS){
@@ -8784,8 +8804,7 @@ function searchHay(d){
     else v = d[k];
     v = (v == null) ? "" : String(v);
     if ((SEARCH_NEED_KEYS[k] || SEARCH_NOTE_TITLES.has(k)) && /https?:\/\//i.test(v)){
-      const masked = maskNeedURLs(v, SEARCH_URL_RE);
-      v = masked.restore(masked.text, () => " ");
+      v = withoutSearchURLs(v);
     }
     s += v + "\u001F";
   }
