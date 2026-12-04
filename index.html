@@ -3178,7 +3178,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.04E";
+const APP_VERSION = "2026.12.04F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -7985,8 +7985,8 @@ document.addEventListener("pointerdown", e => {
     return;
   }
   tableActionTouch = null;
+  _tselSwallow = false;
   if (!tableWrap.contains(e.target)) return;
-  _tselSwallow = false; // 上一次長按放手後，瀏覽器可能沒有產生 click。
   if (e.pointerType !== "touch" || tselMode) return;
   const button = e.target.closest(tableActionSelector);
   const scroller = e.target.closest(".tbody-wrap");
@@ -8020,6 +8020,14 @@ tableWrap.addEventListener("pointerup", trackTableActionTouch, true);
 tableWrap.addEventListener("pointercancel", e => {
   if (tableActionTouch?.id === e.pointerId) tableActionTouch.blocked = true;
 }, true);
+// 放手後合成的 click 可能落在剛出現的底部工具列，因此在整頁攔截這次點擊。
+document.addEventListener("click", e => {
+  if (!_tselSwallow || e.detail === 0) return;
+  _tselSwallow = false;
+  if (tableActionTouch?.held) tableActionTouch = null;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
 document.addEventListener("click", e => {
   const t = tableActionTouch;
   // 真正的滑鼠按下會先清空 t；鍵盤或輔助操作的 click 沒有點擊次數。
@@ -8028,7 +8036,6 @@ document.addEventListener("click", e => {
   if (t.blocked || t.held || !t.released || e.target.closest(tableActionSelector) !== t.button){
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (t.held) _tselSwallow = false;
   }
 }, true);
 // 需求內容裡的「連結」:點擊一律開新分頁,並阻止冒泡(避免同時觸發展開/選取等)。
@@ -10626,7 +10633,7 @@ cardsEl.addEventListener("touchmove", e => { if (cselDrag) e.preventDefault(); }
 // 垃圾桶化身圓形勾選框,底部共用 selbar(已選 N 筆/取消/刪除)。刪除流程與卡片多選共用同一顆按鈕。
 // tselMode 宣告已上移到檔案前段(openNeedId 旁),原因見該處註解:宣告放這裡會讓載入時的
 // setDensity→applyFilter→renderTable→trowHTML 路徑踩 TDZ,整份腳本在初始化途中斷掉。
-let _tselSwallow = false;   // 長按成立後緊接的那一下 click 要吞掉,否則會把剛選起來的列又切掉
+let _tselSwallow = false;   // 長按後攔住同一手勢的 click，直到下一次獨立按下。
 function _mkLpRing(host, ms, rx){
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
@@ -10670,7 +10677,6 @@ function toggleTselRow(tr){
 tableWrap.addEventListener("click", e => {
   if (!tselMode) return;
   e.stopPropagation(); e.preventDefault();
-  if (_tselSwallow){ _tselSwallow = false; return; }
   const tr = e.target.closest("tr[data-id]");
   if (tr) toggleTselRow(tr);
 }, true);
