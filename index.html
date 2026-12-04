@@ -3178,7 +3178,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.04F";
+const APP_VERSION = "2026.12.05A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -6071,11 +6071,10 @@ function strikeParts(text){
 // 純文字段交給 seg(處理網址→「連結」)。標記由選取範圍操作產生、結構保證良好巢狀;不成對的標記當一般文字保留。
 // Protect legal URL punctuation before interpreting note-format markers.
 // Resolve only URL-tail format boundaries; internal URL tildes stay intact.
-function maskNeedURLs(value){
+function maskNeedURLs(value, urlPattern = /https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+/g){
   const text = String(value == null ? "" : value), urls = [], markers = [];
   let prefix = "\uE000", last = 0, plain = 0;
   while (text.includes(prefix)) prefix += "\uE000";
-  const re = /https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+/g;
   const addTextMarks = part => {
     let start = 0;
     for (const match of part.matchAll(/~~|\u00a7/g)){
@@ -6086,7 +6085,7 @@ function maskNeedURLs(value){
     plain += part.slice(start).replace(/\s/g, "").length;
   };
   let match;
-  while ((match = re.exec(text))){
+  while ((match = urlPattern.exec(text))){
     addTextMarks(text.slice(last, match.index));
     const item = { key: prefix + urls.length + "\uE001", url: match[0], from: match.index, to: match.index + match[0].length };
     if (item.url.endsWith("~~")) markers.push({ mark: "~~", url: urls.length, plain });
@@ -6138,8 +6137,8 @@ function maskNeedURLs(value){
   }
   out += text.slice(last);
   const restoreRE = new RegExp(prefix + "(\\d+)\uE001", "g");
-  return { text: out, restore: value => {
-    return String(value == null ? "" : value).replace(restoreRE, (key, index) => urls[+index] ? urls[+index].url : key);
+  return { text: out, restore: (value, renderUrl = url => url) => {
+    return String(value == null ? "" : value).replace(restoreRE, (key, index) => urls[+index] ? renderUrl(urls[+index].url) : key);
   }};
 }
 function inlineHTML(t, seg, formatMarks=true){
@@ -8773,7 +8772,9 @@ document.addEventListener("pointercancel", endFltDrag);
 const SEARCH_FIELDS = ["cust","area","budget","rooms","parking","pType","pNum","source","ask","shared","need","need2","need3","t1","t2","t3","cat","status","tel","line"];
 // ("parking" 是車位欄拆分前的舊鍵,舊資料仍帶著 → 保留相容;拆分後的新資料寫在 pType/pNum,補進來才搜得到「平面/機械」等字)
 const SEARCH_NEED_KEYS = { need:1, need2:1, need3:1 };
-const SEARCH_URL_RE = /https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+/gi;   // 與 linkify 同一套;搜尋略過連結網址
+// 中文可作為網址路徑、查詢參數或片段。網域之後緊接的中文說明仍是文字。
+const SEARCH_URL_RE = /https?:\/\/[A-Za-z0-9\-._~:\[\]@!$&'()*+,;=%]+(?:[/?#](?:[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]|[^\x00-\x7F\s\u200B\uFEFF§，。！？；：、（）【】《》〈〉「」『』“”‘’])*)?/gi;
+const SEARCH_NOTE_TITLES = new Set(["t1","t2","t3"]);
 function searchHay(d){
   let s = "";
   for (const k of SEARCH_FIELDS){
@@ -8782,7 +8783,10 @@ function searchHay(d){
     else if (k === "parking") v = parkingDisplayName(d.parking);
     else v = d[k];
     v = (v == null) ? "" : String(v);
-    if (SEARCH_NEED_KEYS[k]) v = v.replace(SEARCH_URL_RE, " ");   // 需求三段:不比對「連結」背後的網址
+    if ((SEARCH_NEED_KEYS[k] || SEARCH_NOTE_TITLES.has(k)) && /https?:\/\//i.test(v)){
+      const masked = maskNeedURLs(v, SEARCH_URL_RE);
+      v = masked.restore(masked.text, () => " ");
+    }
     s += v + "\u001F";
   }
   return s.toLowerCase();
