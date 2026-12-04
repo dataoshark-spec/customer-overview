@@ -619,7 +619,8 @@
   .table-wrap.tsel-on tbody{user-select:none;-webkit-user-select:none;}
   /* 選取中一律只做「點列切換」:所有互動元素關閉命中,點擊落到列上由統一處理器接手 */
   .table-wrap.tsel-on .tcell,.table-wrap.tsel-on .topt-trigger,.table-wrap.tsel-on .tcat-trigger,.table-wrap.tsel-on .tdel button,.table-wrap.tsel-on .gen-btn,.table-wrap.tsel-on .gen-edge{pointer-events:none;}
-  .table-wrap.tsel-on tbody tr.tsel-row td{background:color-mix(in srgb, var(--accent) 10%, var(--card))!important;}
+  .table-wrap.tsel-on tbody tr.tsel-row[data-status-tint]>td{box-shadow:inset 0 1px var(--status-ink),inset 0 -1px var(--status-ink);}
+  .table-wrap.tsel-on tbody tr.tsel-row:not([data-status-tint])>td{background:color-mix(in srgb, var(--accent) 10%, var(--card))!important;}
   /* 垃圾桶按鈕在選取模式化身為圓形勾選框:未選=空圈,已選=accent 實心打勾 */
   .table-wrap.tsel-on .tdel button svg{display:none;}
   .table-wrap.tsel-on .tdel button{border-color:transparent;background:transparent;}
@@ -1415,6 +1416,7 @@
   .ptable:not(.ro) .tcell[contenteditable="true"][data-field]{cursor:text;user-select:text;-webkit-user-select:text;}
   .tcell.saved{animation:tSaved .7s ease;}
   #tableWrap .ptable .tcell[data-field][contenteditable="true"]:focus{
+    color:var(--ink);background:var(--card);caret-color:currentColor;
     box-shadow:inset 0 0 0 1px var(--accent);
   }
   #tableWrap .ptable .tcell[data-field][contenteditable="true"]{white-space:pre;}
@@ -1570,7 +1572,7 @@
     & :is(.tcell,.topt-label,.tcat-label):empty::before,& .tneed > .tneed-ph{opacity:0}
     &:has(> .tcell:focus){--empty-dash-display:none}
   }
-  .tbody-wrap tr[data-status-tint]:not(.exp-open,.tsel-row,.history-highlight) > td[data-hover-heading]{
+  .tbody-wrap tr[data-status-tint]:not(.exp-open,.history-highlight) > td[data-hover-heading]{
     --empty-dash-ink:var(--status-faint);
   }
   /* Only a real mouse drives table-row-hover. Use the live control's empty state
@@ -1769,7 +1771,7 @@
 /* Share the saved status tint with both card densities without changing selection or copy feedback. */
 #cards > .card[data-status-tint]{background:var(--status-bg)}
 /* Status tint changes cell backgrounds, preserving selected/expanded/editor states. */
-.ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row)>td{background:var(--status-bg)}
+.ptable tbody tr[data-status-tint]:not(.exp-open)>td{background:var(--status-bg)}
 @media(hover:hover){
 
  .ptable tbody tr[data-status-tint] .tcell:not([contenteditable="true"]):hover,
@@ -1779,9 +1781,9 @@
 }
 .ptable tbody tr[data-status-tint] .tcell[contenteditable="false"]:focus{background:transparent}
 /* Derived text colors apply only where the saved status background is visible. */
-.ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) :is(.tcell:not([contenteditable="true"]:focus),.topt-trigger,.tcat-trigger,.tcat-badge){color:var(--status-ink)}
-.ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) :is(.tcell[data-field="date"],.topt-trigger[data-field="date"]):not([contenteditable="true"]:focus){color:var(--status-soft)}
-.ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) .tdel button{color:var(--status-soft)}
+.ptable tbody tr[data-status-tint]:not(.exp-open) :is(.tcell:not([contenteditable="true"]:focus),.topt-trigger,.tcat-trigger,.tcat-badge){color:var(--status-ink)}
+.ptable tbody tr[data-status-tint]:not(.exp-open) :is(.tcell[data-field="date"],.topt-trigger[data-field="date"]):not([contenteditable="true"]:focus){color:var(--status-soft)}
+.ptable tbody tr[data-status-tint]:not(.exp-open) .tdel button{color:var(--status-soft)}
 .table-wrap:not(.tsel-on) tr[data-status-tint]:not(.exp-open,.history-highlight) .tdel{
   --trash-rest:var(--trash-ink);--trash-pressed:var(--trash-press-ink);
 }
@@ -1793,11 +1795,11 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 .tdel button:is(:active,.lp-run) > .tdi{stroke:var(--trash-pressed,currentColor)}
 @media(hover:hover){.tdel button:hover > .tdi{stroke:var(--trash-pressed,currentColor)}}
 /* On status-colored rows the status preview sets the ink, including formatted titles and copyable names. */
-#tableWrap .ptable tbody tr[data-status-tint]:not(.exp-open,.tsel-row,.history-highlight) :is(.tneed .need-h,.tcell.tname:not([contenteditable="true"]:focus),.tname .seg,.tname .seg-sep){color:var(--status-ink)!important}
-.ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) .tcell:not([contenteditable="true"]:focus) .seg-plain{color:var(--status-ink)}
-.ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) :is(.tcell:not([contenteditable="true"]:focus),.topt-trigger,.tcat-trigger,.tcat-badge) .opt-orphan,
-.ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) .tneed-ph{color:var(--status-faint)}
-.ptable tbody tr[data-status-tint]:not(.exp-open):not(.tsel-row) :is(.tcell:not([contenteditable="true"]:focus),.topt-label,.tcat-label,.tcat-badge):empty::before{color:var(--status-faint)}
+#tableWrap .ptable tbody tr[data-status-tint]:not(.exp-open,.history-highlight) :is(.tneed .need-h,.tcell.tname:not([contenteditable="true"]:focus),.tname .seg,.tname .seg-sep){color:var(--status-ink)!important}
+.ptable tbody tr[data-status-tint]:not(.exp-open) .tcell:not([contenteditable="true"]:focus) .seg-plain{color:var(--status-ink)}
+.ptable tbody tr[data-status-tint]:not(.exp-open) :is(.tcell:not([contenteditable="true"]:focus),.topt-trigger,.tcat-trigger,.tcat-badge) .opt-orphan,
+.ptable tbody tr[data-status-tint]:not(.exp-open) .tneed-ph{color:var(--status-faint)}
+.ptable tbody tr[data-status-tint]:not(.exp-open) :is(.tcell:not([contenteditable="true"]:focus),.topt-label,.tcat-label,.tcat-badge):empty::before{color:var(--status-faint)}
 #cards > .compact-card[data-status-tint] .name{color:var(--status-ink)}
 #cards > .compact-card[data-status-tint] :is(.addr,.addr-sep,.cv-empty,.price .unit){color:var(--status-soft)}
 #cards > .card .price .num{color:var(--card-budget-ink);background-color:var(--card-budget-surface);border-radius:4px;box-shadow:0 0 0 2px var(--card-budget-surface)}
@@ -3176,7 +3178,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.04D";
+const APP_VERSION = "2026.12.04E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13639,8 +13641,8 @@ const mountCustomerColorPalette = (() => {
   function styleRules(scope,field,settings){
     const th = scope+' th[data-field="'+field+'"]', head = th+' .th-label';
     const row = scope+' tbody tr[data-id]';
-    const bodyTargets = selector => {
-      const body = selector+' '+bodyTarget(field);
+    const bodyTargets = (selector, suffix="") => {
+      const body = selector+' '+bodyTarget(field)+suffix;
       return [body,body+' :is(span:not(.multi-dot),a,b,strong,em,s)',body+':empty::before',body+' :is(.topt-label,.tcat-label):empty::before'].join(',');
     };
     const targets = {head,body:bodyTargets(row)};
@@ -13651,7 +13653,7 @@ const mountCustomerColorPalette = (() => {
       let rule=css?targets[part]+'{'+css+'}':'';
       if(look.color){
         const colors=scope==='#tableWrap' && part==='body'
-          ?bodyTargets(row+':where(:not([data-status-tint]),.exp-open,.tsel-row,.history-highlight)')
+          ?bodyTargets(row+':where(:not([data-status-tint]),.exp-open,.history-highlight)', ':not([contenteditable="true"])')
           :targets[part];
         rule+=colors+'{color:'+look.color+'!important;}';
       }
