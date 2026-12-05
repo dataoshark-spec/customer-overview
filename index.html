@@ -1560,6 +1560,20 @@
   .tcat-badge{display:inline-flex;align-items:center;justify-content:center;max-width:100%;border:1.7px solid var(--line);
     border-radius:7px;padding:4px;font-size:.77rem;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
+  #tableWrap .tcat-trigger:has(.multi-pri){
+    width:calc(100% - 6px);height:min(21px,var(--cell-height));padding:0 3px;
+    border:1px solid var(--tc-border,transparent);border-radius:999px;background:var(--tc);color:var(--tctext);
+  }
+  #tableWrap .tcat-trigger .multi-pri,#tableWrap .tcat-trigger .multi-dot{color:var(--tctext)!important}
+  #tableWrap .tcat-trigger[data-multifield]{padding:0}
+  #tableWrap .tcat-trigger[data-multifield] :is(.tcat-label,.multi-wrap){width:100%;height:100%}
+  #tableWrap .tcat-trigger .multi-wrap{display:grid;grid-template-columns:minmax(0,1fr) 10px;gap:0}
+  #tableWrap .tcat-trigger .multi-wrap .multi-pri{padding-left:2px;text-align:center}
+  #tableWrap .tcat-trigger .multi-dot{
+    display:grid;place-items:center;width:100%;height:100%;border-radius:0;opacity:1;
+    background:color-mix(in srgb,var(--tctext) 17%,var(--tc));
+  }
+  #tableWrap .tcat-trigger .multi-dot::before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor}
   /* Keep the visible label and its focus outline at their original size.
      The button also receives taps on the surrounding cell padding. */
   .ptable td:has(> :is(.topt-trigger,.tcat-trigger)){position:relative;}
@@ -2322,7 +2336,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
       <div class="modal-foot">
         <dl class="cat-guide">
           <dt>排序</dt><dd>拖曳可調整篩選按鈕的順序</dd>
-          <dt>顏色</dt><dd>設定表格中類別的外框顏色</dd>
+          <dt>顏色</dt><dd>設定表格中類型膠囊的底色</dd>
         </dl>
         <button class="btn-primary" id="catDone">完成</button>
       </div>
@@ -3212,7 +3226,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.06B";
+const APP_VERSION = "2026.12.06C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3528,7 +3542,11 @@ function countCategories(rows){
   }
   return counts;
 }
-const catColor = key => { const c = cats.find(x => x.key === key); return c ? safeColor(c.color) : "#8494A0"; };
+function tableCategoryStyle(key){
+  if(!key)return "border-color:transparent";
+  const category=cats.find(c=>c.key===key);
+  return categoryButtonStyle(category || {color:"#8494A0"});
+}
 
 // 首頁類別清單:內容超出可捲時,底部顯示淡出+往下箭頭提示;捲到底自動隱藏
 function updateCatsMore(){
@@ -4126,11 +4144,11 @@ function tableDateLabelHTML(raw){
 function tableCategoryContent(d){
   const catVals = fieldVals(d, "cat");
   const catPri = catVals[0] || "";
-  const color = catColor(catPri);
+  const style = tableCategoryStyle(catPri);
   const catM = multiInnerHTML(catVals, null, "cat");
   const catMultiAttr = catM.multi ? ` data-multifield="cat" data-multivals="${esc(catVals.join("\u001f"))}"` : "";
   const focus=editMode?'aria-keyshortcuts="F2"':'tabindex="-1"';
-  return `<button type="button" ${focus} class="tcat-trigger" data-field="cat" style="border-color:${catPri ? color : "transparent"}"${catMultiAttr}><span class="tcat-label">${catM.html}</span></button>`;
+  return `<button type="button" ${focus} class="tcat-trigger" data-field="cat" style="${style}"${catMultiAttr}><span class="tcat-label">${catM.html}</span></button>`;
 }
 function trowHTML(d, fields = visibleTableFields()){
   const ce = "false";
@@ -6891,7 +6909,11 @@ function autoFitColumn(field){
       if (w > maxW) maxW = w;
     } else {
       const badge = td.querySelector(".tcat-badge, .tcat-trigger");
-      if (badge && badge.offsetWidth > maxW) maxW = badge.offsetWidth; // 膠囊為內容寬,直接用
+      const label = badge?.querySelector(".multi-pri");
+      if (label){
+        const dotWidth = badge.querySelector(".multi-dot") ? 10 : 0;
+        maxW = Math.max(maxW, _measText(label.textContent,label) + dotWidth + 8);
+      }
     }
   });
   const w = Math.max(hMin, Math.min(COLW_MAX, Math.ceil(maxW) + 8)); // +邊框/緩衝
@@ -7359,7 +7381,7 @@ function paintCatTrigger(trigger, it){
   const vals = fieldVals(it, "cat");
   const m = multiInnerHTML(vals, null, "cat");
   const pri = m.primary;
-  trigger.style.borderColor = pri ? catColor(pri) : "transparent";
+  trigger.style.cssText = tableCategoryStyle(pri);
   const lbl = trigger.querySelector(".tcat-label"); if (lbl) lbl.innerHTML = m.html;
   if (m.multi){ trigger.setAttribute("data-multifield", "cat"); trigger.setAttribute("data-multivals", vals.join("\u001f")); }
   else { trigger.removeAttribute("data-multifield"); trigger.removeAttribute("data-multivals"); }
