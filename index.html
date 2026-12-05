@@ -1561,19 +1561,11 @@
     border-radius:7px;padding:4px;font-size:.77rem;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
   #tableWrap .tcat-trigger:has(.multi-pri){
-    width:calc(100% - 6px);height:min(21px,var(--cell-height));padding:0 3px;
-    border:1px solid var(--tc-border,transparent);border-radius:999px;background:var(--tc);color:var(--tctext);
+    width:calc(100% - 6px);height:min(29px,var(--cell-height));padding:0 3px;
+    border:1px solid var(--tc-border,transparent);border-radius:4px;background:var(--tc);color:var(--tctext);
   }
   #tableWrap .tcat-trigger .multi-pri,#tableWrap .tcat-trigger .multi-dot{color:var(--tctext)!important}
-  #tableWrap .tcat-trigger[data-multifield]{padding:0}
-  #tableWrap .tcat-trigger[data-multifield] :is(.tcat-label,.multi-wrap){width:100%;height:100%}
-  #tableWrap .tcat-trigger .multi-wrap{display:grid;grid-template-columns:minmax(0,1fr) 10px;gap:0}
-  #tableWrap .tcat-trigger .multi-wrap .multi-pri{padding-left:2px;text-align:center}
-  #tableWrap .tcat-trigger .multi-dot{
-    display:grid;place-items:center;width:100%;height:100%;border-radius:0;opacity:1;
-    background:color-mix(in srgb,var(--tctext) 17%,var(--tc));
-  }
-  #tableWrap .tcat-trigger .multi-dot::before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor}
+  #tableWrap .tcat-trigger .multi-dot{background:currentColor;opacity:1}
   /* Keep the visible label and its focus outline at their original size.
      The button also receives taps on the surrounding cell padding. */
   .ptable td:has(> :is(.topt-trigger,.tcat-trigger)){position:relative;}
@@ -2336,7 +2328,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
       <div class="modal-foot">
         <dl class="cat-guide">
           <dt>排序</dt><dd>拖曳可調整篩選按鈕的順序</dd>
-          <dt>顏色</dt><dd>設定表格中類型膠囊的底色</dd>
+          <dt>顏色</dt><dd>設定表格中類型色塊的底色</dd>
         </dl>
         <button class="btn-primary" id="catDone">完成</button>
       </div>
@@ -3226,7 +3218,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.06C";
+const APP_VERSION = "2026.12.06D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -6911,7 +6903,7 @@ function autoFitColumn(field){
       const badge = td.querySelector(".tcat-badge, .tcat-trigger");
       const label = badge?.querySelector(".multi-pri");
       if (label){
-        const dotWidth = badge.querySelector(".multi-dot") ? 10 : 0;
+        const dotWidth = badge.querySelector(".multi-dot") ? 8 : 0;
         maxW = Math.max(maxW, _measText(label.textContent,label) + dotWidth + 8);
       }
     }
