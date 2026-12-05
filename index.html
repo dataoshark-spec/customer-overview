@@ -558,6 +558,8 @@
 
   .tabs-row{display:flex;align-items:center;gap:8px;padding:12px 18px 0;}
   .tabs{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 2px;margin:-4px -2px;}   /* 給焦點外光一點空間,避免被裁 */
+  .tabs.mouse-dragging,.tabs.mouse-dragging .tab{cursor:grabbing;}
+  @media(any-pointer:fine){#app:not(.table-mode) .tabs{user-select:none;}}
   .tabs::-webkit-scrollbar{display:none;}
   .cat-manage{flex:none;width:38px;height:38px;border-radius:10px;border:1px dashed var(--border-2);background:var(--card);
     color:var(--ink-soft);font-size:1.25rem;line-height:1;cursor:pointer;display:grid;place-items:center;
@@ -2086,7 +2088,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
         <button class="sync-led" id="listLed" type="button" aria-label="同步" title="點一下立即同步・長按進入設定"><span class="led"></span></button>
       </header>
       <div class="tabs-row">
-        <div class="tabs" id="tabs"></div>
+        <div class="tabs" id="tabs"><button type="button" class="tab" id="allCategoryTab" data-cat="">全部</button></div>
         <button class="cat-manage" id="catManage" aria-label="管理類型" title="管理類型">＋</button>
       </div>
       <div class="search">
@@ -3185,7 +3187,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.05D";
+const APP_VERSION = "2026.12.05E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3533,12 +3535,29 @@ function categoryButtonStyle(cat,fill=safeColor(cat.color)){
   const border=rgb.every(channel=>channel===255)?";--tc-border:#8A939C":"";
   return "--tc:"+fill+";--tctext:"+ink+border;
 }
-function renderTabs(){
-  document.getElementById("tabs").innerHTML =
-    `<button class="tab" data-cat="">全部</button>` +
-    cats.map(c => `<button class="tab cat-tab" data-cat="${esc(c.key)}" style="${categoryButtonStyle(c)}">${esc(optionDisplayName("cat",c.key))}</button>`).join("");
-  document.querySelectorAll("#tabs .tab").forEach(t => t.classList.toggle("active", t.dataset.cat === currentCat));
+const categoryStrip=document.getElementById("tabs");
+const allCategoryTab=document.getElementById("allCategoryTab");
+const categoryMouse=matchMedia("(any-pointer:fine)");
+function positionAllCategoryTab(){
+  if(viewMode==="card" && categoryMouse.matches){
+    if(allCategoryTab.parentElement!==categoryStrip.parentElement)categoryStrip.before(allCategoryTab);
+  }else if(allCategoryTab.parentElement!==categoryStrip){
+    categoryStrip.prepend(allCategoryTab);
+  }
 }
+function updateActiveCategoryTab(){
+  for(const tab of categoryStrip.parentElement.querySelectorAll(".tab")){
+    const selected=tab.dataset.cat===currentCat;
+    tab.classList.toggle("active",selected);
+    tab.setAttribute("aria-pressed",String(selected));
+  }
+}
+function renderTabs(){
+  categoryStrip.innerHTML=cats.map(c => `<button class="tab cat-tab" data-cat="${esc(c.key)}" style="${categoryButtonStyle(c)}">${esc(optionDisplayName("cat",c.key))}</button>`).join("");
+  positionAllCategoryTab();
+  updateActiveCategoryTab();
+}
+categoryMouse.addEventListener("change",positionAllCategoryTab);
 function refreshCategories(nextCats=cats){
   // Commit the category list before publishing it to the screen or legacy mirror.
   if(!storeCurrentState(null, {}, null, null, nextCats))return false;
@@ -3850,6 +3869,7 @@ function syncTableMode(){
   const app=document.getElementById("app");
   const active=viewMode==="table" && listView.classList.contains("active");
   app.classList.toggle("table-mode", active);
+  positionAllCategoryTab();
 }
 function setViewMode(vm){
   if(!commitOpenNeedEditors())return false;
@@ -8837,8 +8857,7 @@ function applyFilter(options){
   listCounter.refresh(list,reuseView);
   titleEl.textContent = currentCat ? optionDisplayName("cat",currentCat) + "需求" : "全部需求";
   titleEl.title=titleEl.textContent;
-  document.querySelectorAll("#tabs .tab").forEach(t =>
-    t.classList.toggle("active", t.dataset.cat === currentCat));
+  updateActiveCategoryTab();
   if (viewMode === "table"){
     cardsEl.style.display = "none"; tableWrap.style.display = "";
     renderTable(list,reuseView,options?.modeChange===true);
@@ -8955,7 +8974,51 @@ document.getElementById("cats").addEventListener("click", e => {
 });
 document.getElementById("allBtn").addEventListener("click", () => { viewMode = "card"; saveViewMode(); openList(""); });
 document.getElementById("coverSearch").addEventListener("click", function(){ viewMode = "card"; saveViewMode(); openList(""); searchEl.focus(); });
-document.getElementById("tabs").addEventListener("click", e => {
+// Start on a button too. Capture only after movement distinguishes a drag from a click.
+function bindCategoryDragging(strip){
+  let drag=null, suppressClick=false;
+  strip.addEventListener("pointerdown",event=>{
+    suppressClick=false;
+    if(viewMode!=="card" || !categoryMouse.matches || event.pointerType!=="mouse" || event.button!==0 ||
+       strip.scrollWidth<=strip.clientWidth || drag)return;
+    drag={id:event.pointerId,x:event.clientX,left:strip.scrollLeft};
+    window.addEventListener("pointermove",move);
+    window.addEventListener("pointerup",end);
+    window.addEventListener("pointercancel",end);
+    window.addEventListener("blur",end);
+  });
+  function move(event){
+    if(event.pointerId!==drag.id)return;
+    if(!(event.buttons&1)){end(event);return;}
+    const dx=event.clientX-drag.x;
+    if(!suppressClick){
+      if(Math.abs(dx)<5)return;
+      strip.setPointerCapture(event.pointerId);
+      strip.classList.add("mouse-dragging");
+      suppressClick=true;
+    }
+    strip.scrollLeft=drag.left-dx;
+  }
+  function end(event){
+    if(!drag || (event.pointerId!=null && event.pointerId!==drag.id))return;
+    drag=null;
+    strip.classList.remove("mouse-dragging");
+    window.removeEventListener("pointermove",move);
+    window.removeEventListener("pointerup",end);
+    window.removeEventListener("pointercancel",end);
+    window.removeEventListener("blur",end);
+  }
+  strip.addEventListener("lostpointercapture",end);
+  strip.addEventListener("click",event=>{
+    if(suppressClick && event.detail){
+      suppressClick=false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  },true);
+}
+bindCategoryDragging(categoryStrip);
+categoryStrip.parentElement.addEventListener("click", e => {
   const btn = e.target.closest(".tab");
   if (btn) { exitSelectMode(); currentCat = btn.dataset.cat; applyFilter(); }
 });
