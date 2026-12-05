@@ -3212,7 +3212,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.06G";
+const APP_VERSION = "2026.12.06H";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13661,7 +13661,11 @@ let syncConnected = false, syncEmail = null;
 #columnTextDialog header [data-dismiss]{display:grid;place-items:center;width:44px;height:44px;min-height:0;padding:0;border-radius:10px;background:var(--surface-2);color:var(--ink-soft);font-size:24px;line-height:1;font-weight:500}
 #columnTextDialog h2{margin:0;font-size:17px;line-height:1.45}
 #columnTextDialog .ct-preview-label{margin:12px 0 5px;font-size:12px;color:var(--ink-soft)}
-#columnTextDialog .ct-preview{margin:0 0 16px;border:1px solid var(--line);border-radius:10px;overflow:hidden;pointer-events:none}
+#columnTextDialog .ct-preview{margin:0 0 16px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#columnTextDialog .ct-preview .ptable{min-width:0;width:100%}
+#columnTextDialog .ct-preview-scroll{max-height:6em;overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere}
+#columnTextDialog .ct-preview-scroll :is(.tcell,.topt-trigger,.tcat-trigger,.tcat-badge,.tcat-label,.multi-pri,.topt-label){height:auto;white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip}
+#columnTextDialog .ct-preview-scroll :is(.tcell,.topt-trigger){min-height:var(--cell-height)}
 #columnTextDialog .ct-preview.search-hint th:not([data-field="date"]) .th-label{color:#ffe08a}
 #tableWrap .thead-wrap th[data-field]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
 
@@ -13755,7 +13759,7 @@ let syncConnected = false, syncEmail = null;
 </style>
 <dialog id="columnTextDialog" aria-labelledby="columnTextTitle">
   <header><h2 id="columnTextTitle"></h2><button type="button" class="s-btn" data-dismiss aria-label="關閉">×</button></header>
-  <div class="ct-preview-label"></div><div class="ct-preview" inert><table class="ptable"><thead><tr></tr></thead><tbody></tbody></table></div>
+  <div class="ct-preview-label"></div><div class="ct-preview"><table class="ptable"><thead inert><tr></tr></thead><tbody></tbody></table></div>
   <div class="ct-controls"><div class="ct-active-frame" aria-hidden="true"></div><div class="ct-palette" id="columnTextPalette"></div></div><p class="ct-error" role="alert"></p>
   <footer><button type="button" class="s-btn" data-reset>恢復預設</button><button type="button" class="s-btn" data-dismiss>取消</button><button type="button" class="s-btn s-btn-primary" data-save>儲存</button></footer>
 </dialog>
@@ -13947,7 +13951,7 @@ const mountCustomerColorPalette = (() => {
   document.head.append(rules,draftRules);
   const controls = {}, saved = new Map();
   let current = null;
-  let picker = null, picking = null, colorAtOpen;
+  let picker = null, picking = null;
   function closePicker(){
     picker?.destroy();
     picker=null;
@@ -14054,7 +14058,7 @@ const mountCustomerColorPalette = (() => {
     box.setAttribute('aria-invalid',String(!box.validity.valid));
     if(!box.validity.valid)return;
     current.draft[part].color=rgb?rgbToHex(...rgb):undefined;
-    if(part===picking)picker?.syncColor(current.draft[part].color||null);
+    if(part===picking)picker?.syncColor(current.draft[part].color?.toUpperCase()||null);
     showDraft();
   });
   dialog.querySelector('.ct-controls').addEventListener('focusout',event=>{
@@ -14075,7 +14079,7 @@ const mountCustomerColorPalette = (() => {
       const part=b.closest('fieldset').dataset.part,again=part===picking;
       if(picker&&!picker.validate())return;
       closePicker();if(again)return;
-      picking=part;colorAtOpen=current.draft[part].color;b.setAttribute('aria-expanded','true');
+      picking=part;b.setAttribute('aria-expanded','true');
       const palette=dialog.querySelector('.ct-palette');
       picker=mountCustomerColorPalette(palette,{textLabel:labels[part]+'字色',originalHex:current.base[part].color,color:current.draft[part].color,onPreview(color){current.draft[part].color=color?.toLowerCase();syncHex(part);showDraft();}});
       const brightness=palette.querySelector('.clcp-value-row');
@@ -14108,7 +14112,15 @@ const mountCustomerColorPalette = (() => {
       template.innerHTML='<tbody>'+trowHTML({id:'',[field]:examples[field]},[field])+'</tbody>';
       row.append(template.rows[0].cells[0]);
     }
-    row.querySelectorAll('.gen-edge,.gen-btn').forEach(el=>el.remove());
+    row.querySelectorAll('.gen-edge,.gen-btn,.tneed-close').forEach(el=>el.remove());
+    const cell=row.cells[0], scroll=document.createElement('div');
+    scroll.className='ct-preview-scroll';
+    scroll.setAttribute('role','region');
+    scroll.setAttribute('aria-label',title+'內容預覽：'+cell.textContent.trim());
+    scroll.tabIndex=0;
+    for(const control of cell.children)control.inert=true;
+    scroll.append(...cell.childNodes);
+    cell.append(scroll);
     table.tBodies[0].replaceChildren(row);
     dialog.querySelector('h2').textContent=title+'・欄位文字';
     dialog.querySelector('[role=alert]').textContent='';
@@ -14150,12 +14162,19 @@ const mountCustomerColorPalette = (() => {
       saved.set(field,next);paint();dialog.close();toast('已儲存欄位文字設定');
     }catch{error.textContent='未能儲存欄位設定，請再試一次。';}
   });
-  dialog.addEventListener('cancel',event=>{
-    if(!picker)return;
-    event.preventDefault();
-    if(colorAtOpen===undefined)delete current.draft[picking].color;
-    else current.draft[picking].color=colorAtOpen;
-    const part=picking;closePicker();syncHex(part);showDraft();
+  function onBackdrop(event){
+    if(event.target!==dialog)return false;
+    const rect=dialog.getBoundingClientRect();
+    return event.clientX<rect.left||event.clientX>=rect.right||event.clientY<rect.top||event.clientY>=rect.bottom;
+  }
+  let backdropPress=false;
+  dialog.addEventListener('pointerdown',event=>{
+    backdropPress=event.isPrimary&&event.button===0&&onBackdrop(event);
+  });
+  dialog.addEventListener('pointercancel',()=>{backdropPress=false;});
+  dialog.addEventListener('click',event=>{
+    if(backdropPress&&onBackdrop(event))dialog.close();
+    backdropPress=false;
   });
   dialog.addEventListener('close',()=>{if(!dialog.open){closePicker();current=null;preview.querySelector('tbody').replaceChildren();draftRules.textContent='';}});
   window.addEventListener('storage',e=>{
@@ -14191,6 +14210,10 @@ const mountCustomerColorPalette = (() => {
   for(const type of ['pointerup','pointercancel']){
     window.addEventListener(type,e=>{if(hold?.id===e.pointerId)cancelHold();},{capture:true,passive:true});
   }
+  // The long press opens a modal underneath the finger. Suppress its synthetic tap.
+  window.addEventListener('touchend',event=>{
+    if(consumeRelease&&event.cancelable)event.preventDefault();
+  },{capture:true,passive:false});
   window.addEventListener('scroll',cancelHold,{capture:true,passive:true});
   window.addEventListener('blur',cancelHold);
   tableWrap.addEventListener('contextmenu',e=>{
