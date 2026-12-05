@@ -3187,7 +3187,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.05E";
+const APP_VERSION = "2026.12.05F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13415,8 +13415,10 @@ let syncConnected = false, syncEmail = null;
  window.addEventListener('pointerup',e=>{if(!e.target.closest('#modeBtn'))pencilEndsQuick=false;},true);
  window.addEventListener('pointercancel',()=>{pencilEndsQuick=false;},true);
  const needEditControls='tr.needexp [contenteditable="true"],tr.needexp button,.need-order-menu,#linkpop';
- let startedInNeedControl=false;
+ let startedInNeedControl=false, selectionEditor=null;
  window.addEventListener('pointerdown',e=>{
+  selectionEditor=e.pointerType==='mouse' && e.button===0
+   ? e.target.closest('[data-quick-edit] .tcell[contenteditable="true"]') : null;
   startedInNeedControl=!!(quickNeedId&&e.target.closest(needEditControls));
  },true);
  window.addEventListener('click',e=>{
@@ -13439,7 +13441,14 @@ let syncConnected = false, syncEmail = null;
   closeOptMenu();closeCatMenu();closeLinkPop();if(window.closeCal)window.closeCal();cleanCells();
  },true);
  // Preserve native editing gestures and clipboard menu in the one editable cell.
- window.addEventListener('click',e=>{const td=e.target.closest('[data-quick-edit]');if(!td)return;const c=e.target.closest('.tcell[contenteditable="true"]');if(c){e.stopImmediatePropagation();return;}if(editMode)return;
+ window.addEventListener('click',e=>{
+  const origin=selectionEditor;selectionEditor=null;
+  const td=e.target.closest('[data-quick-edit]');if(!td)return;
+  // Releasing over this cell's padding can target the td after native text selection.
+  if(e.target.closest('.tcell[contenteditable="true"]') || (e.detail>0 && origin && td.contains(origin))){
+   e.stopImmediatePropagation();return;
+  }
+  if(editMode)return;
   e.preventDefault();e.stopImmediatePropagation();const id=td.closest('tr').dataset.id,field=td.dataset.quickEdit;
   closeOptMenu();closeCatMenu();restoreCell(td);const tr=tableWrap.querySelector(`tr[data-id="${id}"]`),normal=tr?.cells[visibleTableFields().indexOf(field)]?.querySelector('.tcell');if(normal)copyCellText(normal);
  },true);
