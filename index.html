@@ -94,6 +94,7 @@
     --card-budget-ink:#193653;
     --card-budget-surface:transparent;
     --card-pill-surface:rgba(255,255,255,.42);
+    --card-pill-outline:var(--border-2);
     --cover-bg:#0F1B30;
     --cover-grid:rgba(255,255,255,.05);
     --cover-text:#EEF2F8;
@@ -124,6 +125,7 @@
     --card:#1A232A;
     --card-budget-surface:#dbe5ef;
     --card-pill-surface:rgba(255,255,255,.12);
+    --card-pill-outline:transparent;
     --ink:#E6EDF1;
     --ink-soft:#96A4AC;
     --row-hover-rgb:127,168,236;
@@ -740,6 +742,7 @@
   /* Compact density: 案名 + 售價 (top), 類別 + 地址 (below); no edit/delete */
   .cards.compact{gap:10px;}
   .compact-card{cursor:pointer;}
+  .compact-card .card-status{box-shadow:inset 0 0 0 1px var(--card-pill-outline);}
   .compact-card .body{padding:13px 15px;}
   .compact-card .card-head{align-items:center;gap:10px;min-height:1.55rem;}
   .compact-card .name{font-size:1.24rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -3178,7 +3181,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.05B";
+const APP_VERSION = "2026.12.05C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -9569,7 +9572,7 @@ function statusColorFor(name, preview=true){
 function statusColorBackground(value){ return "color-mix(in srgb,"+value.hex+" "+value.alpha+"%,var(--card))"; }
 // Presentation only: never modify the chosen color, percentage, records, or preferences.
 const statusTextColorCache=new Map();
-const STATUS_ROW_STYLE_KEYS=["--empty-hint-ink","--status-bg","--status-dot","--status-hover-bg","--status-ink","--status-soft","--status-faint","--status-badge","--status-badge-opacity","--card-budget-surface","--card-pill-surface","--profile-pill-ink","--trash-ink","--trash-press-ink","--trash-hover-ink","--trash-hover-press-ink"];
+const STATUS_ROW_STYLE_KEYS=["--empty-hint-ink","--status-bg","--status-dot","--status-hover-bg","--status-ink","--status-soft","--status-faint","--status-badge","--status-badge-opacity","--card-budget-surface","--card-pill-surface","--card-pill-outline","--profile-pill-ink","--trash-ink","--trash-press-ink","--trash-hover-ink","--trash-hover-press-ink"];
 function statusColorRGB(value){
   const text=String(value).trim();
   if(/^#[0-9a-f]{6}$/i.test(text))return [1,3,5].map(i=>parseInt(text.slice(i,i+2),16));
@@ -9655,7 +9658,9 @@ function statusTextColors(value, tableRow=false){
   result["--card-budget-surface"]=surfaces.some(bg=>statusColorContrast(budgetInk,bg)<4.5)?"#dbe5ef":"transparent";
   const pillInk=statusColorRGB(result["--status-ink"])||ink;
   const lightPill=statusColorMix([255,255,255],background,.42);
-  result["--card-pill-surface"]=statusColorContrast(pillInk,lightPill)>=4.5?"rgba(255,255,255,.42)":"rgba(0,0,0,.64)";
+  const useLightPill=statusColorContrast(pillInk,lightPill)>=4.5;
+  if(!tableRow)result["--card-pill-outline"]=useLightPill && background.every(channel=>channel>=245)?"#c2cdd2":"transparent";
+  result["--card-pill-surface"]=useLightPill?"rgba(255,255,255,.42)":"rgba(0,0,0,.64)";
   if(statusTextColorCache.size>=512)statusTextColorCache.clear();
   statusTextColorCache.set(cacheKey,result);return result;
 }
