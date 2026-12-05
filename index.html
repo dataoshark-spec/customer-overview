@@ -2053,9 +2053,9 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 /* Secondary choices reserve the primary badge's space so hovering never shifts a label. */
 :is(#catmenu,#toptmenu) .opt-rename-row .pri-pin.is-set{
   visibility:hidden;pointer-events:none;opacity:1;
-  padding:1px 6px;border:1px solid transparent;
-  font-size:.65rem;font-weight:700;color:var(--accent-deep);
-  background:color-mix(in srgb,var(--accent-deep) 16%,var(--card));
+  padding:1px 6px;border:1px solid #000;
+  font-size:.65rem;font-weight:700;color:#000;
+  background:#fff;
 }
 @media(hover:hover) and (pointer:fine){
   :is(#catmenu,#toptmenu) .opt-rename-row :is(.catmenu-opt,.cselect-opt):hover .pri-pin.is-set{visibility:visible;pointer-events:auto}
@@ -3212,7 +3212,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.06A";
+const APP_VERSION = "2026.12.06B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
