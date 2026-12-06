@@ -2265,7 +2265,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
           <label>需求區域
             <div class="cselect opt-sel" id="areaSel"><button type="button" class="cselect-btn" id="areaBtn" aria-haspopup="listbox"><span class="cselect-txt" id="areaTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="areaMenu" role="listbox"></div></div>
           </label>
-          <label>預算金額（萬）<input id="f_budget" placeholder="例:2000-2500、1500以內"></label>
+          <label>預算金額（萬）<input id="f_budget"></label>
         </div>
         <div class="row3">
           <label>需求房數
@@ -3214,7 +3214,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.06M";
+const APP_VERSION = "2026.12.06N";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -9545,6 +9545,7 @@ function showFormCat(){
       ? `<span class="multi-wrap"><span class="multi-pri">${esc(optionDisplayName("cat",p))}</span><span class="multi-dot" aria-hidden="true"></span></span>`
       : esc(optionDisplayName("cat",p));
   } else catSelTxt.textContent = "選擇類別";
+  catSelTxt.classList.toggle("ph", !formCats.length);
   catSelBtn.classList.toggle("is-multi", formCats.length > 1);
   if (formCats.length > 1){ catSelBtn.setAttribute("data-multifield","cat"); catSelBtn.setAttribute("data-multivals", formCats.join("\u001f")); }
   else { catSelBtn.removeAttribute("data-multifield"); catSelBtn.removeAttribute("data-multivals"); }
