@@ -3214,7 +3214,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.07A";
+const APP_VERSION = "2026.12.07B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -7268,7 +7268,7 @@ function alignCardAfterLayout(card,viewportY,pressFraction=null){
     window.scrollTo({top:target,behavior:"instant"});
     if(pressFraction!==null){
       const remainder=target-window.scrollY;
-      if(Math.abs(remainder)>1)allowDensityEdgeOffset(remainder);
+      if(remainder>1)allowDensityBottomOffset(remainder);
     }
   };
   align();
@@ -9161,30 +9161,27 @@ function setDensity(d){
   saveDensity();
   applyFilter();
 }
-// At a scroll limit, reserve just enough space to keep the pressed point in reach.
-// Release it once the user scrolls past it. Rendering a new list also replaces the edge card.
-function allowDensityEdgeOffset(remainder){
-  const start=remainder<0;
-  const edge=start?cardsEl.firstElementChild:cardsEl.lastElementChild;
-  const property=start?"marginTop":"marginBottom";
+// At the bottom, the last card can need extra scroll range to stay under the pointer.
+function allowDensityBottomOffset(remainder){
+  const edge=cardsEl.lastElementChild;
   const oldScroll=window.scrollY;
-  const spare=start?0:Math.max(0,innerHeight-cardsEl.getBoundingClientRect().bottom);
-  const space=Math.ceil((parseFloat(edge.style[property])||0)+Math.abs(remainder)+spare);
+  const spare=Math.max(0,innerHeight-cardsEl.getBoundingClientRect().bottom);
+  const space=Math.ceil((parseFloat(edge.style.marginBottom)||0)+remainder+spare);
   clearDensityEdge?.();
-  edge.style[property]=space+"px";
-  window.scrollTo({top:start?0:oldScroll+remainder,behavior:"instant"});
+  edge.style.marginBottom=space+"px";
+  window.scrollTo({top:oldScroll+remainder,behavior:"instant"});
   clearDensityEdge=()=>{
     window.removeEventListener("scroll",release);
-    edge.style[property]="";
+    edge.style.marginBottom="";
     clearDensityEdge=null;
   };
   function release(){
     if(edge.isConnected && listView.classList.contains("active") && viewMode==="card"){
       const y=window.scrollY;
-      const remaining=start?y:document.scrollingElement.scrollHeight-innerHeight-y;
+      const remaining=document.scrollingElement.scrollHeight-innerHeight-y;
       if(remaining+0.5<space)return;
       clearDensityEdge();
-      window.scrollTo({top:start?y-space:y,behavior:"instant"});
+      window.scrollTo({top:y,behavior:"instant"});
     }else clearDensityEdge();
   }
   window.addEventListener("scroll",release,{passive:true});
@@ -9196,7 +9193,11 @@ function toggleDensity(anchorId,clientY){
   const fraction=before?.height ? Math.max(0,Math.min(1,(clientY-before.top)/before.height)) : null;
   setDensity(next);   // 會重繪卡片(緊湊/正常高度不同)
   const after=cardsEl.querySelector(selector);
-  if(after && fraction!==null)alignCardAfterLayout(after,clientY,fraction);
+  if(after && after===cardsEl.firstElementChild){
+    window.scrollTo({top:0,behavior:"instant"});
+  }else if(after && fraction!==null){
+    alignCardAfterLayout(after,clientY,fraction);
+  }
   onLocalChange("settings");
   toast(next === "compact" ? "已切換為緊湊顯示" : "已切換為正常顯示");
 }
