@@ -1959,6 +1959,9 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 .profile-card .card-head{display:grid;grid-template-columns:minmax(0,1fr) fit-content(46%);align-items:center;padding:12px 16px 10px;gap:10px}
 .profile-card .profile-identity{display:flex;align-items:center;gap:7px;min-width:0}
 #cards > .card.profile-card .name{flex:0 1 auto;font:700 1.44rem/1.25 "Microsoft JhengHei",system-ui,sans-serif;color:var(--ink)}
+#cards > .card.profile-card .empty-customer-name{font-family:"Noto Serif TC",serif;font-size:1.48rem;margin-inline-start:-3px}
+@media(min-width:380.01px){.profile-card .card-head:has(.empty-customer-name){padding-top:16px}}
+@media(max-width:380px){#cards > .card.profile-card .empty-customer-name{margin-inline-start:-8px}}
 .profile-card .name button{appearance:none;border:0;padding:0;background:transparent;color:inherit;font:inherit;text-align:start;overflow-wrap:anywhere;cursor:pointer}
 .profile-card .card-status{color:var(--profile-pill-ink,var(--status-ink,var(--ink)));background:var(--status-bg,var(--surface-2));border:1px solid var(--profile-rule,var(--line));padding:2px 7px;max-width:45%;font-size:.78rem}
 .cards.selecting .profile-card .card-head{padding-right:48px}
@@ -3233,7 +3236,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.07Q";
+const APP_VERSION = "2026.12.07R";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3393,7 +3396,7 @@ function cardHTML(d){
   const budget = cardBudgetHTML(d.budget);
   return `<article class="card profile-card${sel}" data-id="${esc(d.id)}"${statusColorRowAttrs(d)}><svg class="lp-ring" aria-hidden="true"><rect class="lp-track"/><rect class="lp-draw" pathLength="100"/><rect class="lp-tip" pathLength="100"/></svg>
     <div class="body">
-      <div class="card-head"><div class="profile-identity"><h3 class="name" data-card-field="cust">${budget ? "" : selMark(d)}<button type="button" aria-haspopup="dialog">${esc(d.cust || "（未填稱呼）")}</button></h3>
+      <div class="card-head"><div class="profile-identity"><h3 class="name${d.cust ? "" : " empty-customer-name"}" data-card-field="cust">${budget ? "" : selMark(d)}<button type="button" aria-haspopup="dialog">${esc(d.cust || "（未填稱呼）")}</button></h3>
         <span data-card-field="status" class="card-status${statusOrphan ? " opt-orphan" : ""}">${esc(statusLabel)||missing}</span></div>
         <div class="profile-price" role="group" aria-label="預算" title="預算"><span class="num" data-card-field="budget">${budget ? selMark(d)+budget : '<span class="profile-missing" aria-label="未填">—</span>'}</span></div></div>
       <div class="profile-facts">
