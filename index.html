@@ -3236,7 +3236,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.07R";
+const APP_VERSION = "2026.12.07S";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3354,7 +3354,9 @@ updateCardDashStroke();
 window.addEventListener("resize",updateCardDashStroke);
 function cardHTML(d){
   const sel = selected.has(d.id) ? " selected" : "";
-  const nameHTML = d.cust ? segCopyHTML(d.cust) : `<span class="cv-empty">（未填稱呼）</span>`;
+  const hasName = String(d.cust ?? "").trim().length > 0;
+  const displayName = hasName ? d.cust : "（未填稱呼）";
+  const nameClass = hasName ? "name" : "name empty-customer-name";
   const TELSVG = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.53 15.53 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.36 11.36 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg>`;
   const areaPri = fieldPrimary(d, "area"), roomsPri = fieldPrimary(d, "rooms"), catPri = fieldPrimary(d, "cat");
   const areaTip = fieldVals(d, "area").join("、"), roomsTip = fieldVals(d, "rooms").map(v=>optionDisplayName("rooms",v)).join("／"), catTip = fieldVals(d, "cat").map(v=>optionDisplayName("cat",v)).join("、");
@@ -3376,7 +3378,7 @@ function cardHTML(d){
       <div class="card-head">
         ${selMark(d)}
         ${d.status ? `<span data-card-field="status" class="card-status${statusOrphan?" opt-orphan":""}" data-copy="${esc(statusLabel)}">${esc(statusLabel)}</span>` : ``}
-        <h3 class="name" data-card-field="cust">${nameHTML}</h3>
+        <h3 class="${nameClass}" data-card-field="cust">${hasName ? segCopyHTML(displayName) : displayName}</h3>
         <span class="badge multi-wrap" title="${esc(catTip)}"><span class="multi-pri">${esc(catLabel)}</span>${catDot}</span>
       </div>
       <div class="sub-row">
@@ -3396,7 +3398,7 @@ function cardHTML(d){
   const budget = cardBudgetHTML(d.budget);
   return `<article class="card profile-card${sel}" data-id="${esc(d.id)}"${statusColorRowAttrs(d)}><svg class="lp-ring" aria-hidden="true"><rect class="lp-track"/><rect class="lp-draw" pathLength="100"/><rect class="lp-tip" pathLength="100"/></svg>
     <div class="body">
-      <div class="card-head"><div class="profile-identity"><h3 class="name${d.cust ? "" : " empty-customer-name"}" data-card-field="cust">${budget ? "" : selMark(d)}<button type="button" aria-haspopup="dialog">${esc(d.cust || "（未填稱呼）")}</button></h3>
+      <div class="card-head"><div class="profile-identity"><h3 class="${nameClass}" data-card-field="cust">${budget ? "" : selMark(d)}<button type="button" aria-haspopup="dialog">${esc(displayName)}</button></h3>
         <span data-card-field="status" class="card-status${statusOrphan ? " opt-orphan" : ""}">${esc(statusLabel)||missing}</span></div>
         <div class="profile-price" role="group" aria-label="預算" title="預算"><span class="num" data-card-field="budget">${budget ? selMark(d)+budget : '<span class="profile-missing" aria-label="未填">—</span>'}</span></div></div>
       <div class="profile-facts">
