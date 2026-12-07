@@ -3236,7 +3236,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.07S";
+const APP_VERSION = "2026.12.07T";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10647,8 +10647,7 @@ function commitFormIfOpen(){
 }
 
 function saveForm(){
-  const cust = F.cust.value.trim();
-  if (!cust){ toast("請輸入客戶稱呼"); F.cust.focus(); return; }
+  if (!modalBg.classList.contains("open")) return;
   const isEdit = !!editingId;
   const rec = buildFormRec();
   const previousItems=items;
