@@ -1957,7 +1957,6 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 #sortBtn #sortTxt{position:relative;flex:none;overflow:clip;white-space:nowrap}
 #sortTxt .sort-full,#sortTxt .sort-short{display:inline-block;width:max-content}
 #sortTxt .sort-short{font-size:.9375rem;line-height:1.2;font-weight:700}
-#sortTxt .sort-short::after{content:attr(data-direction);font:600 .72rem/1 system-ui,sans-serif}
 #sortBtn:not(.short-label) .sort-short,#sortBtn.short-label .sort-full{position:absolute;left:0;visibility:hidden}
 @media(max-width:430px){#app #list .controls{column-gap:4px}#sortBtn{gap:2px;padding-inline:4px}}
 </style>
@@ -3243,7 +3242,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.08C";
+const APP_VERSION = "2026.12.08D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -9249,6 +9248,10 @@ const sortBtn = document.getElementById("sortBtn");
 const sortTxt = document.getElementById("sortTxt");
 const sortMenu = document.getElementById("sortMenu");
 function fitSortButton(){
+  if(!sortTxt.querySelector(".sort-short")){
+    sortBtn.classList.remove("short-label");
+    return;
+  }
   const bar=sortSel.parentElement, history=bar.querySelector(".history-tools");
   if(!history || !bar.clientWidth)return;
   const css=getComputedStyle(bar), scale=bar.getBoundingClientRect().width/bar.offsetWidth;
@@ -9269,11 +9272,13 @@ function updateSortLabel(){
   const full = document.createElement("span");
   full.className = "sort-full";
   full.append(main,suffix);
-  const short = document.createElement("span");
-  short.className = "sort-short";
-  short.textContent = parts[0];
-  short.dataset.direction = {priority:"",date_desc:"↓",date_asc:"↑"}[option.key];
-  label.append(full,short);
+  label.append(full);
+  if(option.key==="priority"){
+    const short = document.createElement("span");
+    short.className = "sort-short";
+    short.textContent = parts[0];
+    label.append(short);
+  }
   fitSortButton();
   document.getElementById("sortBtn").setAttribute("aria-label", "排序：" + option.label);
 }
