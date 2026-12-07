@@ -547,6 +547,7 @@
   .sortsel .cselect-opt{min-height:46px;padding:10px 11px;gap:10px;}
   .sortsel .sort-copy{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0;}
   .sortsel .cselect-opt .nm{font-size:1.125rem;font-weight:700;line-height:1.4;color:var(--ink);}
+  .sortsel .cselect-opt:is([data-key="date_desc"],[data-key="date_asc"]) .nm{font-size:.95rem;font-weight:600;line-height:normal}
   .sortsel .cselect-opt .sort-option-suffix{margin-left:6px;font-size:.75rem;line-height:1.5;font-weight:400;color:var(--ink-soft);}
   .sortsel .sort-desc{font-size:.75rem;line-height:1.5;font-weight:400;color:var(--ink-soft);white-space:normal;}
   .sortsel .cselect-opt.sel{background:color-mix(in srgb,var(--ink) 8%,var(--card));}
@@ -1951,7 +1952,15 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 
 [data-theme="dark"] tr.history-highlight>td{background-color:#264337!important}
 
-@media(max-width:359px){#app.table-mode #list .controls{flex-wrap:wrap;justify-content:flex-start}#app.table-mode #list .sortsel{flex-shrink:0}}
+#app #list .controls{flex-wrap:wrap;justify-content:flex-start}
+#list .controls .sortsel{flex:none}
+.controls>.ctrl-right{margin-inline-start:auto}
+#sortBtn #sortTxt{position:relative;flex:none;overflow:clip;white-space:nowrap}
+#sortTxt .sort-full,#sortTxt .sort-short{display:inline-block;width:max-content}
+#sortTxt .sort-short{font-size:.9375rem;line-height:1.2;font-weight:700}
+#sortTxt .sort-short::after{content:attr(data-direction);font:600 .72rem/1 system-ui,sans-serif}
+#sortBtn:not(.short-label) .sort-short,#sortBtn.short-label .sort-full{position:absolute;left:0;visibility:hidden}
+@media(max-width:430px){#app #list .controls{column-gap:4px}#sortBtn{gap:2px;padding-inline:4px}}
 </style>
 <style>/* Normal customer cards use the status colour for the edge and badge. */
 #cards > .card.profile-card{border-inline-start:5px solid var(--status-bg,var(--line));border-radius:13px;background:var(--card);overflow-wrap:anywhere}
@@ -3236,7 +3245,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.08A";
+const APP_VERSION = "2026.12.08B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -9241,6 +9250,16 @@ const sortSel = document.getElementById("sortSel");
 const sortBtn = document.getElementById("sortBtn");
 const sortTxt = document.getElementById("sortTxt");
 const sortMenu = document.getElementById("sortMenu");
+function fitSortButton(){
+  const bar=sortSel.parentElement, history=bar.querySelector(".history-tools");
+  if(!history || !bar.clientWidth)return;
+  const css=getComputedStyle(bar), scale=bar.getBoundingClientRect().width/bar.offsetWidth;
+  const width=el=>el.getBoundingClientRect().width/scale;
+  const space=bar.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)
+    -width(history)-width(bar.querySelector(".ctrl-right"))-2*parseFloat(css.columnGap);
+  const labelSpace=space-(width(sortBtn)-width(sortTxt));
+  sortBtn.classList.toggle("short-label",width(sortTxt.querySelector(".sort-full"))>labelSpace);
+}
 function updateSortLabel(){
   const label = document.getElementById("sortTxt");
   if (!label) return;
@@ -9249,8 +9268,15 @@ function updateSortLabel(){
   label.replaceChildren();
   const main = document.createElement("span"); main.className = "sort-main"; main.textContent = parts[0];
   const suffix = document.createElement("span"); suffix.className = "sort-suffix"; suffix.textContent = parts[1];
-  label.append(main);
-  if (parts[1]) label.append(suffix);
+  const full = document.createElement("span");
+  full.className = "sort-full";
+  full.append(main,suffix);
+  const short = document.createElement("span");
+  short.className = "sort-short";
+  short.textContent = parts[0];
+  short.dataset.direction = {priority:"",date_desc:"↓",date_asc:"↑"}[option.key];
+  label.append(full,short);
+  fitSortButton();
   document.getElementById("sortBtn").setAttribute("aria-label", "排序：" + option.label);
 }
 function renderSortOptions(){
@@ -13607,7 +13633,10 @@ let syncConnected = false, syncEmail = null;
   const tools = document.createElement('div');
   tools.className = 'history-tools';
   tools.innerHTML=['tryUndo','tryRedo'].map(id=>'<button id="'+id+'" type="button">'+'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 11 11 3v5c6.1.2 10.3 4 11 12-2.7-4.7-6-6.5-11-6.5V19z"/></svg>'+'<span>'+(id==='tryUndo'?'還原':'重做')+'</span></button>').join('');
-  document.querySelector('.controls .sortsel').after(tools);
+  sortSel.after(tools);
+  const sortLayoutObserver=new ResizeObserver(fitSortButton);
+  for(const el of [sortSel.parentElement,tools,sortSel.parentElement.querySelector(".ctrl-right"),sortBtn])sortLayoutObserver.observe(el);
+  document.fonts?.addEventListener("loadingdone",fitSortButton);
   const feedback = document.createElement('div');
   feedback.setAttribute('role','status'); feedback.className='history-feedback';
   document.body.append(feedback);
