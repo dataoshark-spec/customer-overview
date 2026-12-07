@@ -1978,8 +1978,8 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 .profile-card .profile-area span{display:inline-block;max-width:100%}
 .profile-card{--brief-bg:#f4f8fb;--brief-line:#acc4d7;--brief-label:#496e88;--meta-ink:var(--ink-soft)}
 [data-theme="dark"] .profile-card{--brief-bg:#202e38;--brief-line:#4f697c;--brief-label:#a7c6db}
-.profile-card .ov-need{position:relative;display:block;margin:16px 9px 0;padding:9px 6px 4px;background:var(--brief-bg);border:1px solid var(--profile-rule,var(--brief-line));border-radius:11px}
-.profile-card .profile-note-label{position:absolute;z-index:1;top:0;left:3px;transform:translateY(-55%);padding:0 4px;font-size:11px;line-height:1.1;letter-spacing:.045em;color:var(--brief-label);background:linear-gradient(var(--card) 50%,var(--brief-bg) 50%)}
+.profile-card .ov-need{position:relative;display:block;--brief-inset:12px;margin:16px 9px 0;padding:9px var(--brief-inset) 4px;background:var(--brief-bg);border:1px solid var(--profile-rule,var(--brief-line));border-radius:11px}
+.profile-card .profile-note-label{position:absolute;z-index:1;top:0;left:calc(var(--brief-inset) - 4px);transform:translateY(-55%);padding:0 4px;font-size:11px;line-height:1.1;letter-spacing:.045em;color:var(--brief-label);background:linear-gradient(var(--card) 50%,var(--brief-bg) 50%)}
 .profile-card .ov-need-in{display:block;min-width:0;font-size:.94rem;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .profile-card .ov-need-in .need-link{display:inline-block;font-weight:inherit;line-height:1.25}
 .profile-card .profile-meta{display:grid;grid-template-columns:minmax(0,1fr) fit-content(clamp(3em, calc(100% - 15em), 30%)) minmax(0,1fr);gap:6px;align-items:baseline;margin:10px 16px 0}
@@ -3233,7 +3233,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.07P";
+const APP_VERSION = "2026.12.07Q";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
