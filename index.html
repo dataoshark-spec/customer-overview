@@ -1140,6 +1140,7 @@
   #app.table-mode .table-wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin-bottom:12px;}
   #app.table-mode .ttop,#app.table-mode .tbar{flex:none;}
   #app.table-mode .tbody-wrap{flex:1 1 auto;min-height:0;max-height:none;}
+  .table-sheets{display:contents;}
   .thead-wrap{flex:none;overflow-x:auto;overflow-y:hidden;background:var(--accent-deep);padding-right:var(--sbw,0px);scrollbar-width:none;}
   .thead-wrap::-webkit-scrollbar{display:none;}
   [data-theme="dark"] .thead-wrap{background:#1B2A46;}
@@ -3242,7 +3243,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.08E";
+const APP_VERSION = "2026.12.08F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4333,7 +4334,7 @@ function renderTable(list,reuseView=false,modeChange=false){
   // 兩層:表頭層固定填滿到圓角、捲軸只長在表身層;兩表共用同一份 colgroup 與 min-width 才對齊
   const markup =
     `<div class="thead-wrap"><table class="ptable ${cls}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><thead><tr>${head}</tr></thead></table></div>`+
-    `<div class="tbody-wrap"><table class="ptable ${cls}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><tbody>${rows}</tbody></table></div>`;
+    `<div class="tbody-wrap"><div class="table-sheets" style="min-width:${mw}px"><table class="ptable body-table ${cls}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><tbody>${rows}</tbody></table></div></div>`;
   tableMarkupCache.remember(null);
   tableLayoutObserver?.disconnect();
   tableWrap.innerHTML = markup;
@@ -4345,10 +4346,10 @@ function renderTable(list,reuseView=false,modeChange=false){
   if (tableLayoutObserver && bodyWrap){
     tableLayoutObserver.observe(tableWrap);
     tableLayoutObserver.observe(bodyWrap);
-    tableLayoutObserver.observe(bodyWrap.querySelector(".ptable"));
+    tableLayoutObserver.observe(bodyWrap.querySelector(".body-table"));
   }
-  syncTableChrome();
   if (headWrap && bodyWrap) bindTableScrollSync(headWrap, bodyWrap);
+  syncTableChrome();
   // 切模式/重繪後還原原本展開的那一列(不搶焦點)
   if (openNeedId && bodyWrap){
     const otr = bodyWrap.querySelector(`tr[data-id="${openNeedId}"]`);
@@ -4367,9 +4368,14 @@ function syncTableChrome(){
   if (!bw) return;
   // Measure the final column after its header is laid out, including hidden-column changes.
   const minWidth = colSumMinWidth() + "px";
-  tableWrap.querySelectorAll(".ptable").forEach(table => {
+  tableWrap.querySelectorAll(".ptable,.table-sheets").forEach(table => {
     if (table.style.minWidth !== minWidth) table.style.minWidth = minWidth;
   });
+  const touchHead=bw.querySelector(".thead-wrap");
+  if(touchHead){
+    const height=touchHead.offsetHeight+"px";
+    if(bw.style.getPropertyValue("--touch-head-height")!==height)bw.style.setProperty("--touch-head-height",height);
+  }
   const sbw = Math.max(0, bw.offsetWidth - bw.clientWidth);
   if (tableWrap.style.getPropertyValue("--sbw") !== sbw + "px") tableWrap.style.setProperty("--sbw", sbw + "px");
 }
@@ -4395,11 +4401,24 @@ function bindTableScrollSync(headWrap, bodyWrap){
     if (target.scrollLeft !== left) target.scrollLeft = left;
     lastLeft.set(target,target.scrollLeft);
   }
-  const onBody = () => mirror(bodyWrap,headWrap);
-  const onHead = () => mirror(headWrap,bodyWrap);
+  const touch=matchMedia("(hover:none)");
+  const sheets=bodyWrap.querySelector(".table-sheets");
+  function placeHeader(){
+    if(touch.matches)sheets.prepend(headWrap);
+    else{
+      tableWrap.insertBefore(headWrap,bodyWrap);
+      headWrap.scrollLeft=bodyWrap.scrollLeft;
+    }
+    lastLeft.set(headWrap,headWrap.scrollLeft);
+    lastLeft.set(bodyWrap,bodyWrap.scrollLeft);
+  }
+  placeHeader();
+  touch.addEventListener("change",placeHeader);
+  const onBody = () => {if(!touch.matches)mirror(bodyWrap,headWrap);};
+  const onHead = () => {if(!touch.matches)mirror(headWrap,bodyWrap);};
   bodyWrap.addEventListener("scroll", onBody, {passive:true});
   headWrap.addEventListener("scroll", onHead, {passive:true});
-  tableWrap._scrollUnbind = () => { bodyWrap.removeEventListener("scroll", onBody); headWrap.removeEventListener("scroll", onHead); };
+  tableWrap._scrollUnbind = () => { touch.removeEventListener("change",placeHeader); bodyWrap.removeEventListener("scroll", onBody); headWrap.removeEventListener("scroll", onHead); };
 }
 // 需求欄拖曳選字:關掉表頭/表身水平 overflow(勿用 scrollLeft 對拉,會震盪→標題狂晃)
 (function(){
@@ -6911,7 +6930,7 @@ function autoFitColumn(field){
   const idx = visibleTableFields().indexOf(field);
   if (idx < 0 || field === "need") return;
   const headTbl = tableWrap.querySelector(".thead-wrap .ptable");
-  const bodyTbl = tableWrap.querySelector(".tbody-wrap .ptable");
+  const bodyTbl = tableWrap.querySelector(".body-table");
   if (!headTbl || !bodyTbl) return;
   let maxW = 0;
   // 表頭:欄名文字寬 + th 內距(這也是最小寬)
@@ -6941,7 +6960,7 @@ function autoFitColumn(field){
   colW[field] = w;
   tableWrap.querySelectorAll(`col[data-field="${field}"]`).forEach(c => c.style.width = w + "px");
   const _mw = colSumMinWidth() + "px";
-  tableWrap.querySelectorAll(".ptable").forEach(t => t.style.minWidth = _mw);
+  tableWrap.querySelectorAll(".ptable,.table-sheets").forEach(t => t.style.minWidth = _mw);
   saveColW();
   onLocalChange("settings"); // 自適應後的欄寬也同步/備份
 }
@@ -6973,7 +6992,7 @@ window.addEventListener("pointermove", e => {
   colW[_rz.field] = w;
   tableWrap.querySelectorAll(`col[data-field="${_rz.field}"]`).forEach(c => c.style.width = w + "px");
   const _mw2 = colSumMinWidth() + "px";
-  tableWrap.querySelectorAll(".ptable").forEach(t => t.style.minWidth = _mw2);
+  tableWrap.querySelectorAll(".ptable,.table-sheets").forEach(t => t.style.minWidth = _mw2);
   const t = tableWrap.querySelector(".ptable"); if (t) t.style.minWidth = colSumMinWidth() + "px";
 });
 function _rzEnd(){ if (!_rz) return; const moved = _rz.moved; _rz.h.classList.remove("dragging"); document.body.classList.remove("col-resizing"); _rz = null; if (moved){ saveColW(); onLocalChange("settings"); } }
@@ -14363,10 +14382,14 @@ html[data-mark-style=combo] #mark-outside .mark-action::after{content:'';positio
 /* The touch gutter occupies the first track of the same native scroller as the rows. */
 @media(hover:none){
   #app.table-mode #tableWrap{overflow:visible;}
-  #app.table-mode #tableWrap>.thead-wrap{border-radius:13px 13px 0 0;}
   #app.table-mode #tableWrap>.tbody-wrap{display:grid;grid-template-columns:26px minmax(0,1fr);align-content:start;margin-left:-26px;border-bottom-right-radius:13px;}
-  #app.table-mode #tableWrap>.tbody-wrap>.ptable{grid-column:2;grid-row:1;align-self:start;isolation:isolate;}
-  #mark-outside.native-mark-scroll{grid-column:1;grid-row:1;align-self:stretch;position:sticky;left:0;pointer-events:auto;touch-action:pan-x pan-y pinch-zoom;background:var(--paper);}
+  #app.table-mode #tableWrap .table-sheets{display:block;grid-area:1/2;align-self:start;}
+  #app.table-mode #tableWrap .table-sheets>.body-table{isolation:isolate;}
+  #app.table-mode #tableWrap .table-sheets>.thead-wrap{position:sticky;top:0;z-index:6;overflow:clip;padding-right:0;}
+  #app.table-mode #tableWrap>.tbody-wrap{border-top-right-radius:13px;scroll-padding:var(--touch-head-height,32px) 0 0 26px;}
+  #app.table-mode #tableWrap>.tbody-wrap::before{content:"";position:sticky;top:0;left:0;grid-area:1/1;align-self:start;height:var(--touch-head-height,32px);background:var(--paper);z-index:9;}
+  #app.table-mode #tableWrap>.tbody-wrap::after{content:"";position:sticky;top:0;left:26px;grid-area:1/2;align-self:start;width:13px;height:13px;z-index:9;pointer-events:none;background:radial-gradient(circle at right bottom,transparent 12px,var(--paper) 13px);}
+  #mark-outside.native-mark-scroll{z-index:8;grid-column:1;grid-row:1;align-self:stretch;position:sticky;left:0;pointer-events:auto;touch-action:pan-x pan-y pinch-zoom;background:var(--paper);}
   #mark-outside.native-mark-scroll .mark-action{touch-action:pan-x pan-y pinch-zoom;}
 }
 @media(hover:none){#mark-outside .mark-action[aria-pressed=false]:not(:focus-visible){opacity:0}}
@@ -14722,6 +14745,7 @@ function layout(){
  gutter.classList.toggle('native-mark-scroll',native);
  if(rowBody!==body){if(rowBody)resize.unobserve(rowBody);resize.observe(body);rowBody=body;rows=Array.from(body.querySelectorAll('tr[data-id]'))}
  if(recordList!==items||recordState!==dataState){recordList=items;recordState=dataState;records=new Map(items.map(row=>[row.id,row]))}
+ if(native && gutter.hidden)gutter.hidden=false;
  const rect=scroll.getBoundingClientRect(),top=Math.max(rect.top,0),bottom=Math.min(innerHeight,rect.top+scroll.clientHeight);
  if(bottom<=top){gutter.hidden=true;return}
  // Anchor the desktop gutter to the app so a storage notice moves it with the rows.
@@ -14730,7 +14754,7 @@ function layout(){
  const offset=native?0:rect.top-top-scroll.scrollTop;
  // On touch screens both grid tracks move vertically in the same scroll layer.
  // Position each control once in content coordinates, including rows below an expanded note.
- const origin=native?body.closest('table').getBoundingClientRect().top:top+offset;
+ const origin=native?gutter.getBoundingClientRect().top:top+offset;
 
  // The modal backdrop owns pointer hits; row bounds still locate the marks behind it.
  const checkRowHit=!native&&!document.querySelector('dialog:modal');
