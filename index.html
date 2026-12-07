@@ -769,7 +769,7 @@
 
   /* Selection mode (long-press to multi-select) */
   .card{position:relative;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
-  .selbox{position:absolute;top:13px;right:13px;z-index:4;width:22px;height:22px;border-radius:50%;
+  .selbox{position:absolute;right:13px;align-self:center;z-index:4;width:22px;height:22px;border-radius:50%;
     border:2px solid var(--border-2);background:rgba(255,255,255,.92);
     display:none;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.14);
     transition:background .12s ease,border-color .12s ease;}
@@ -1965,6 +1965,8 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 .profile-card .name button{appearance:none;border:0;padding:0;background:transparent;color:inherit;font:inherit;text-align:start;overflow-wrap:anywhere;cursor:pointer}
 .profile-card .card-status{color:var(--profile-pill-ink,var(--status-ink,var(--ink)));background:var(--status-bg,var(--surface-2));border:1px solid var(--profile-rule,var(--line));padding:2px 7px;max-width:45%;font-size:.78rem}
 .cards.selecting .profile-card .card-head{padding-right:48px}
+.cards.selecting .profile-card .name:has(> .selbox){display:flex}
+.profile-card :is(.name,.num) > .selbox{align-self:flex-start;transform:translateY(calc(.5lh - 50%))}
 .profile-card .profile-facts{margin:0 16px;padding-top:8px;border-top:1px solid var(--profile-rule,var(--line))}
 .profile-card dl,.profile-card dd{margin:0}
 .profile-card dt,.profile-note-label,.profile-meta{font-size:.8rem;color:var(--ink-soft);font-weight:500}
@@ -3215,7 +3217,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.07C";
+const APP_VERSION = "2026.12.07D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3344,9 +3346,9 @@ function cardHTML(d){
     if (d.parking) cbits.push({field:"pType",t: /車/.test(d.parking) ? parkingLabel : parkingLabel + "車位", tip: parkingLabel, dot: "", orphan: false});
     const csub = cbits.length ? cbits.map(p => { if(p.room) return `<span class="cv card-rooms" data-card-field="rooms" data-copy="${esc(roomsTip)}" title="${esc(roomsTip)}">${roomsHTML}</span>`; const v = normAsk(p.t); return `<span class="cv multi-wrap" data-card-field="${p.field}" data-copy="${esc(v)}" title="${esc(p.tip)}"><span class="multi-pri${p.orphan?" opt-orphan":""}">${p.field==="pType"?parkingValueHTML(v):esc(v)}</span>${p.dot}</span>`; }).join(`<span class="addr-sep">／</span>`) : "";
     return `<article class="card compact-card${sel}" data-id="${esc(d.id)}"${statusColorRowAttrs(d)}><svg class="lp-ring" aria-hidden="true"><rect class="lp-track"/><rect class="lp-draw" pathLength="100"/><rect class="lp-tip" pathLength="100"/></svg>
-    ${selMark(d)}
     <div class="body">
       <div class="card-head">
+        ${selMark(d)}
         ${d.status ? `<span data-card-field="status" class="card-status${statusOrphan?" opt-orphan":""}" data-copy="${esc(statusLabel)}">${esc(statusLabel)}</span>` : ``}
         <h3 class="name" data-card-field="cust">${nameHTML}</h3>
         <span class="badge multi-wrap" data-card-field="cat" title="${esc(catTip)}"><span class="multi-pri">${esc(catLabel)}</span>${catDot}</span>
@@ -3364,11 +3366,12 @@ function cardHTML(d){
   const shared = fieldVals(d,"shared").join("／");
   const brief = cardNeedBriefHTML(d);
   const phone = String(d.tel ?? "").trim();
+  const budget = cardBudgetHTML(d.budget);
   return `<article class="card profile-card${sel}" data-id="${esc(d.id)}"${statusColorRowAttrs(d)}><svg class="lp-ring" aria-hidden="true"><rect class="lp-track"/><rect class="lp-draw" pathLength="100"/><rect class="lp-tip" pathLength="100"/></svg>
-    ${selMark(d)}<div class="body">
-      <div class="card-head"><div class="profile-identity"><h3 class="name" data-card-field="cust"><button type="button" aria-haspopup="dialog">${esc(d.cust || "（未填稱呼）")}</button></h3>
+    <div class="body">
+      <div class="card-head"><div class="profile-identity"><h3 class="name" data-card-field="cust">${budget ? "" : selMark(d)}<button type="button" aria-haspopup="dialog">${esc(d.cust || "（未填稱呼）")}</button></h3>
         <span data-card-field="status" class="card-status${statusOrphan ? " opt-orphan" : ""}">${esc(statusLabel)||missing}</span></div>
-        <div class="profile-price" role="group" aria-label="預算" title="預算"><span class="num" data-card-field="budget">${cardBudgetHTML(d.budget)||missing}</span></div></div>
+        <div class="profile-price" role="group" aria-label="預算" title="預算"><span class="num" data-card-field="budget">${budget ? selMark(d)+budget : missing}</span></div></div>
       <div class="profile-facts">
         <dl class="profile-criteria"><div><dt>區域</dt><dd class="profile-area" data-card-field="area">${areas||missing}</dd></div>
           <div><dt>條件</dt><dd>${conditions}</dd></div></dl></div>
