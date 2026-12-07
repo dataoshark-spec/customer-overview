@@ -745,10 +745,6 @@
   .cards.compact{gap:10px;}
   .compact-card{cursor:pointer;}
   .compact-card .card-status{box-shadow:inset 0 0 0 1px var(--card-pill-outline);}
-  /* Optical alignment with the painted name glyphs on phone cards. */
-  @media (max-width:819px) and (pointer:coarse){
-    .compact-card .card-status{position:relative;top:1px;}
-  }
   .compact-card .body{padding:13px 15px;}
   .compact-card .card-head{align-items:center;gap:10px;min-height:1.55rem;}
   .compact-card .name{font-size:1.24rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -3217,7 +3213,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.07E";
+const APP_VERSION = "2026.12.07F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
