@@ -3217,7 +3217,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.07D";
+const APP_VERSION = "2026.12.07E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10772,7 +10772,7 @@ cardsEl.addEventListener("contextmenu", e => {
     return;
   }
   const card = e.target.closest(".card[data-id]");
-  if (!card || viewMode !== "card" || editMode || selectMode || isLink(e.target) || e.target.closest(".need-link")) return;
+  if (!card || viewMode !== "card" || isLink(e.target) || e.target.closest(".need-link")) return;
   e.preventDefault();
   toggleDensity(card.dataset.id, e.clientY);
 });
