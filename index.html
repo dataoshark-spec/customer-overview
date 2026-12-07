@@ -2001,6 +2001,18 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 .profile-card .tel{margin-inline-start:auto;border-color:var(--profile-rule,var(--border-2))}
 @media(hover:hover){.profile-card .tel:hover{border-color:var(--ink-soft)}}.profile-card .tel svg{color:var(--ink-soft)}
 .profile-missing{color:var(--ink-soft);font-weight:400}
+.profile-card .profile-dash{display:inline-block;position:relative;width:12px;height:1px;vertical-align:.33em}
+.profile-card .profile-criteria .profile-dash{vertical-align:.29em}
+.profile-card .profile-meta .profile-dash{color:var(--status-soft,var(--ink-soft))}
+.profile-dash svg{position:absolute;left:0;top:-2px;width:12px;height:5px;pointer-events:none}
+.profile-dash rect{height:var(--card-dash-stroke,1px);y:calc((5px - var(--card-dash-stroke,1px))/2)}
+.profile-card .profile-criteria>div:has(> dd > .profile-dash,> dd > :first-child > .profile-dash),
+.profile-card .profile-meta>div:has(> dd > .profile-dash){column-gap:8px}
+.profile-card .filed-date [data-card-field]:has(> .profile-dash),
+.profile-card .agent-info b:has(> .profile-dash),
+.profile-card .phone-empty .profile-dash{margin-inline-start:8px}
+.profile-card .agent-info b:has(> .profile-dash){font:inherit}
+
 .profile-card .agent{min-height:57px}
 .profile-card .phone-empty{margin-inline-start:auto;font-size:.88rem;color:var(--ink-soft)}
 /* Match the resting table cell. Custom column colors are set by the same stylesheet as the table. */
@@ -3221,7 +3233,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.07O";
+const APP_VERSION = "2026.12.07P";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3330,6 +3342,13 @@ function cardBudgetHTML(raw){
   if(last)result+=(firstUnit?unit:"")+esc(separator+group(last));
   return result+unit+esc(qualifier||"");
 }
+// Keep every small placeholder on the same number of physical pixel rows at fractional zoom.
+function updateCardDashStroke(){
+  const scale=window.devicePixelRatio||1;
+  document.documentElement.style.setProperty("--card-dash-stroke",Math.max(1,Math.round(scale))/scale+"px");
+}
+updateCardDashStroke();
+window.addEventListener("resize",updateCardDashStroke);
 function cardHTML(d){
   const sel = selected.has(d.id) ? " selected" : "";
   const nameHTML = d.cust ? segCopyHTML(d.cust) : `<span class="cv-empty">（未填稱呼）</span>`;
@@ -3365,9 +3384,10 @@ function cardHTML(d){
   </article>`;
   }
   const areas = fieldVals(d, "area").map((v,i,all) => `<span${isOptOrphan("area",v) ? ' class="opt-orphan"' : ""}>${esc(v)}${i+1<all.length ? "、" : ""}</span>`).join("<wbr>");
-  const missing = '<span class="profile-missing" aria-label="未填">—</span>';
+  const missing = '<span class="profile-missing profile-dash" role="img" aria-label="未填"><svg aria-hidden="true" focusable="false"><rect width="12" fill="currentColor" shape-rendering="crispEdges"/></svg></span>';
   const conditions = [["cat",esc(catTip)],["rooms",roomsHTML],["pType",parkingValueHTML(parkingLabel)]].map(([field,html])=>`<span data-card-field="${field}">${html||missing}</span>`).join(" ／<wbr> ");
   const shared = fieldVals(d,"shared").join("／");
+  const line = normalizeLineSymbols(d.line).trim();
   const brief = cardNeedBriefHTML(d);
   const phone = String(d.tel ?? "").trim();
   const budget = cardBudgetHTML(d.budget);
@@ -3375,14 +3395,14 @@ function cardHTML(d){
     <div class="body">
       <div class="card-head"><div class="profile-identity"><h3 class="name" data-card-field="cust">${budget ? "" : selMark(d)}<button type="button" aria-haspopup="dialog">${esc(d.cust || "（未填稱呼）")}</button></h3>
         <span data-card-field="status" class="card-status${statusOrphan ? " opt-orphan" : ""}">${esc(statusLabel)||missing}</span></div>
-        <div class="profile-price" role="group" aria-label="預算" title="預算"><span class="num" data-card-field="budget">${budget ? selMark(d)+budget : missing}</span></div></div>
+        <div class="profile-price" role="group" aria-label="預算" title="預算"><span class="num" data-card-field="budget">${budget ? selMark(d)+budget : '<span class="profile-missing" aria-label="未填">—</span>'}</span></div></div>
       <div class="profile-facts">
         <dl class="profile-criteria"><div><dt>區域</dt><dd class="profile-area" data-card-field="area">${areas||missing}</dd></div>
           <div><dt>條件</dt><dd>${conditions}</dd></div></dl></div>
       <div class="ov-need"><div class="profile-note-label">客需</div><div class="ov-need-in" data-card-field="need">${brief||missing}</div></div>
-      <dl class="profile-meta"><div><dt>來源</dt><dd data-card-field="source">${esc(String(d.source ?? "").trim())||missing}</dd></div><div class="shared"><dt>共有</dt><dd data-card-field="shared">${esc(shared)||"無"}</dd></div><div class="date"><dt hidden>建檔資訊</dt><dd>${catLabel ? `<b data-card-field="cat" title="${esc(catTip)}">${esc(catLabel)}</b>／<wbr>` : ""}<span class="filed-date">建檔<span data-card-field="date">${esc(String(d.date ?? "").trim())||missing}</span></span></dd></div></dl>
-      <div class="agent"><div class="agent-info">LINE <b data-card-field="line">${esc(normalizeLineSymbols(d.line).trim())||missing}</b></div>
-        ${phone ? `<a class="tel" data-card-field="tel" href="tel:${esc(phone)}" aria-label="撥打 ${esc(phone)}">${TELSVG}${esc(phone)}</a>` : `<span class="phone-empty">電話　${missing}</span>`}</div>
+      <dl class="profile-meta"><div><dt>來源</dt><dd data-card-field="source">${esc(String(d.source ?? "").trim())||missing}</dd></div><div class="shared"><dt>共有</dt><dd data-card-field="shared">${esc(shared)||missing}</dd></div><div class="date"><dt hidden>建檔資訊</dt><dd>${catLabel ? `<b data-card-field="cat" title="${esc(catTip)}">${esc(catLabel)}</b>／<wbr>` : ""}<span class="filed-date">建檔<span data-card-field="date">${esc(String(d.date ?? "").trim())||missing}</span></span></dd></div></dl>
+      <div class="agent"><div class="agent-info">LINE${line ? " " : ""}<b data-card-field="line">${esc(line)||missing}</b></div>
+        ${phone ? `<a class="tel" data-card-field="tel" href="tel:${esc(phone)}" aria-label="撥打 ${esc(phone)}">${TELSVG}${esc(phone)}</a>` : `<span class="phone-empty">電話${missing}</span>`}</div>
     </div></article>`;
 }
 
