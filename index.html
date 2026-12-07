@@ -1815,7 +1815,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #cards > .card[data-status-tint] .card-top,
 #cards > .compact-card[data-status-tint] .addr .opt-orphan,
 #cards > .card[data-status-tint] .card-top .opt-orphan{color:var(--status-faint)}
-#cards > .card[data-status-tint] .badge{color:var(--status-badge);opacity:var(--status-badge-opacity)}
+
 /* Keep hover/selected surfaces separated without reducing the option hit areas. */
 #statusMenu{gap:0}
 .status-menu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 5px 9px}
@@ -1980,13 +1980,16 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 .profile-card .ov-need-in{display:block;min-width:0;font-size:.94rem;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .profile-card .ov-need-in .need-link{display:inline-block;font-weight:inherit;line-height:1.25}
 .profile-card .profile-meta{display:grid;grid-template-columns:minmax(0,1fr) fit-content(clamp(3em, calc(100% - 15em), 30%)) minmax(0,1fr);gap:6px;align-items:start;margin:10px 16px 0}
+.profile-card .profile-meta:has(.date b){grid-template-columns:minmax(0,1fr) fit-content(clamp(3em, calc(100% - 15em), 30%)) minmax(min(9.75em,48%),1fr)}
 .profile-card .profile-meta{color:var(--meta-ink);font-family:system-ui,"Microsoft JhengHei","PingFang TC",sans-serif;font-size:.75rem;font-weight:400}
 .profile-card .profile-meta :is(dt,dd,.profile-missing){color:inherit;font-family:inherit;font-size:inherit;font-weight:inherit}
 .profile-meta>div{display:flex;align-items:baseline;gap:4px;min-width:0}
 .profile-meta dt{flex:none}
 .profile-meta dd{min-width:0;overflow-wrap:anywhere}
 .profile-meta .shared{justify-content:center}
-.profile-meta .date{justify-content:flex-end;text-align:end;flex-wrap:wrap;row-gap:0}
+.profile-meta .date{justify-content:flex-end;text-align:end}
+.profile-meta .filed-date{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+.profile-meta .filed-date [data-card-field]{margin-inline-start:.2em}
 .profile-card .agent{margin-top:8px;border-top:1px solid var(--profile-rule,var(--line));padding:6px 16px;flex-wrap:wrap}
 #cards > .card.profile-card .agent-info,#cards > .card.profile-card .agent-info b{color:var(--ink-soft)}
 .profile-card .tel{margin-inline-start:auto;border-color:var(--profile-rule,var(--border-2))}
@@ -1997,7 +2000,6 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 /* Match the resting table cell. Custom column colors are set by the same stylesheet as the table. */
 #cards .card [data-card-field]{--field-ink:var(--status-ink,var(--ink));color:var(--field-ink)!important}
 #cards .card [data-card-field="date"]{--field-ink:var(--status-soft,var(--ink-soft))}
-#cards .card [data-card-field="cat"]{opacity:1}
 #cards .card [data-card-field="budget"]{background:transparent;box-shadow:none}
 #cards .card [data-card-field] :is(.seg,.seg-sep,.multi-pri,.card-room-value,.budget-unit,button){color:inherit}
 #cards .card [data-card-field] .opt-orphan{color:var(--status-faint,var(--text-faint))}
@@ -3213,7 +3215,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.07F";
+const APP_VERSION = "2026.12.07G";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3347,7 +3349,7 @@ function cardHTML(d){
         ${selMark(d)}
         ${d.status ? `<span data-card-field="status" class="card-status${statusOrphan?" opt-orphan":""}" data-copy="${esc(statusLabel)}">${esc(statusLabel)}</span>` : ``}
         <h3 class="name" data-card-field="cust">${nameHTML}</h3>
-        <span class="badge multi-wrap" data-card-field="cat" title="${esc(catTip)}"><span class="multi-pri">${esc(catLabel)}</span>${catDot}</span>
+        <span class="badge multi-wrap" title="${esc(catTip)}"><span class="multi-pri">${esc(catLabel)}</span>${catDot}</span>
       </div>
       <div class="sub-row">
         <span class="addr">${csub}</span>
@@ -3372,7 +3374,7 @@ function cardHTML(d){
         <dl class="profile-criteria"><div><dt>區域</dt><dd class="profile-area" data-card-field="area">${areas||missing}</dd></div>
           <div><dt>條件</dt><dd>${conditions}</dd></div></dl></div>
       <div class="ov-need"><div class="profile-note-label">客需</div><div class="ov-need-in" data-card-field="need">${brief||missing}</div></div>
-      <dl class="profile-meta"><div><dt>來源</dt><dd data-card-field="source">${esc(String(d.source ?? "").trim())||missing}</dd></div><div class="shared"><dt${shared ? "" : " hidden"}>共有</dt><dd data-card-field="shared">${esc(shared)||"無共有"}</dd></div><div class="date"><dt>建檔</dt><dd data-card-field="date">${esc(String(d.date ?? "").trim())||missing}</dd></div></dl>
+      <dl class="profile-meta"><div><dt>來源</dt><dd data-card-field="source">${esc(String(d.source ?? "").trim())||missing}</dd></div><div class="shared"><dt${shared ? "" : " hidden"}>共有</dt><dd data-card-field="shared">${esc(shared)||"無共有"}</dd></div><div class="date"><dt hidden>建檔資訊</dt><dd>${catLabel ? `<b data-card-field="cat" title="${esc(catTip)}">${esc(catLabel)}</b>／<wbr>` : ""}<span class="filed-date">建檔<span data-card-field="date">${esc(String(d.date ?? "").trim())||missing}</span></span></dd></div></dl>
       <div class="agent"><div class="agent-info">LINE <b data-card-field="line">${esc(normalizeLineSymbols(d.line).trim())||missing}</b></div>
         ${phone ? `<a class="tel" data-card-field="tel" href="tel:${esc(phone)}" aria-label="撥打 ${esc(phone)}">${TELSVG}${esc(phone)}</a>` : `<span class="phone-empty">電話　${missing}</span>`}</div>
     </div></article>`;
@@ -9695,7 +9697,7 @@ function statusColorFor(name, preview=true){
 function statusColorBackground(value){ return "color-mix(in srgb,"+value.hex+" "+value.alpha+"%,var(--card))"; }
 // Presentation only: never modify the chosen color, percentage, records, or preferences.
 const statusTextColorCache=new Map();
-const STATUS_ROW_STYLE_KEYS=["--empty-hint-ink","--status-bg","--status-dot","--status-hover-bg","--status-ink","--status-soft","--status-faint","--status-badge","--status-badge-opacity","--card-budget-surface","--card-pill-surface","--card-pill-outline","--profile-pill-ink","--profile-rule","--trash-ink","--trash-press-ink","--trash-hover-ink","--trash-hover-press-ink"];
+const STATUS_ROW_STYLE_KEYS=["--empty-hint-ink","--status-bg","--status-dot","--status-hover-bg","--status-ink","--status-soft","--status-faint","--card-budget-surface","--card-pill-surface","--card-pill-outline","--profile-pill-ink","--profile-rule","--trash-ink","--trash-press-ink","--trash-hover-ink","--trash-hover-press-ink"];
 function statusColorRGB(value){
   const text=String(value).trim();
   if(/^#[0-9a-f]{6}$/i.test(text))return [1,3,5].map(i=>parseInt(text.slice(i,i+2),16));
@@ -9758,9 +9760,6 @@ function statusTextColors(value, tableRow=false){
     result["--profile-rule"]=value.alpha>0 && statusColorContrast([0,0,0],background)>statusColorContrast([255,255,255],background)
       ? "rgba(0,0,0,.18)" : "initial";
   }
-  const badge=statusReadableText(faint,surfaces,.72);
-  result["--status-badge"]=badge.color||"var(--text-faint)";
-  result["--status-badge-opacity"]=String(badge.opacity);
   if(tableRow)result["--empty-hint-ink"]=result["--status-soft"];
   // Auto retains the existing adaptive palette; explicit choices override text only.
   if(mode==="black"||mode==="white"){
@@ -9768,8 +9767,7 @@ function statusTextColors(value, tableRow=false){
     const blackTooDark=darkRow && mode==="black" && statusColorContrast([0,0,0],background)<4.5;
     const displayed=mode==="white"||blackTooDark?"#ffffff":"#000000";
     if(!tableRow && statusColorContrast(statusColorRGB(displayed),background)<4.5)result["--profile-pill-ink"]=adaptiveInk;
-    for(const key of ["ink","soft","faint","badge"])result["--status-"+key]=displayed;
-    result["--status-badge-opacity"]="1";
+    for(const key of ["ink","soft","faint"])result["--status-"+key]=displayed;
   }
   if(tableRow){
     const rowInk=statusColorRGB(result["--status-ink"])||ink;
