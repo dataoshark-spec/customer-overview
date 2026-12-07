@@ -3214,7 +3214,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.06N";
+const APP_VERSION = "2026.12.07A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10723,6 +10723,7 @@ function endPress(){
 }
 
 cardsEl.addEventListener("pointerdown", e => {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
   const card = e.target.closest("[data-id]");
   if (!card) return;
   if (!selectMode && isLink(e.target)) return;
@@ -10754,7 +10755,17 @@ cardsEl.addEventListener("pointerup", endPress);
 cardsEl.addEventListener("pointercancel", endPress);
 cardsEl.addEventListener("pointerleave", endPress);
 
-cardsEl.addEventListener("contextmenu", e => { if (longPressed) e.preventDefault(); });
+cardsEl.addEventListener("contextmenu", e => {
+  const mouseRight = e.button === 2 && (!e.pointerType || e.pointerType === "mouse") && !e.sourceCapabilities?.firesTouchEvents;
+  if (!mouseRight){
+    if (longPressed) e.preventDefault();
+    return;
+  }
+  const card = e.target.closest(".card[data-id]");
+  if (!card || viewMode !== "card" || editMode || selectMode || isLink(e.target) || e.target.closest(".need-link")) return;
+  e.preventDefault();
+  toggleDensity(card.dataset.id, e.clientY);
+});
 
 // ---- 卡片多選強化:長按啟動後「不放手直接上下拖」= 掃過的卡片連續選取 ----
 // 範圍式(與表格相同):永遠選「長按起點 ~ 目前指到的卡」;拖過頭再拉回來,多掃到的自動取消;
