@@ -730,7 +730,7 @@
 
   /* CRUD: card actions, new-item button, data tools, modal */
   .cards{padding-bottom:32px;}
-  @media screen and (min-width:820px){
+  @media screen{
     .cards.cmode-view:not(.selecting) > .card{content-visibility:auto;contain-intrinsic-block-size:auto 274px;}
     .cards.cmode-view:not(.selecting) > .compact-card{contain-intrinsic-block-size:auto 85px;}
   }
@@ -3242,7 +3242,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.08D";
+const APP_VERSION = "2026.12.08E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4362,6 +4362,7 @@ function renderTable(list,reuseView=false,modeChange=false){
   requestAnimationFrame(syncTableChrome);
 }
 function syncTableChrome(){
+  if(viewMode!=="table")return;
   const bw = tableWrap.querySelector(".tbody-wrap");
   if (!bw) return;
   // Measure the final column after its header is laid out, including hidden-column changes.
@@ -6119,6 +6120,7 @@ function toggleNeedExp(tr){
 }
 // 展開內容寬度=表身可視寬;集中重算,量到異常小(版面未就緒)就不套,避免變窄柱
 function sizeNeedExp(){
+  if(!openNeedId || viewMode!=="table")return;
   const bw = tableWrap.querySelector(".tbody-wrap"); if (!bw) return;
   const w = bw.clientWidth; if (w < 40) return;
   tableWrap.querySelectorAll(".needexp-wrap").forEach(wr => { if (wr.style.width !== w + "px") wr.style.width = w + "px"; });
@@ -7311,7 +7313,6 @@ function alignCardAfterLayout(card,viewportY,pressFraction=null){
     }
   };
   align();
-  if(!matchMedia("(min-width:820px)").matches)return;
   // Nearby cards may acquire their actual heights on the next frame.
   // A new view, card render or user scroll supersedes this correction.
   const scrolled=window.scrollY, mode=editMode;
@@ -7321,7 +7322,7 @@ function alignCardAfterLayout(card,viewportY,pressFraction=null){
   }));
 }
 function visibleCardAnchor(){
-  if(!window.scrollY || !matchMedia("(min-width:820px)").matches || !cardsEl.getClientRects().length)return null;
+  if(!window.scrollY || !cardsEl.getClientRects().length)return null;
   const bounds=cardsEl.getBoundingClientRect(), x=(bounds.left+bounds.right)/2;
   const headerBottom=document.querySelector(".list-header").getBoundingClientRect().bottom;
   const y=(Math.max(headerBottom,0)+innerHeight)/2;
@@ -8387,10 +8388,8 @@ function restoreSwitchCardPosition(){
   const edge=listView.querySelector(".list-header").getBoundingClientRect().bottom;
   // Lay out nearby cards before measuring the offset. Off-screen cards keep their lazy layout.
   const nearby=[];
-  if(matchMedia("(min-width:820px)").matches){
-    for(let n=card;n && n.getBoundingClientRect().bottom>-2*innerHeight;n=n.previousElementSibling)nearby.push(n);
-    for(const n of nearby)n.style.contentVisibility="visible";
-  }
+  for(let n=card;n && n.getBoundingClientRect().bottom>-2*innerHeight;n=n.previousElementSibling)nearby.push(n);
+  for(const n of nearby)n.style.contentVisibility="visible";
   const rect=card.getBoundingClientRect();
   const delta=rect.top-edge-Math.max(saved.offset,1-rect.height);
   if(Math.abs(delta)>0.5)window.scrollBy({top:delta,behavior:"instant"});
@@ -8407,7 +8406,8 @@ document.getElementById("viewBtn").addEventListener("click", () => {
   exitSelectMode();                      // 並退出卡片多選(避免刪除列殘留浮在表格上)
   closeCatMenu();
   if (lpop.classList.contains("show")) commitLink(); else closeLinkPop();
-  if (typeof closeDetail === "function") closeDetail();
+  if (detailBg.classList.contains("open")) closeDetail();
+  else applyPendingMergeIfAny();
   tableWrap.classList.remove("gen-open");        // 關閉表格的類別/連結浮層,避免懸浮殘留
   setViewMode(vm);
   if(vm==="card")restoreSwitchCardPosition();
@@ -8956,12 +8956,16 @@ function applyFilter(options){
     renderTable(list,reuseView,options?.modeChange===true);
   } else {
     tableWrap.style.display = "none"; cardsEl.style.display = "";
-    const markup = list.length
-      ? list.map(cardHTML).join("")
-      : `<p class="empty">${items.length ? "找不到符合的需求" : "尚無需求，點右下角「＋ 新增客戶」開始建立。"}</p>`;
-    if(!reuseView || !cardMarkupCache.matches(markup)){
+    // A switch may reuse the hidden cards only if both their inputs and their DOM match.
+    const cardKey=statusColorsReady ? JSON.stringify([list,items.length===0,density,
+      [...selected],customOpts,optOrder,optionAliases,statusColors,statusColorDraft,
+      document.documentElement.dataset.theme]) : null;
+    if (!reuseView || cardKey===null || !cardMarkupCache.matches(cardKey)){
+      const markup = list.length
+        ? list.map(cardHTML).join("")
+        : `<p class="empty">${items.length ? "找不到符合的需求" : "尚無需求，點右下角「＋ 新增客戶」開始建立。"}</p>`;
       clearDensityEdge?.();
-      cardsEl.innerHTML=markup;cardMarkupCache.remember(markup);
+      cardsEl.innerHTML=markup;cardMarkupCache.remember(cardKey);
     }
   }
   syncTableMode();
