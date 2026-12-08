@@ -1941,6 +1941,8 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
   #sortTxt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .history-tools{margin:0}
   .history-tools button{width:36px;min-height:38px;padding:0}
+  #app .controls>.history-tools{margin:0;flex:none;--history-button-width:36px;}
+  #app .controls>.history-tools button{flex:none;width:var(--history-button-width);}
   .history-tools button span{display:none}
   .controls>.ctrl-right{flex:none;margin-left:auto;gap:5px}
   .history-feedback{bottom:8px}
@@ -1976,8 +1978,6 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
     padding-inline:clamp(4px,calc(15vw - 44px),18px);
     column-gap:clamp(3px,1vw,4px);
   }
-  #app .controls>.history-tools{margin:0;flex:0 1.3 auto;min-width:50px;}
-  #app .history-tools button{flex:1 1 36px;min-width:24px;}
   #app .controls>.ctrl-right{
     margin:0;flex:0 1 auto;min-width:0;
     gap:clamp(2px,calc(3vw - 7.6px),5px);
@@ -1990,6 +1990,12 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
     display:inline-flex;width:34px;height:34px;padding:0;
     visibility:hidden;order:-1;transition:none;
   }
+}
+@media(max-width:540px){
+  #app .controls>.history-tools{--history-button-width:32px;}
+}
+@media(max-width:380px){
+  #app .controls>.history-tools{--history-button-width:clamp(24px,calc(15vw - 24px),30px);}
 }
 </style>
 <style>/* Normal customer cards use the status colour for the edge and badge. */
@@ -3274,7 +3280,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.08P";
+const APP_VERSION = "2026.12.09A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
