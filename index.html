@@ -2999,10 +2999,22 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
     const opts=projectOptions(s.prefs,v.settings.opts);if(opts!==undefined)v.settings.opts=opts;
     return v;
   }
+  function nextEditTime(state,at){
+    let observed=0;
+    for(const fs of [...Object.values(state.records),state.prefs])
+      for(const c of Object.values(fs))for(const v of c.choices)observed=Math.max(observed,v.at);
+    return Math.max(at,observed+1);
+  }
+  function captureSort(state,sort,actor){
+    const key="setting:sort", prior=state.prefs[key];
+    if(chosen(prior)===sort)return state;
+    // Preserve legacy clock aliases for the one register being edited.
+    const cell=prior && normalizeLegacy({...state,records:{},prefs:{[key]:prior}}).prefs[key];
+    return {...state,prefs:{...state.prefs,[key]:write(cell,sort,actor,nextEditTime(state,Date.now()))}};
+  }
   function capture(state,view,actor,at=Date.now(),previousPrefs,previousView) {
     const s=clone(state), normalized=normalizeLegacy(state);
-    let observed=0;for(const fs of [...Object.values(normalized.records),normalized.prefs])for(const c of Object.values(fs))for(const v of c.choices)observed=Math.max(observed,v.at);
-    at=Math.max(at,observed+1);
+    at=nextEditTime(normalized,at);
     const prev=previousView||project(state), old=new Map(prev.items.map(r=>[r.id,r])), now=new Map(view.items.map(r=>[r.id,r]));
     for(const r of view.items){
       const before=old.has(r.id)?flat(old.get(r.id)):{},after=flat(r);let changed=false; s.records[r.id]||={};
@@ -3106,7 +3118,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
     return s;
   }
   const newId=()=>globalThis.crypto?.randomUUID?.() || ("id-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));
-  return {newId,clone,flat,stable,equal,needsSourceCheckpoint,preferenceEqual,needOrder,normalizeBackup,record,categories,settings,empty,fromView,fromLegacy,merge,project,capture,autoLatest,conflicts,resolve,restore,importMerge,validateState,epochCmp,optionAliasKey};
+  return {newId,clone,flat,stable,equal,needsSourceCheckpoint,preferenceEqual,needOrder,normalizeBackup,record,categories,settings,empty,fromView,fromLegacy,merge,project,capture,captureSort,autoLatest,conflicts,resolve,restore,importMerge,validateState,epochCmp,optionAliasKey};
 });
 
 </script>
@@ -3280,7 +3292,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.09C";
+const APP_VERSION = "2026.12.09D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -9325,18 +9337,48 @@ function updateSortSelection(){
     o.setAttribute("aria-selected", String(active));
   });
 }
+function reorderVisibleCustomers(){
+  const table=viewMode==="table";
+  if(table && (openNeedId || tselMode || tableWrap.querySelector('[data-quick-edit],[contenteditable="true"]')))return false;
+  const host=table?tableWrap.querySelector('.body-table>tbody'):cardsEl;
+  if(!host)return false;
+  const list=sortList(applyColFilters(customersMatchingSearch()));
+  const nodes=Array.from(host.children);
+  if(!list.length || nodes.length!==list.length)return false;
+  const byId=new Map(nodes.map(node=>[node.dataset.id,node]));
+  const order=list.map(row=>byId.get(String(row.id)));
+  if(order.some(node=>!node))return false;
+  if(order.every((node,i)=>node===nodes[i]))return true;
+  if(!table)clearDensityEdge?.();
+  if(typeof host.moveBefore==="function"){
+    let cursor=host.firstElementChild;
+    for(const node of order){
+      if(node===cursor)cursor=cursor.nextElementSibling;
+      else host.moveBefore(node,cursor);
+    }
+  }else{
+    const fragment=document.createDocumentFragment();
+    for(const node of order)fragment.append(node);
+    host.replaceChildren(fragment);
+  }
+  return true;
+}
 function setSort(key){
-  currentSort = normalizeSort(key);
+  key=normalizeSort(key);
+  if(key===currentSort)return;
+  if(!persistSort(key)){toast("排序未儲存，請再試一次");return;}
+  currentSort = key;
   updateSortLabel();
   updateSortSelection();
   saveSort();
-  applyFilter();
-  onLocalChange("settings");
+  if(!reorderVisibleCustomers())applyFilter();
+  window.touchSettings();
+  window.scheduleSync();
 }
 function openSortSel(){ if (typeof closeOtherOverlays === "function") closeOtherOverlays("sort"); sortSel.classList.add("open"); sortBtn.setAttribute("aria-expanded","true"); }
 function closeSortSel(){ sortSel.classList.remove("open"); sortBtn.setAttribute("aria-expanded","false"); }
 sortBtn.addEventListener("click", e => { e.stopPropagation(); sortSel.classList.contains("open") ? closeSortSel() : openSortSel(); });
-sortMenu.addEventListener("click", e => { const o = e.target.closest(".cselect-opt"); if (o){ setSort(o.dataset.key); closeSortSel(); } });
+sortMenu.addEventListener("click", e => { const o = e.target.closest(".cselect-opt"); if (o){ closeSortSel(); setSort(o.dataset.key); } });
 document.addEventListener("click", e => { if (!sortSel.contains(e.target)) closeSortSel(); });
 renderSortOptions();
 updateSortLabel();
@@ -12401,6 +12443,28 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nex
   }catch(e){
     onlyStatusWriteFailed = retryableStatusWrite && !unrelatedSaveError;
     if(nextCats)toast(e.name==="QuotaExceededError"?"本機儲存空間不足，類別未儲存":"類別未儲存："+e.message);
+    window._saveError=true;updateDataNotice();return false;
+  }
+}
+function persistSort(sort){
+  try{
+    // A stale snapshot, restore, or pending merge needs the normal preference transaction.
+    const raw=localStorage.getItem(DATA_V6_KEY);
+    if(!storageOK || window._storageCorrupt || window._saveError || window._pendingMerge ||
+       needsDataPaint || autoApplyBusy || DataCore.epochCmp(dataState.epoch,savedViewState.epoch)!==0 ||
+       raw!==JSON.stringify(dataState)){
+      return storeCurrentState(null,{sort});
+    }
+    const next=DataCore.captureSort(dataState,sort,editActor);
+    const encoded=JSON.stringify(next);
+    if(localStorage.getItem(DATA_V6_KEY)!==raw)return storeCurrentState(null,{sort});
+    localStorage.setItem(DATA_V6_KEY,encoded);
+    dataState=next;
+    savedViewState={...savedViewState,prefs:{...savedViewState.prefs,"setting:sort":next.prefs["setting:sort"]}};
+    savedPreferenceView={...savedPreferenceView,settings:{...savedPreferenceView.settings,sort}};
+    savedDataView={...savedDataView,settings:{...savedDataView.settings,sort}};
+    return true;
+  }catch(e){
     window._saveError=true;updateDataNotice();return false;
   }
 }
