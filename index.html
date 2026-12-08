@@ -534,12 +534,13 @@
   .controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px 0;}
   .sortsel .cselect-btn{width:auto;gap:6px;padding:9px 12px;font-size:.85rem;font-weight:600;border-radius:11px;background:var(--card);}
   .sortsel .cselect-txt{flex:none;}
-  .sortsel .sort-main{font-size:1.125rem;line-height:1.2;font-weight:700;color:var(--ink);}
+  .sortsel{--sort-title-size:1.125rem;}
+  .sortsel .sort-main{font-size:var(--sort-title-size);line-height:1.2;font-weight:700;color:var(--ink);}
   .sortsel .sort-suffix{margin-left:6px;font-size:.75rem;font-weight:400;color:var(--ink-soft);}
   .sortsel .sort-menu-caption{padding:3px 11px 5px;font-size:.75rem;font-weight:400;color:var(--ink-soft);}
   @media(max-width:360px){
     .sortsel .cselect-btn{padding-inline:5px;gap:2px;}
-    .sortsel .sort-main{font-size:1rem;}
+    .sortsel{--sort-title-size:1rem;}
     .sortsel .sort-suffix{margin-left:4px;font-size:.6875rem;}
   }
   .sortsel .cselect-menu{left:0;right:auto;box-sizing:border-box;width:min(264px,calc(100vw - 36px));min-width:0;max-width:none;padding:7px;gap:4px;}
@@ -1957,6 +1958,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 .controls>.ctrl-right{margin-inline-start:auto}
 /* Stack every possible title in one grid cell so a selection never resizes the toolbar. */
 #sortBtn #sortTxt{display:inline-grid;flex:none;white-space:nowrap}
+#sortTxt .sort-title[data-key="priority"] .sort-suffix{font-size:var(--sort-title-size)}
 #sortTxt .sort-title{grid-area:1 / 1;justify-self:start}
 #sortTxt .sort-title[aria-hidden="true"]{visibility:hidden}
 @media(max-width:430px){#app #list .controls{column-gap:4px}#sortBtn{gap:2px;padding-inline:4px}}
@@ -3243,7 +3245,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.08G";
+const APP_VERSION = "2026.12.08H";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
