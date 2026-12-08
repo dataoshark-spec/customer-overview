@@ -1971,18 +1971,25 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 @media(min-width:320px) and (max-width:819px){
   /* Keep both group gaps equal. On narrow phones the icon buttons share the
      available width while the selected sort title keeps its intrinsic width. */
-  #app.table-mode #list .controls{
+  #app #list .controls{
     flex-wrap:nowrap;justify-content:space-between;
     padding-inline:clamp(4px,calc(15vw - 44px),18px);
     column-gap:clamp(3px,1vw,4px);
   }
-  #app.table-mode .controls>.history-tools{margin:0;flex:0 1.3 auto;min-width:50px;}
-  #app.table-mode .history-tools button{flex:1 1 36px;min-width:24px;}
-  #app.table-mode .controls>.ctrl-right{
+  #app .controls>.history-tools{margin:0;flex:0 1.3 auto;min-width:50px;}
+  #app .history-tools button{flex:1 1 36px;min-width:24px;}
+  #app .controls>.ctrl-right{
     margin:0;flex:0 1 auto;min-width:0;
     gap:clamp(2px,calc(3vw - 7.6px),5px);
   }
-  #app.table-mode .ctrl-right>button{flex:0 1 auto;min-width:24px;}
+  #app .ctrl-right>button{flex:0 1 auto;min-width:24px;}
+  #app .ctrl-right>.exp-focus-btn{transition-property:background-color,border-color,color,transform;}
+  /* Reserve the two table-only tool widths before the visible card actions.
+     Their space moves to the group gap without creating focusable controls. */
+  #app:not(.table-mode) #list .ctrl-right :is(#discreetBtn,#expFocusBtn){
+    display:inline-flex;width:34px;height:34px;padding:0;
+    visibility:hidden;order:-1;transition:none;
+  }
 }
 </style>
 <style>/* Normal customer cards use the status colour for the edge and badge. */
@@ -3267,7 +3274,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.08O";
+const APP_VERSION = "2026.12.08P";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13655,9 +13662,10 @@ let syncConnected = false, syncEmail = null;
   // Both views use the same sort button. Tighten only the toolbar gutters
   // when that keeps all three groups on the same line.
   const toolbar=sortSel.parentElement, actions=toolbar.querySelector(".ctrl-right");
-  const smallToolbar=matchMedia("(max-width:430px)");
+  const smallToolbar=matchMedia("(max-width:319px)");
   function fitToolbarGaps(){
-    if(!smallToolbar.matches || !toolbar.offsetWidth)return;
+    if(!smallToolbar.matches){toolbar.classList.remove("fit-tools");return;}
+    if(!toolbar.offsetWidth)return;
     const scale=toolbar.getBoundingClientRect().width/toolbar.offsetWidth;
     const groupsWidth=[sortSel,tools,actions].reduce((sum,el)=>sum+el.getBoundingClientRect().width/scale,0);
     const free=toolbar.clientWidth-groupsWidth;
