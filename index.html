@@ -1958,10 +1958,16 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 .controls>.ctrl-right{margin-inline-start:auto}
 /* Stack every possible title in one grid cell so a selection never resizes the toolbar. */
 #sortBtn #sortTxt{display:inline-grid;flex:none;white-space:nowrap}
-#sortTxt .sort-title[data-key="priority"] .sort-suffix{font-size:var(--sort-title-size)}
-#sortTxt .sort-title{grid-area:1 / 1;justify-self:start}
+#sortTxt .sort-title[data-key="priority"] .sort-suffix{font-size:var(--sort-title-size);line-height:1.2}
+#sortTxt .sort-title{grid-area:1 / 1;justify-self:start;display:flex;align-items:baseline}
 #sortTxt .sort-title[aria-hidden="true"]{visibility:hidden}
 @media(max-width:430px){#app #list .controls{column-gap:4px}#sortBtn{gap:2px;padding-inline:4px}}
+@media(max-width:430px){
+  #app:not(.table-mode) #sortBtn{padding-inline:12px;gap:6px}
+}
+@media(max-width:360px){
+  #app:not(.table-mode) #sortBtn{padding-inline:8px;gap:4px}
+}
 </style>
 <style>/* Normal customer cards use the status colour for the edge and badge. */
 #cards > .card.profile-card{border-inline-start:5px solid var(--status-bg,var(--line));border-radius:13px;background:var(--card);overflow-wrap:anywhere}
@@ -3245,7 +3251,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.08H";
+const APP_VERSION = "2026.12.08K";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
