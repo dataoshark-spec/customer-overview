@@ -1963,10 +1963,13 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 #sortTxt .sort-title[aria-hidden="true"]{visibility:hidden}
 @media(max-width:430px){#app #list .controls{column-gap:4px}#sortBtn{gap:2px;padding-inline:4px}}
 @media(max-width:430px){
-  #app:not(.table-mode) #sortBtn{padding-inline:12px;gap:6px}
+  #app:not(.table-mode) #sortBtn{
+    --sort-edge-limit:12px;
+    padding-inline:clamp(4px,var(--sort-edge-space,4px),var(--sort-edge-limit));
+  }
 }
 @media(max-width:360px){
-  #app:not(.table-mode) #sortBtn{padding-inline:8px;gap:4px}
+  #app:not(.table-mode) #sortBtn{--sort-edge-limit:8px}
 }
 </style>
 <style>/* Normal customer cards use the status colour for the edge and badge. */
@@ -3251,7 +3254,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.08K";
+const APP_VERSION = "2026.12.08L";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13655,6 +13658,24 @@ let syncConnected = false, syncEmail = null;
   tools.className = 'history-tools';
   tools.innerHTML=['tryUndo','tryRedo'].map(id=>'<button id="'+id+'" type="button">'+'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 11 11 3v5c6.1.2 10.3 4 11 12-2.7-4.7-6-6.5-11-6.5V19z"/></svg>'+'<span>'+(id==='tryUndo'?'還原':'重做')+'</span></button>').join('');
   sortSel.after(tools);
+  // Give the sort label equal side padding from the space left by the other controls.
+  const toolbar=sortSel.parentElement, actions=toolbar.querySelector(".ctrl-right");
+  const arrow=sortBtn.querySelector(".cselect-chev");
+  function fitSortEdges(){
+    if(!toolbar.clientWidth)return;
+    const rectWidth=el=>el.getBoundingClientRect().width;
+    const scale=rectWidth(toolbar)/toolbar.offsetWidth;
+    const row=getComputedStyle(toolbar), button=getComputedStyle(sortBtn);
+    const occupied=(rectWidth(tools)+rectWidth(actions)+rectWidth(sortTxt))/scale+arrow.offsetWidth
+      +parseFloat(row.paddingLeft)+parseFloat(row.paddingRight)+2*parseFloat(row.columnGap)
+      +parseFloat(button.columnGap)+parseFloat(button.borderLeftWidth)+parseFloat(button.borderRightWidth);
+    // Allow for fractional glyph and border widths at the wrapping threshold.
+    const padding=Math.floor((toolbar.clientWidth-occupied-1)/2)+"px";
+    if(sortBtn.style.getPropertyValue("--sort-edge-space")!==padding)sortBtn.style.setProperty("--sort-edge-space",padding);
+  }
+  const sortEdgeObserver=new ResizeObserver(fitSortEdges);
+  for(const el of [toolbar,tools,actions,sortTxt,arrow])sortEdgeObserver.observe(el);
+  fitSortEdges();
   const feedback = document.createElement('div');
   feedback.setAttribute('role','status'); feedback.className='history-feedback';
   document.body.append(feedback);
