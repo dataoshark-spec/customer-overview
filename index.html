@@ -809,8 +809,6 @@
   @keyframes sheet{from{transform:translateY(26px);opacity:.5;}to{transform:translateY(0);opacity:1;}}
   .modal-head{display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line);}
   .modal-head h2{font-family:"Noto Serif TC",serif;font-size:1.25rem;font-weight:700;flex:1;}
-  .modal-head .x,.data-dialog-head .x{appearance:none;border:none;background:var(--surface-2);width:34px;height:34px;border-radius:9px;
-    font-size:1rem;color:var(--ink-soft);cursor:pointer;flex:none;}
   .modal-head .x:hover,.data-dialog-head .x:hover{background:var(--surface-3);}
   .modal-body{padding:16px 20px;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:11px;}
   /* 唯讀詳情:摘要資訊列 + 三段需求(沿用展開框樣式,改為直排;空段落框縮小) */
@@ -1253,7 +1251,6 @@
   .visibility-dialog::backdrop{background:rgba(12,20,18,.45);}
   .visibility-dialog h2{margin:0;font-size:1.1rem;}
   .visibility-dialog header{position:sticky;top:-18px;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);padding-block:4px;margin-block:-4px 0}
-  .visibility-close{flex:none;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink-soft);font-family:inherit;font-size:22px;line-height:1;cursor:pointer}
   .visibility-dialog p{color:var(--ink-soft);font-size:.84rem;margin:8px 0;}
   .visibility-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;}
   .visibility-choices label{display:flex;align-items:center;gap:7px;min-height:36px;padding:5px 2px;cursor:pointer;}
@@ -1835,7 +1832,8 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #statusMenu{gap:0}
 .status-menu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 5px 9px}
 .status-menu-head strong{font-size:17px;line-height:1.4}
-.status-menu-head button,#fltX{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink-soft);cursor:pointer;font-family:inherit;font-size:26px;font-weight:500;line-height:1}
+.status-menu-head button,#fltX,.modal-head .x,.data-dialog-head .x,.visibility-close,
+#tint-palette-dialog .mini-close,#columnTextDialog header [data-dismiss],#mark-color-dialog .mark-dialog-head .fo-close{appearance:none;box-sizing:border-box;padding:0;min-height:0;display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink-soft);cursor:pointer;font-family:"Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:26px;font-weight:500;line-height:1}
 .status-menu-head+.cselect-opt.topt-empty{background:var(--surface-2)}
 .status-color-line>.cselect-opt{justify-content:flex-start;gap:7px}
 .status-color-line>.cselect-opt>.opt-txt{flex:0 1 auto}
@@ -1881,7 +1879,6 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #tint-palette-dialog header,#tint-palette-dialog footer {flex:none;display:flex;align-items:center;gap:8px;padding:12px 16px;}
 #tint-palette-dialog header {justify-content:space-between;border-bottom:1px solid var(--line);}
 #tint-palette-dialog h2 {font:inherit;font-size:1rem;font-weight:650;color:var(--ink);margin:0;}
-#tint-palette-dialog .mini-close {width:32px;height:32px;border:0;color:var(--ink-soft);background:var(--surface-2);font:inherit;font-size:20px;border-radius:10px;cursor:pointer;}
 #tint-palette-dialog .mini-palette {padding:12px 16px;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
 #tint-palette-dialog .clcp-inline-head {justify-content:flex-end;}
 #tint-palette-dialog .clcp-inline-head button:first-of-type:not(:last-child) {margin-right:auto;}
@@ -1897,7 +1894,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 .tint-quick{display:flex;gap:6px;margin:8px 0 12px}
 .tint-quick button{flex:1;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink-soft);font:inherit;font-size:12px;cursor:pointer}
 .tint-quick button.on{background:var(--accent);color:white}
-.tint-text-row{display:flex;align-items:center;gap:8px}
+.tint-text-row{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:10px}
 #tint-panel .tint-text-row .tint-label{flex:none;margin:0}
 .tint-text-modes{display:flex;flex:1;min-width:0}
 
@@ -1909,6 +1906,10 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 :is(#columnTextDialog,#tint-panel) button.ink-help-button{border-radius:50%;-webkit-tap-highlight-color:transparent}
 :is(#columnTextDialog,#tint-panel) button.ink-help-button:focus{outline:none;box-shadow:none}
 :is(#columnTextDialog,#tint-panel) button.ink-help-button:focus-visible:not([data-pointer-focus]){outline:2px solid var(--accent);outline-offset:2px}
+#tint-panel .tint-text-row .ink-help-baseline{position:relative}
+#tint-panel .tint-text-row .ink-help-button{position:absolute;left:4px;top:var(--status-ink-mid,-.38em);height:20px;transform:translateY(-50%)}
+#tint-panel .tint-text-row .ink-help-button:focus-visible:not([data-pointer-focus]){outline:none}
+#tint-panel .tint-text-row .ink-help-button:focus-visible:not([data-pointer-focus]) svg{outline:2px solid var(--accent);outline-offset:2px}
 .ink-help-button::after{content:"";position:absolute;inset:-4px -2px}
 .ink-help-tip{position:absolute;z-index:20;box-sizing:border-box;width:max-content;margin:0;padding:9px 12px;border:1px solid var(--line);border-radius:9px;color:var(--ink);background:var(--card);box-shadow:0 4px 18px #10182829;font:400 14px/1.55 system-ui}
 #tint-panel .tint-text-row+.tint-label{margin-top:8px}
@@ -2124,8 +2125,8 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
     margin:0;width:var(--picker-width);max-height:var(--picker-height)
   }
   #tint-panel.table-tint [data-close-tint],#tint-panel.table-tint .mini-close{
-    display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;
-    background:var(--surface-2);color:var(--ink-soft);font-weight:500;line-height:1;cursor:pointer;font-family:inherit;font-size:26px
+    display:grid;place-items:center;box-sizing:border-box;padding:0;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;
+    background:var(--surface-2);color:var(--ink-soft);font-weight:500;line-height:1;cursor:pointer;font-family:"Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:26px
   }
   #tint-panel.table-tint [data-close-tint]{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
   :is(#catmenu,#toptmenu).show .opt-add{margin:3px -8px 0;padding:8px 12px;background:var(--card);z-index:2}
@@ -2327,7 +2328,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="modal-head">
         <h2 id="modalTitle">新增客戶</h2>
-        <button class="x" id="modalClose" aria-label="關閉">✕</button>
+        <button class="x" id="modalClose" aria-label="關閉">×</button>
       </div>
       <div class="modal-body">
         <div class="row2">
@@ -2398,7 +2399,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
     <div class="modal">
       <div class="modal-head">
         <h2 id="detailTitle"></h2>
-        <button class="x" id="detailClose" aria-label="關閉">✕</button>
+        <button class="x" id="detailClose" aria-label="關閉">×</button>
       </div>
       <div class="modal-body dtl-body" id="detailBody"></div>
     </div>
@@ -2409,7 +2410,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
     <div class="modal">
       <div class="modal-head">
         <h2 id="catManagerTitle">管理類型</h2>
-        <button class="x" id="catCloseX" aria-label="關閉">✕</button>
+        <button class="x" id="catCloseX" aria-label="關閉">×</button>
       </div>
       <div class="cat-add">
         <div class="cat-input-wrap">
@@ -3327,7 +3328,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.10E";
+const APP_VERSION = "2026.12.10F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10107,14 +10108,22 @@ function addInkHelp(panel, label, id, message){
   button.setAttribute("aria-controls",id);button.setAttribute("aria-expanded","false");
   button.innerHTML='<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M8 7v4"/><circle cx="8" cy="4.8" r=".7" fill="currentColor" stroke="none"/></svg>';
   const text=document.createElement("span"),baseline=document.createElement("span");
-  baseline.className="ink-help-baseline";baseline.setAttribute("aria-hidden","true");
-  text.append(label.firstChild,baseline);label.append(text,button);
+  const isStatus=panel===statusColorPanel;
+  baseline.className="ink-help-baseline";
+  text.append(label.firstChild,baseline);label.append(text);
+  if(isStatus)baseline.append(button);
+  else{baseline.setAttribute("aria-hidden","true");label.append(button)}
   const context=document.createElement("canvas").getContext("2d");
   function alignInk(){
     if(!context||!button.getClientRects().length)return;
     const font=getComputedStyle(text),scale=devicePixelRatio*(window.visualViewport?.scale||1);
     context.font=font.fontStyle+" "+font.fontWeight+" "+(parseFloat(font.fontSize)*scale)+"px "+font.fontFamily;
-    const ink=context.measureText(text.textContent);
+    const ink=context.measureText(text.firstChild.textContent);
+    if(isStatus){
+      const mid=(ink.actualBoundingBoxDescent-ink.actualBoundingBoxAscent)/(2*scale);
+      if(Number.isFinite(mid))baseline.style.setProperty("--status-ink-mid",mid+"px");
+      return;
+    }
     // Text and the SVG viewport snap to layout pixels separately before mobile zoom.
     const center=Math.round(baseline.getBoundingClientRect().top)+(ink.actualBoundingBoxDescent-ink.actualBoundingBoxAscent)/(2*scale);
     const rect=button.getBoundingClientRect();
@@ -13070,7 +13079,7 @@ function openOptionRenameDialog(key,oldName,returnFocus){
   dialog.id="optionRenameDialog";
   const closeButton=dialog.querySelector(".data-dialog-head button");
   closeButton.className="x";
-  closeButton.textContent="✕";
+  closeButton.textContent="×";
   const heading=dialog.querySelector("h2");
   heading.id="optionRenameTitle";
   dialog.setAttribute("aria-labelledby",heading.id);
@@ -14052,7 +14061,6 @@ let syncConnected = false, syncEmail = null;
 #columnTextDialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(520px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);box-shadow:0 12px 40px #0003}
 #columnTextDialog::backdrop{background:#142b405c}
 #columnTextDialog header,#columnTextDialog footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#columnTextDialog header [data-dismiss]{display:grid;place-items:center;width:44px;height:44px;min-height:0;padding:0;border-radius:10px;background:var(--surface-2);color:var(--ink-soft);font-size:24px;line-height:1;font-weight:500}
 #columnTextDialog h2{margin:0;font-size:17px;line-height:1.45}
 #columnTextDialog .ct-preview-label{margin:12px 0 5px;font-size:12px;color:var(--ink-soft)}
 #columnTextDialog .ct-preview{margin:0 0 16px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -14168,7 +14176,6 @@ let syncConnected = false, syncEmail = null;
   #columnTextDialog{padding:10px;}
   #columnTextDialog .ct-controls{gap:4px;}
   #columnTextDialog fieldset{padding-block:4px;}
-  #columnTextDialog header [data-dismiss]{width:36px;height:36px;}
   #columnTextDialog .ct-preview{margin-bottom:5px;}
   #columnTextDialog .ct-preview thead{--row-height:30px;}
   #columnTextDialog legend{margin-bottom:2px;}
@@ -14761,7 +14768,6 @@ html[data-mark-style=rail] #mark-outside .mark-action .mark-star-glyph{display:n
 #mark-color-dialog .mark-shapes .mark-follow{float:right;display:inline-block;padding:2px 7px;font-size:12px;font-weight:400}
 #mark-color-dialog .mark-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
 #mark-color-dialog .mark-dialog-head h3{margin:0}
-#mark-color-dialog .mark-dialog-head .fo-close{width:44px;height:44px;display:grid;place-items:center;font:500 22px/1 system-ui;background:var(--surface-2);color:var(--ink-soft);border:1px solid var(--line);border-radius:10px;cursor:pointer}
 #mark-color-dialog .mark-shape-head{display:flex;justify-content:space-between;align-items:center;margin:2px 0 3px}
 #mark-color-dialog .mark-fill-toggle{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--surface-2)}
 #mark-color-dialog .mark-fill-toggle button{padding:4px 10px;border:0;background:transparent;box-shadow:none;border-radius:6px}
