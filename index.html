@@ -1359,6 +1359,8 @@
   .fpanel-body{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:1px;padding:2px 0;}
   .fopt{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:10px;transition:transform .16s ease;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
   .fopt-main{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:5px 2px;font-size:.94rem;color:var(--ink);cursor:pointer;}
+  #fltBody .fopt-main{line-height:1.5rem;}
+  #fltBody .fopt-count{line-height:inherit;}
   .fopt-main span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .fopt-count{flex:none;color:var(--ink-soft);font-size:.84em;font-variant-numeric:tabular-nums;}
   .fopt-drag{flex:none;width:22px;height:32px;display:none;place-items:center;color:var(--text-faint);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;}
@@ -1941,7 +1943,8 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 .history-result>div{display:flex;justify-content:center;align-items:baseline;gap:10px}
 .history-field{color:#ffda83;flex:none;font-weight:700}
 .history-value{font-weight:650;color:white}
-tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!important;background-color:#e3f3e9!important}
+#tableWrap .ptable tbody tr.history-highlight{--status-ink:var(--ink)!important;--status-soft:var(--ink-soft)!important;}
+#tableWrap .ptable tbody tr[data-id].history-highlight>td{background-color:var(--restored-row-bg,#e1ebef)!important;}
 .card.history-highlight{outline:2px solid #58a58c;outline-offset:-2px}
 .needexp .history-highlight{outline:2px solid #58a58c;outline-offset:-2px}
 @media(max-width:819px){
@@ -1962,7 +1965,7 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
   #sortBtn{gap:3px;padding-inline:6px}
 }
 
-[data-theme="dark"] tr.history-highlight>td{background-color:#264337!important}
+[data-theme="dark"] tr.history-highlight{--restored-row-bg:#30444f;}
 
 #app #list .controls{flex-wrap:wrap;justify-content:flex-start}
 #list .controls .sortsel{flex:none}
@@ -2141,6 +2144,15 @@ tr.history-highlight>td{box-shadow:inset 0 2px #60ae93,inset 0 -2px #60ae93!impo
 }
 :root.status-keyboard-focus :is(#catmenu,#toptmenu) .opt-rename-row :is(.catmenu-opt,.cselect-opt):focus-visible .pri-pin.is-set{visibility:visible}
 @media(max-height:420px){:is(#catmenu,#toptmenu).show>.opt-add{position:static}}
+:is(#catmenu,#toptmenu).show,#replacementList{scrollbar-width:none;}
+body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
+.choice-hints{position:fixed;overflow:hidden;pointer-events:none;}
+.choice-hints span{position:absolute;inset-inline:0;bottom:0;height:min(36px,35%);display:grid;align-content:end;justify-content:center;background:linear-gradient(transparent,var(--card));}
+.choice-hints span:first-child{top:0;bottom:auto;transform:rotate(180deg);}
+.choice-hints span[hidden]{display:none;}
+.choice-hints svg{width:24px;height:24px;color:var(--ink);opacity:.55;animation:catsMoreBob 1.7s ease-in-out infinite;}
+.choice-hints path{transform-origin:center;transform-box:view-box;transform:scale(.7);}
+@media(prefers-reduced-motion:reduce){.choice-hints svg{animation:none;}}
 </style></head>
 <body>
 <div id="dataNotice" class="data-notice" role="status" hidden></div>
@@ -3301,8 +3313,9 @@ return {create};
 </script>
 <script>
 const historyKey="customer_local_history_v1";
+const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.09H";
+const APP_VERSION = "2026.12.09I";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4259,7 +4272,7 @@ function trowHTML(d, fields = visibleTableFields()){
     : `<button type="button" class="topt-trigger" tabindex="-1" data-cal="1" data-field="date" ${dateAttrs}><span class="topt-label">${dateLabel}</span></button>`;
   const dateCell = `<td class="datewrap" ${hint("date")}><span class="gen-edge"></span><button type="button" class="gen-btn" tabindex="-1" data-gen="1" title="生成買方名稱並複製" aria-label="生成買方名稱並複製">${GEN_ICON}<span class="gen-label">生成</span></button>${dateInner}</td>`;
   // 重繪時直接帶上列狀態:展開列(首次排版即為淡化樣式,聚焦轉場不會重播)+ 批次選取列(同步重繪不掉選取)
-  const _trCls = ((openNeedId === d.id) ? ("exp-open" + (editMode ? " exp-editing" : "") + " ") : "") + ((tselMode && selected.has(d.id)) ? "tsel-row" : "");
+  const _trCls = ((openNeedId === d.id) ? ("exp-open" + (editMode ? " exp-editing" : "") + " ") : "") + (historyHighlightIds.has(d.id) ? "history-highlight " : "") + ((tselMode && selected.has(d.id)) ? "tsel-row" : "");
   const rowCells = fields.map(f => {
     switch(f){
       case "date": return dateCell;
@@ -7523,6 +7536,48 @@ document.addEventListener("keydown", onCatMenuKey, true);
 function tablePickerHeading(label){
   return '<div class="status-menu-head"><strong>'+esc(label)+'</strong><button type="button" data-close-picker aria-label="關閉'+esc(label)+'選單">×</button></div>';
 }
+function bindChoiceHints(list){
+  const layer=document.createElement("div");
+  layer.className="choice-hints";
+  layer.setAttribute("aria-hidden","true");
+  layer.inert=true;
+  const hints=["up","down"].map(direction=>{
+    const hint=document.createElement("span");
+    hint.dataset.direction=direction;
+    hint.append(document.querySelector("#catsMore svg").cloneNode(true));
+    layer.append(hint);
+    return hint;
+  });
+  let frame=0;
+  function paint(){
+    frame=0;
+    const limit=list.scrollHeight-list.clientHeight;
+    if(!list.clientHeight||limit<=1){layer.remove();return;}
+    const rect=list.getBoundingClientRect();
+    const head=list.querySelector(":scope > .status-menu-head"),foot=list.querySelector(":scope > .opt-add");
+    const top=Math.max(rect.top+list.clientTop,head?.getBoundingClientRect().bottom??rect.top);
+    const bottom=Math.min(rect.top+list.clientTop+list.clientHeight,foot?.getBoundingClientRect().top??rect.bottom);
+    if(!layer.isConnected)list.after(layer);
+    Object.assign(layer.style,{left:(rect.left+list.clientLeft)+"px",top:top+"px",width:list.clientWidth+"px",height:Math.max(0,bottom-top)+"px",zIndex:getComputedStyle(list).zIndex});
+    hints[0].hidden=list.scrollTop<=1;
+    hints[1].hidden=limit-list.scrollTop<=1;
+  }
+  function refresh(){if(!frame)frame=requestAnimationFrame(paint);}
+  const resize=new ResizeObserver(refresh),changes=new MutationObserver(refresh);
+  resize.observe(list);
+  changes.observe(list,{attributes:true,childList:true,subtree:true,characterData:true});
+  const dialog=list.closest("dialog");
+  list.addEventListener("scroll",refresh,{passive:true});
+  dialog?.addEventListener("scroll",refresh,{passive:true});
+  window.visualViewport?.addEventListener("resize",refresh);
+  window.visualViewport?.addEventListener("scroll",refresh);
+  refresh();
+  dialog?.addEventListener("close",()=>{
+    resize.disconnect();changes.disconnect();cancelAnimationFrame(frame);layer.remove();
+    window.visualViewport?.removeEventListener("resize",refresh);
+    window.visualViewport?.removeEventListener("scroll",refresh);
+  },{once:true});
+}
 function centerTablePicker(panel){
   const vv=window.visualViewport, w=vv?.width??innerWidth, h=vv?.height??innerHeight;
   panel.style.left=((vv?.offsetLeft??0)+w/2)+"px";
@@ -7708,6 +7763,7 @@ function positionTableOptionMenu(){
 window.addEventListener("resize",positionTableOptionMenu);
 window.visualViewport?.addEventListener("resize",positionTableOptionMenu);
 window.visualViewport?.addEventListener("scroll",positionTableOptionMenu);
+[catmenu,toptmenu].forEach(bindChoiceHints);
 function toptOutside(e){ if (eventWithin(e,toptmenu) || e.target.closest(".topt-trigger")) return; closeOptMenu(); }
 function closeOptMenu(){
   if ((toptField === "status" || toptField === "shared" || toptField === "line") && toptTrigger) verifyAbandonedStatus();
@@ -12626,9 +12682,10 @@ function openOptionDelete(key,from,anchor){
     const next=e.key==="Home"?0:e.key==="End"?options.length-1:Math.max(0,Math.min(options.length-1,idx+(e.key==="ArrowDown"?1:-1)));
     options[next].focus();
   };
-  field.addEventListener("focusout",e=>{if(e.relatedTarget&&!field.contains(e.relatedTarget))toggleList(false,false);});
+  field.addEventListener("focusout",e=>{if(e.relatedTarget&&!dialog.contains(e.relatedTarget))toggleList(false,false);});
   document.body.append(dialog);
   let saving=false;
+  bindChoiceHints(list);
   dialog.addEventListener("keydown",e=>e.stopPropagation());
   dialog.addEventListener("cancel",e=>{if(saving)e.preventDefault();});
   dialog.addEventListener("close",()=>{dialog.remove();if(anchor?.isConnected)anchor.focus({preventScroll:true});},{once:true});
@@ -13817,6 +13874,12 @@ let syncConnected = false, syncEmail = null;
   }
 
   const heldPointers=new Set();
+  function clearRowHint(){
+    if(!historyHighlightIds.size)return;
+    historyHighlightIds.clear();
+    tableWrap.querySelectorAll("tr.history-highlight").forEach(row=>row.classList.remove("history-highlight"));
+  }
+  for(const event of ["pointerdown","click","keydown"])document.addEventListener(event,clearRowHint,true);
   let deadline=0;
   function dismissWhenReady(){
     clearTimeout(timer);
@@ -13824,7 +13887,7 @@ let syncConnected = false, syncEmail = null;
     const left=deadline-performance.now();
     if(left>0){timer=setTimeout(dismissWhenReady,Math.ceil(left));return;}
     feedback.classList.remove('show');
-    document.querySelectorAll('.history-highlight').forEach(el=>el.classList.remove('history-highlight'));
+    clearRowHint();
   }
   // A timed-out notice can disappear at pointerup, before the synthesized tap.
   feedback.addEventListener('touchend', e => {
@@ -13854,7 +13917,11 @@ let syncConnected = false, syncEmail = null;
     }
     feedback.replaceChildren(badge,subject,details);
     feedback.classList.add('show');
-    document.querySelectorAll('.history-highlight').forEach(el=>el.classList.remove('history-highlight'));
+    clearRowHint();
+    for(const change of step)if(rev?change.before:change.after)historyHighlightIds.add(change.id);
+    for(const row of tableWrap.querySelectorAll(".tbody-wrap tr[data-id]")){
+      if(historyHighlightIds.has(row.dataset.id))row.classList.add("history-highlight");
+    }
 
     deadline=performance.now()+2800;dismissWhenReady();
   }
