@@ -3302,7 +3302,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.09G";
+const APP_VERSION = "2026.12.09H";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13999,6 +13999,40 @@ let syncConnected = false, syncEmail = null;
   #columnTextDialog footer button{padding-inline:4px;}
 }
 #columnTextDialog footer [data-save]{background:var(--accent);color:var(--on-accent,#fff);}
+@media(max-width:480px){
+  #columnTextDialog{width:calc(100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:13px;scrollbar-gutter:auto;scrollbar-width:none;}
+  #columnTextDialog .ct-preview-label{margin:5px 0 3px;}
+  #columnTextDialog .ct-preview{margin-bottom:8px;}
+  #columnTextDialog:has(.ct-palette:not(:empty)) .ct-preview-scroll{max-height:clamp(42px,calc(100dvh - 716px),6em);}
+  #columnTextDialog .ct-controls{gap:6px;}
+  #columnTextDialog fieldset{padding:6px 9px 7px;}
+  #columnTextDialog .ct-palette:not(:empty){padding:5px 10px 7px;}
+  #columnTextDialog .clcp-inline-head{margin-bottom:5px;}
+  #columnTextDialog .clcp-sv{height:clamp(66px,calc(100dvh - 690px),105px);}
+  #columnTextDialog .clcp-presets{gap:5px;margin-top:5px;}
+  #columnTextDialog .clcp-presets button{height:30px;}
+  #columnTextDialog footer{margin-top:7px;}
+}
+@media(max-width:480px) and (max-height:750px),(max-width:380px){
+  #columnTextDialog{padding:10px;}
+  #columnTextDialog .ct-controls{gap:4px;}
+  #columnTextDialog fieldset{padding-block:4px;}
+  #columnTextDialog header [data-dismiss]{width:36px;height:36px;}
+  #columnTextDialog .ct-preview{margin-bottom:5px;}
+  #columnTextDialog .ct-preview thead{--row-height:30px;}
+  #columnTextDialog legend{margin-bottom:2px;}
+  #columnTextDialog .ct-pair{grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr);gap:5px;}
+  #columnTextDialog .ct-line{gap:3px;}
+  #columnTextDialog .ct-line select{padding-inline:4px 16px;}
+  #columnTextDialog .ct-pair label::after{right:6px;}
+  #columnTextDialog .ct-color-entry{gap:3px;}
+  #columnTextDialog .ct-color-entry input{padding-inline:3px;}
+  #columnTextDialog .ct-palette .clcp-inline{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;}
+  #columnTextDialog .clcp-inline-head{grid-column:1 / -1;margin:0;}
+  #columnTextDialog .clcp-sv{grid-area:2 / 1;height:68px;}
+  #columnTextDialog .clcp-presets{grid-area:2 / 2;align-content:center;margin:0;gap:4px;}
+  #columnTextDialog .clcp-range-row,#columnTextDialog .ct-brightness{grid-column:1 / -1;margin:0;}
+}
 </style>
 <dialog id="columnTextDialog" aria-labelledby="columnTextTitle">
   <header><h2 id="columnTextTitle"></h2><button type="button" class="s-btn" data-dismiss aria-label="關閉">×</button></header>
