@@ -3315,7 +3315,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.09J";
+const APP_VERSION = "2026.12.09K";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -14590,28 +14590,33 @@ html[data-mark-style=rail] .mark-action span{font-size:0;width:4px;height:66%;bo
 html[data-mark-style=combo] #mark-outside .mark-action::after{content:'';position:absolute;right:1px;top:18%;bottom:18%;width:2px;background:currentColor;border-radius:2px}
 #mark-outside .mark-track{position:absolute;inset:0;pointer-events:none}
 /* The first grid track carries row markers in the same scroll layer as the data. */
-  #app.table-mode #tableWrap{overflow:visible;}
-  #app.table-mode #tableWrap>.tbody-wrap{display:grid;grid-template-columns:var(--mark-gutter-width) minmax(0,1fr);align-content:start;margin-left:calc(-1 * var(--mark-gutter-width));border-bottom-right-radius:13px;}
+  #app.table-mode #tableWrap{--table-radius:14px;position:relative;border-radius:var(--table-radius);overflow:visible;}
+  #app.table-mode #tableWrap>.tbody-wrap{display:grid;grid-template-columns:var(--mark-gutter-width) minmax(0,1fr);align-content:start;margin-left:calc(-1 * var(--mark-gutter-width));border-radius:0 calc(var(--table-radius) - 1px) calc(var(--table-radius) - 1px) 0;scroll-padding:var(--touch-head-height,32px) 0 0 26px;}
   #app.table-mode #tableWrap .table-sheets{display:block;grid-area:1/2;align-self:start;}
   #app.table-mode #tableWrap .table-sheets>.body-table{isolation:isolate;}
   #app.table-mode #tableWrap .table-sheets>.thead-wrap{position:sticky;top:0;z-index:6;overflow:clip;padding-right:0;}
-  #app.table-mode #tableWrap>.tbody-wrap{border-top-right-radius:13px;scroll-padding:var(--touch-head-height,32px) 0 0 26px;}
   #app.table-mode #tableWrap>.tbody-wrap::before{content:"";position:sticky;top:0;left:0;grid-area:1/1;align-self:start;height:var(--touch-head-height,32px);background:var(--paper);z-index:9;}
-  #app.table-mode #tableWrap>.tbody-wrap::after{content:"";position:sticky;top:0;left:26px;grid-area:1/2;align-self:start;width:13px;height:13px;z-index:9;pointer-events:none;background:radial-gradient(circle at right bottom,transparent 12px,var(--paper) 13px);}
   #mark-outside.native-mark-scroll{z-index:8;grid-column:1;grid-row:1;align-self:stretch;position:sticky;left:0;pointer-events:auto;touch-action:pan-x pan-y pinch-zoom;background:var(--paper);}
   #mark-outside.native-mark-scroll .mark-action{touch-action:pan-x pan-y pinch-zoom;}
-@media(max-width:819px){
-  #app.table-mode #tableWrap{position:relative;border-radius:12px;}
-  #app.table-mode #tableWrap>.tbody-wrap{border-radius:0 11px 11px 0;}
-  #app.table-mode #tableWrap>.tbody-wrap::after{content:none;}
   #app.table-mode #tableWrap>.tbody-wrap:has(>#mark-outside[hidden]){
-    clip-path:inset(0 0 0 var(--mark-gutter-width) round 11px);
+    clip-path:inset(0 0 0 var(--mark-gutter-width) round calc(var(--table-radius) - 1px));
   }
   /* Frame just the data viewport. The native scroller extends left for row markers. */
   #app.table-mode #tableWrap::after{
     content:"";position:absolute;inset:-1px;z-index:10;pointer-events:none;
     border:1px solid var(--line);border-radius:inherit;
-    box-shadow:0 0 0 12px var(--paper);clip-path:inset(0);
+    box-shadow:0 0 0 var(--table-radius) var(--paper);clip-path:inset(0);
+  }
+@media(max-width:819px){
+  #app.table-mode #tableWrap{--table-radius:12px;}
+}
+@media(min-width:820px){
+  /* The scrolling surface includes the marker gutter; start its native thumb inside the frame. */
+  @supports selector(::-webkit-scrollbar-thumb){
+    #tableWrap>.tbody-wrap{scrollbar-width:auto;scrollbar-color:auto;}
+    #tableWrap>.tbody-wrap::-webkit-scrollbar{width:10px;height:10px;}
+    #tableWrap>.tbody-wrap::-webkit-scrollbar-track:horizontal{margin:0 6px 0 calc(var(--mark-gutter-width) + 6px);}
+    #tableWrap>.tbody-wrap::-webkit-scrollbar-thumb{border-width:2px;}
   }
 }
 /* Keep wheel-driven header and row movement on the same compositor scroll. */
