@@ -3315,7 +3315,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.09I";
+const APP_VERSION = "2026.12.09J";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -14600,6 +14600,20 @@ html[data-mark-style=combo] #mark-outside .mark-action::after{content:'';positio
   #app.table-mode #tableWrap>.tbody-wrap::after{content:"";position:sticky;top:0;left:26px;grid-area:1/2;align-self:start;width:13px;height:13px;z-index:9;pointer-events:none;background:radial-gradient(circle at right bottom,transparent 12px,var(--paper) 13px);}
   #mark-outside.native-mark-scroll{z-index:8;grid-column:1;grid-row:1;align-self:stretch;position:sticky;left:0;pointer-events:auto;touch-action:pan-x pan-y pinch-zoom;background:var(--paper);}
   #mark-outside.native-mark-scroll .mark-action{touch-action:pan-x pan-y pinch-zoom;}
+@media(max-width:819px){
+  #app.table-mode #tableWrap{position:relative;border-radius:12px;}
+  #app.table-mode #tableWrap>.tbody-wrap{border-radius:0 11px 11px 0;}
+  #app.table-mode #tableWrap>.tbody-wrap::after{content:none;}
+  #app.table-mode #tableWrap>.tbody-wrap:has(>#mark-outside[hidden]){
+    clip-path:inset(0 0 0 var(--mark-gutter-width) round 11px);
+  }
+  /* Frame just the data viewport. The native scroller extends left for row markers. */
+  #app.table-mode #tableWrap::after{
+    content:"";position:absolute;inset:-1px;z-index:10;pointer-events:none;
+    border:1px solid var(--line);border-radius:inherit;
+    box-shadow:0 0 0 12px var(--paper);clip-path:inset(0);
+  }
+}
 /* Keep wheel-driven header and row movement on the same compositor scroll. */
 @media(hover:hover){#app.table-mode #tableWrap>.tbody-wrap{will-change:scroll-position;}}
 @media(hover:none){#mark-outside .mark-action[aria-pressed=false]:not(:focus-visible){opacity:0}}
