@@ -1355,7 +1355,8 @@
   #fltBg{z-index:60;}
   .fpanel{background:var(--card);width:100%;max-width:390px;max-height:80dvh;border-radius:20px;padding:15px 16px 16px;box-shadow:0 18px 50px rgba(22,34,42,.3);display:flex;flex-direction:column;}
   .fpanel-head{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:1.02rem;color:var(--ink);margin-bottom:8px;}
-  .fpanel-head .fx{border:0;background:var(--surface-1);color:var(--ink-soft);width:34px;height:34px;border-radius:11px;font-size:1rem;cursor:pointer;}
+  #fltTitle{min-width:0;overflow-wrap:anywhere;margin-inline-end:8px}
+  #fltX:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .fpanel-body{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:1px;padding:2px 0;}
   .fopt{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:10px;transition:transform .16s ease;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
   .fopt-main{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:5px 2px;font-size:.94rem;color:var(--ink);cursor:pointer;}
@@ -1834,7 +1835,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #statusMenu{gap:0}
 .status-menu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 5px 9px}
 .status-menu-head strong{font-size:17px;line-height:1.4}
-.status-menu-head button{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink-soft);cursor:pointer;font-family:inherit;font-size:26px;font-weight:500;line-height:1}
+.status-menu-head button,#fltX{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink-soft);cursor:pointer;font-family:inherit;font-size:26px;font-weight:500;line-height:1}
 .status-menu-head+.cselect-opt.topt-empty{background:var(--surface-2)}
 .status-color-line>.cselect-opt{justify-content:flex-start;gap:7px}
 .status-color-line>.cselect-opt>.opt-txt{flex:0 1 auto}
@@ -2457,8 +2458,8 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
   </div>
 
   <div class="modal-bg center" id="fltBg">
-    <div class="fpanel">
-      <div class="fpanel-head"><span id="fltTitle"></span><button type="button" class="fx" id="fltX">✕</button></div>
+    <div class="fpanel" role="dialog" aria-modal="true" aria-labelledby="fltTitle">
+      <div class="fpanel-head"><span id="fltTitle"></span><button type="button" id="fltX" aria-label="關閉篩選">×</button></div>
       <div class="fpanel-body" id="fltBody"></div>
       <div class="fpanel-foot">
         <button type="button" class="cal-fbtn cal-clear" id="fltClear">清除此欄篩選</button>
@@ -3321,7 +3322,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.10A";
+const APP_VERSION = "2026.12.10B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8859,9 +8860,16 @@ function openColFlt(f){
   document.getElementById("fltBody").classList.remove("editing"); document.getElementById("fltClear").textContent = "清除此欄篩選";   // 每次開啟回乾淨(長按才進排序)
   renderFltBody();
   fltBg.classList.add("open");
-  lockOverlay();
+  lockOverlay(tableWrap.querySelector(`button[data-flt="${f}"]`));
+  document.getElementById("fltX").focus({preventScroll:true});
 }
-function closeColFlt(){ fltBg.classList.remove("open"); fltField = null; unlockOverlay(); applyPendingMergeIfAny(); }
+function closeColFlt(){
+  if(!fltBg.classList.contains("open"))return;
+  const field=fltField;
+  fltBg.classList.remove("open"); fltField=null;
+  unlockOverlay(); applyPendingMergeIfAny();
+  tableWrap.querySelector(`button[data-flt="${field}"]`)?.focus({preventScroll:true});
+}
 function renderFltBody(){
   const body = document.getElementById("fltBody");
   if (fltField === "budget"){
