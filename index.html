@@ -821,8 +821,9 @@
   .dtl-h svg{width:15px;height:15px;color:var(--accent);flex:none;}
   .dtl-h .dtl-tg{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;background:none;color:var(--text-faint);cursor:pointer;border-radius:7px;padding:0;}
   .dtl-h .dtl-tg svg{width:12px;height:12px;color:currentColor;transition:transform .18s ease;}
-  .dtl-h .dtl-tg.open svg{transform:rotate(180deg);}
-  @media (hover:hover){ .dtl-tg:hover{background:var(--surface-2);color:var(--ink-soft);} }
+  .dtl-tg[aria-expanded="true"] svg{transform:rotate(180deg);}
+  .dtl-tg:focus-visible{outline:1px solid var(--accent-deep);outline-offset:2px;}
+  @media (hover:hover){ .dtl-tg:hover{background:var(--surface-2);} }
   .dtl-card{border:1px solid var(--line);border-radius:12px;background:var(--card);display:grid;grid-template-columns:1fr 1fr;overflow:hidden;}
   .dtl-cell{display:flex;align-items:center;gap:8px;padding:11px 13px;min-width:0;}
   .dtl-cell:nth-child(even){border-left:1px solid var(--line);}
@@ -844,6 +845,12 @@
   .dtl-name{min-width:0;}
   .dtl-meta{display:none;}
   .dtl-meta.open{display:flex;animation:metaIn .16s ease;}
+  .dtl-meta{--detail-title-highlight:#876400;}
+  [data-theme="dark"] .dtl-meta{--detail-title-highlight:#ffd45c;}
+  @media(prefers-reduced-motion:reduce){
+    .dtl-h .dtl-tg svg{transition:none;}
+    .dtl-meta.open{animation:none;}
+  }
   @keyframes metaIn{from{opacity:0;transform:translateY(-3px);}to{opacity:1;transform:translateY(0);}}
   .dtl-copy{cursor:pointer;border-radius:7px;padding:2px 6px;margin:-2px -6px;transition:box-shadow .1s;}
   @media (hover:hover){ .dtl-copy:hover{box-shadow:inset 0 0 0 100px rgba(43,92,168,.07);} }
@@ -3295,7 +3302,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.09F";
+const APP_VERSION = "2026.12.09G";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10582,7 +10589,7 @@ function openDetail(id){
   const IC_DOC   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="4" width="13" height="16" rx="2"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/></svg>';
   const IC_EYE   = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.4-6.4 9.5-6.4 9.5 6.4 9.5 6.4-3.4 6.4-9.5 6.4S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>';
   const IC_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.2 2.5 2.5 4.9-5.2"/></svg>';
-  const IC_CHEV  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+  const IC_CHEV  = '<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>';
   // 格:標籤 + 值(可點複製);空值顯示 —;多選欄只顯示優先項+色點
   const emptyValue = '<span class="dtl-empty" role="img" aria-label="未填"><svg aria-hidden="true" focusable="false"><rect width="12" fill="currentColor" shape-rendering="crispEdges"/></svg></span>';
   const cell = (k,v) => {
@@ -10612,7 +10619,7 @@ function openDetail(id){
     <div class="dtl-card">${cell("電話", d.tel)}${cell("LINE", normalizeLineSymbols(d.line))}</div>
   </div>
   <div class="dtl-sec dtl-meta" id="dtlMeta">
-    <div class="dtl-h">${IC_FOLDER}建檔資訊</div>
+    <div class="dtl-h">${IC_FOLDER}<span>建檔資訊</span></div>
     <div class="dtl-card">${cell("建檔日", d.date)}${cell("來源", d.source)}${cell("詢問案", d.ask)}${cell("共有", fieldVals(d,"shared").join("／"))}</div>
   </div>`;
   // 購屋需求:三排 → 區域/類型、預算/房數、車位/車數(狀態已移到標題,不再入格)
@@ -10659,7 +10666,20 @@ detailBg.addEventListener("pointerdown", e => { _dtlDownOnBg = (e.target === det
 detailBg.addEventListener("click", e => { if (e.target === detailBg && _dtlDownOnBg) closeDetail(); _dtlDownOnBg = false; });
 document.getElementById("detailBody").addEventListener("click", e => {
   const tg = e.target.closest(".dtl-tg");
-  if (tg){ e.stopPropagation(); const meta = document.getElementById("dtlMeta"); if (meta){ const open = meta.classList.toggle("open"); tg.classList.toggle("open", open); tg.setAttribute("aria-expanded", open ? "true" : "false"); } return; }   // 三角:展開/收合建檔資訊
+  if (tg){
+    e.stopPropagation();
+    const meta = document.getElementById("dtlMeta");
+    const open = meta.classList.toggle("open");
+    tg.setAttribute("aria-expanded", String(open));
+    tg.title = open ? "收合建檔資訊" : "顯示建檔資訊";
+    const title = meta.querySelector(".dtl-h > span");
+    for (const animation of title.getAnimations()) animation.cancel();
+    if (open){
+      const gold = "var(--detail-title-highlight)";
+      title.animate([{color:gold}, {color:gold}], 1000);
+    }
+    return;
+  }
   const cp = e.target.closest("[data-copy]"); if (cp){ e.stopPropagation(); copyFieldText(cp); }   // 點欄位值複製
 });
 
