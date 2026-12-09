@@ -829,6 +829,9 @@
   .dtl-cell:nth-child(n+3){border-top:1px solid var(--line);}
   .dtl-k,.dtl-empty-pair{color:var(--text-faint);font-size:.78rem;letter-spacing:.05em;flex:none;font-weight:400;}
   .dtl-v{color:var(--ink);font-weight:600;font-size:.93rem;min-width:0;word-break:break-word;font-variant-numeric:tabular-nums;}
+  /* Compensate for the heavier value font's optical center. */
+  .dtl-cell > .dtl-v{position:relative;top:-.375px;}
+  .dtl-v > .multi-wrap{display:flex;width:fit-content;}
   .dtl-empty{position:relative;display:inline-block;width:12px;height:1px;vertical-align:middle;color:var(--text-faint);}
   .dtl-empty svg{position:absolute;left:0;top:-5.5px;width:12px;height:12px;pointer-events:none;}
   .dtl-empty rect{height:var(--dash-stroke,1px);y:calc((12px - var(--dash-stroke,1px))/2);}
@@ -3292,7 +3295,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.09D";
+const APP_VERSION = "2026.12.09E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
