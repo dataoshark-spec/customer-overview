@@ -1901,9 +1901,14 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #tint-panel .tint-text-row .tint-label{flex:none;margin:0}
 .tint-text-modes{display:flex;flex:1;min-width:0}
 
-#columnTextDialog legend:has(.ink-help-button),#tint-panel .tint-label:has(.ink-help-button){display:flex;align-items:center;justify-content:flex-start;gap:4px}
+#columnTextDialog legend:has(.ink-help-button),#tint-panel .tint-label:has(.ink-help-button){display:flex;align-items:baseline;justify-content:flex-start;gap:4px}
 #columnTextDialog button.ink-help-button,#tint-panel button.ink-help-button{position:relative;display:inline-grid;place-items:center;width:14px;height:14px;min-height:0;min-width:0;margin:0;border:0;padding:0;background:transparent;color:#909090;cursor:pointer}
 .ink-help-button svg{width:14px;height:14px}
+.ink-help-anchor{position:relative;align-self:baseline;flex:0 0 14px;height:0}
+:is(#columnTextDialog,#tint-panel) .ink-help-anchor button.ink-help-button{position:absolute;left:0;top:0;transform:translateY(calc(-50% + var(--ink-center,-.36em)));font-size:inherit}
+:is(#columnTextDialog,#tint-panel) button.ink-help-button{border-radius:50%;-webkit-tap-highlight-color:transparent}
+:is(#columnTextDialog,#tint-panel) button.ink-help-button:focus{outline:none;box-shadow:none}
+:is(#columnTextDialog,#tint-panel) button.ink-help-button:focus-visible:not([data-pointer-focus]){outline:2px solid var(--accent);outline-offset:2px}
 .ink-help-button::after{content:"";position:absolute;inset:-4px -2px}
 .ink-help-tip{position:absolute;z-index:20;box-sizing:border-box;width:max-content;margin:0;padding:9px 12px;border:1px solid var(--line);border-radius:9px;color:var(--ink);background:var(--card);box-shadow:0 4px 18px #10182829;font:400 14px/1.55 system-ui}
 .tint-text-note{visibility:hidden;margin:7px 0 16px;color:var(--ink-soft);font-size:12px;line-height:1.5}
@@ -3322,7 +3327,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.10B";
+const APP_VERSION = "2026.12.10C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10094,10 +10099,26 @@ let openInkHelp = null;
 function addInkHelp(panel, label, id, message){
   const button=document.createElement("button");
   button.type="button";button.className="ink-help-button";
+  button.addEventListener("pointerdown",()=>button.setAttribute("data-pointer-focus",""));
+  button.addEventListener("blur",()=>button.removeAttribute("data-pointer-focus"));
+  button.addEventListener("keydown",()=>button.removeAttribute("data-pointer-focus"));
   button.setAttribute("aria-label",label.textContent.trim()+"說明");
   button.setAttribute("aria-controls",id);button.setAttribute("aria-expanded","false");
   button.innerHTML='<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><circle cx="8" cy="8" r="6.6"/><path d="M8 7.3v4"/><circle cx="8" cy="5" r=".8" fill="currentColor" stroke="none"/></svg>';
-  label.append(button);
+  // Anchor to the painted glyphs' centre relative to their alphabetic baseline.
+  const anchor=document.createElement("span");
+  anchor.className="ink-help-anchor";anchor.append(button);label.append(anchor);
+  function alignInk(){
+    const font=getComputedStyle(label),size=parseFloat(font.fontSize);
+    const context=document.createElement("canvas").getContext("2d");
+    if(!context||!size)return;
+    context.font=font.fontWeight+" "+font.fontSize+" "+font.fontFamily;
+    const ink=context.measureText(label.textContent.trim());
+    const center=(ink.actualBoundingBoxDescent-ink.actualBoundingBoxAscent)/(2*size);
+    if(Number.isFinite(center))anchor.style.setProperty("--ink-center",center+"em");
+  }
+  alignInk();
+  if(document.fonts.status==="loading")document.fonts.ready.then(()=>{if(anchor.isConnected)alignInk()});
   const tip=document.createElement("div");
   tip.id=id;tip.className="ink-help-tip";tip.hidden=true;tip.textContent=message;
   button.setAttribute("aria-describedby",id);panel.append(tip);
