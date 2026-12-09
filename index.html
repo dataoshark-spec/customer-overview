@@ -3315,7 +3315,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.09K";
+const APP_VERSION = "2026.12.09L";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -14609,6 +14609,30 @@ html[data-mark-style=combo] #mark-outside .mark-action::after{content:'';positio
   }
 @media(max-width:819px){
   #app.table-mode #tableWrap{--table-radius:12px;}
+  @supports (clip-path:shape(from 0 0, line to 1px 1px, close)){
+    #app.table-mode #tableWrap{
+      --inner-radius:calc(var(--table-radius) - 1px);
+      --header-clip-radius:calc(var(--inner-radius) + 3px);
+    }
+    /* The fixed header fill paints the tangent. Trim the moving layer slightly inside it
+       so fractional compositor offsets during pinch zoom cannot draw a second edge. */
+    #app.table-mode #tableWrap>.tbody-wrap:not(:has(>#mark-outside[hidden])){
+      clip-path:shape(from 0 0, hline to calc(var(--mark-gutter-width) - 1px), vline to 100%, hline to 0, close,
+        move to calc(var(--mark-gutter-width) + var(--header-clip-radius)) 0, hline to calc(100% - var(--header-clip-radius)), arc to 100% var(--header-clip-radius) of var(--header-clip-radius) cw,
+        vline to calc(100% - var(--inner-radius)), arc to calc(100% - var(--inner-radius)) 100% of var(--inner-radius) cw,
+        hline to calc(var(--mark-gutter-width) + var(--inner-radius)), arc to var(--mark-gutter-width) calc(100% - var(--inner-radius)) of var(--inner-radius) cw,
+        vline to var(--header-clip-radius), arc to calc(var(--mark-gutter-width) + var(--header-clip-radius)) 0 of var(--header-clip-radius) cw, close);
+    }
+    #app.table-mode #tableWrap>.tbody-wrap:has(>#mark-outside[hidden]){
+      clip-path:inset(0 0 0 var(--mark-gutter-width) round var(--header-clip-radius) var(--header-clip-radius) var(--inner-radius) var(--inner-radius));
+    }
+    #app.table-mode #tableWrap:has(.thead-wrap)::before{
+      content:"";position:absolute;inset:0 0 auto;height:var(--header-clip-radius);pointer-events:none;
+      border-radius:var(--inner-radius) var(--inner-radius) 0 0;background:var(--accent-deep);
+    }
+    [data-theme="dark"] #app.table-mode #tableWrap:has(.thead-wrap)::before{background:#1B2A46;}
+    #app.table-mode #tableWrap::after{display:none;}
+  }
 }
 @media(min-width:820px){
   /* The scrolling surface includes the marker gutter; start its native thumb inside the frame. */
