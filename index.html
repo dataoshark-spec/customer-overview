@@ -843,7 +843,7 @@
   .dtl-status{flex:none;font-family:"Noto Sans TC",-apple-system,sans-serif;font-size:.8rem;font-weight:800;line-height:1.25;color:var(--accent-deep);background:var(--accent-tint);border:1px solid var(--accent-tint-bd);border-radius:7px;padding:2px 8px;}
   .dtl-name{min-width:0;}
   .dtl-meta{display:none;}
-  .dtl-meta.open{display:flex;flex-direction:column;gap:8px;animation:metaIn .16s ease;}
+  .dtl-meta.open{display:flex;animation:metaIn .16s ease;}
   @keyframes metaIn{from{opacity:0;transform:translateY(-3px);}to{opacity:1;transform:translateY(0);}}
   .dtl-copy{cursor:pointer;border-radius:7px;padding:2px 6px;margin:-2px -6px;transition:box-shadow .1s;}
   @media (hover:hover){ .dtl-copy:hover{box-shadow:inset 0 0 0 100px rgba(43,92,168,.07);} }
@@ -3295,7 +3295,7 @@ return {create};
 <script>
 const historyKey="customer_local_history_v1";
 const historyLimit=20;
-const APP_VERSION = "2026.12.09E";
+const APP_VERSION = "2026.12.09F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10606,13 +10606,14 @@ function openDetail(id){
     return `<div class="dtl-cell"><span class="dtl-k">${esc(k)}</span><span class="dtl-v dtl-copy" data-copy="${esc(copy)}"${attrs}>${m.html}</span></div>`;
   };
   // 客戶資訊(電話/LINE) + 可摺疊的建檔資訊(建檔日/詢問案)
+  const IC_FOLDER = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg>';
   const contact = `<div class="dtl-sec">
-    <div class="dtl-h">${IC_USER}客戶資訊<button type="button" class="dtl-tg" aria-expanded="false" title="顯示建檔資訊">${IC_CHEV}</button></div>
+    <div class="dtl-h">${IC_USER}客戶資訊<button type="button" class="dtl-tg" aria-controls="dtlMeta" aria-expanded="false" title="顯示建檔資訊">${IC_CHEV}</button></div>
     <div class="dtl-card">${cell("電話", d.tel)}${cell("LINE", normalizeLineSymbols(d.line))}</div>
-    <div class="dtl-meta" id="dtlMeta">
-      <div class="dtl-h" style="color:var(--ink-soft);">建檔資訊</div>
-      <div class="dtl-card">${cell("建檔日", d.date)}${cell("來源", d.source)}${cell("詢問案", d.ask)}${cell("共有", fieldVals(d,"shared").join("／"))}</div>
-    </div>
+  </div>
+  <div class="dtl-sec dtl-meta" id="dtlMeta">
+    <div class="dtl-h">${IC_FOLDER}建檔資訊</div>
+    <div class="dtl-card">${cell("建檔日", d.date)}${cell("來源", d.source)}${cell("詢問案", d.ask)}${cell("共有", fieldVals(d,"shared").join("／"))}</div>
   </div>`;
   // 購屋需求:三排 → 區域/類型、預算/房數、車位/車數(狀態已移到標題,不再入格)
   const buy = `<div class="dtl-sec">
