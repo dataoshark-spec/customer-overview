@@ -1901,11 +1901,11 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #tint-panel .tint-text-row .tint-label{flex:none;margin:0}
 .tint-text-modes{display:flex;flex:1;min-width:0}
 
-#columnTextDialog legend:has(.ink-help-button),#tint-panel .tint-label:has(.ink-help-button){display:flex;align-items:baseline;justify-content:flex-start;gap:4px}
+#columnTextDialog legend:has(.ink-help-button),#tint-panel .tint-label:has(.ink-help-button){display:flex;align-items:center;justify-content:flex-start;gap:4px}
 #columnTextDialog button.ink-help-button,#tint-panel button.ink-help-button{position:relative;display:inline-grid;place-items:center;width:14px;height:14px;min-height:0;min-width:0;margin:0;border:0;padding:0;background:transparent;color:#909090;cursor:pointer}
-.ink-help-button svg{width:14px;height:14px}
-.ink-help-anchor{position:relative;align-self:baseline;flex:0 0 14px;height:0}
-:is(#columnTextDialog,#tint-panel) .ink-help-anchor button.ink-help-button{position:absolute;left:0;top:0;transform:translateY(calc(-50% + var(--ink-center,-.36em)));font-size:inherit}
+.ink-help-baseline{display:inline-block;width:0;height:0;vertical-align:baseline}
+:is(#columnTextDialog,#tint-panel) button.ink-help-button{height:16px;flex:0 0 14px}
+.ink-help-button svg{display:block;width:14px;height:14px;pointer-events:none;transform:translateY(var(--ink-help-offset,0px));border-radius:50%}
 :is(#columnTextDialog,#tint-panel) button.ink-help-button{border-radius:50%;-webkit-tap-highlight-color:transparent}
 :is(#columnTextDialog,#tint-panel) button.ink-help-button:focus{outline:none;box-shadow:none}
 :is(#columnTextDialog,#tint-panel) button.ink-help-button:focus-visible:not([data-pointer-focus]){outline:2px solid var(--accent);outline-offset:2px}
@@ -3327,7 +3327,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.10C";
+const APP_VERSION = "2026.12.10D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -9895,6 +9895,7 @@ window.addEventListener("keydown",e=>{
 let statusColors = loadStatusColors();
 let statusColorDraft = null;
 let statusColorAnchor = null;
+let stopStatusInkAlignment = null;
 const STATUS_PURE_COLORS = [{hex:"#ef4444",name:"紅色"},{hex:"#f97316",name:"橙色"},{hex:"#eab308",name:"黃色"},{hex:"#16a34a",name:"綠色"},{hex:"#0891b2",name:"青色"},{hex:"#2563eb",name:"藍色"},{hex:"#7c3aed",name:"紫色"},{hex:"#64748b",name:"灰色"}];
 function normalizeStatusColors(value){
   CustomerDataCore.settings({statusColors:value});
@@ -10104,21 +10105,27 @@ function addInkHelp(panel, label, id, message){
   button.addEventListener("keydown",()=>button.removeAttribute("data-pointer-focus"));
   button.setAttribute("aria-label",label.textContent.trim()+"說明");
   button.setAttribute("aria-controls",id);button.setAttribute("aria-expanded","false");
-  button.innerHTML='<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><circle cx="8" cy="8" r="6.6"/><path d="M8 7.3v4"/><circle cx="8" cy="5" r=".8" fill="currentColor" stroke="none"/></svg>';
-  // Anchor to the painted glyphs' centre relative to their alphabetic baseline.
-  const anchor=document.createElement("span");
-  anchor.className="ink-help-anchor";anchor.append(button);label.append(anchor);
+  button.innerHTML='<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M8 7v4"/><circle cx="8" cy="4.8" r=".7" fill="currentColor" stroke="none"/></svg>';
+  const text=document.createElement("span"),baseline=document.createElement("span");
+  baseline.className="ink-help-baseline";baseline.setAttribute("aria-hidden","true");
+  text.append(label.firstChild,baseline);label.append(text,button);
+  const context=document.createElement("canvas").getContext("2d");
   function alignInk(){
-    const font=getComputedStyle(label),size=parseFloat(font.fontSize);
-    const context=document.createElement("canvas").getContext("2d");
-    if(!context||!size)return;
-    context.font=font.fontWeight+" "+font.fontSize+" "+font.fontFamily;
-    const ink=context.measureText(label.textContent.trim());
-    const center=(ink.actualBoundingBoxDescent-ink.actualBoundingBoxAscent)/(2*size);
-    if(Number.isFinite(center))anchor.style.setProperty("--ink-center",center+"em");
+    if(!context||!button.getClientRects().length)return;
+    const font=getComputedStyle(text),scale=devicePixelRatio*(window.visualViewport?.scale||1);
+    context.font=font.fontStyle+" "+font.fontWeight+" "+(parseFloat(font.fontSize)*scale)+"px "+font.fontFamily;
+    const ink=context.measureText(text.textContent);
+    // Text and the SVG viewport snap to layout pixels separately before mobile zoom.
+    const center=Math.round(baseline.getBoundingClientRect().top)+(ink.actualBoundingBoxDescent-ink.actualBoundingBoxAscent)/(2*scale);
+    const rect=button.getBoundingClientRect();
+    button.style.setProperty("--ink-help-offset",(center-Math.round(rect.top)-rect.height/2)+"px");
   }
+  const observer=new ResizeObserver(alignInk);
+  observer.observe(text);observer.observe(button);
+  const alignmentEvents=new AbortController();
+  window.visualViewport?.addEventListener("resize",alignInk,{signal:alignmentEvents.signal});
+  document.fonts?.addEventListener("loadingdone",alignInk,{signal:alignmentEvents.signal});
   alignInk();
-  if(document.fonts.status==="loading")document.fonts.ready.then(()=>{if(anchor.isConnected)alignInk()});
   const tip=document.createElement("div");
   tip.id=id;tip.className="ink-help-tip";tip.hidden=true;tip.textContent=message;
   button.setAttribute("aria-describedby",id);panel.append(tip);
@@ -10146,6 +10153,7 @@ function addInkHelp(panel, label, id, message){
     window.addEventListener("resize",position,options);
     panel.addEventListener("scroll",position,options);
   });
+  return ()=>{observer.disconnect();alignmentEvents.abort()};
 }
 
 function openStatusColor(name,anchor){
@@ -10158,7 +10166,7 @@ function openStatusColor(name,anchor){
   statusColorPanel.innerHTML='<h3 id="tint-panel-title">'+esc(optionDisplayName("status",name))+' <span class="detail-caption">細部調整</span><button type="button" data-close-tint aria-label="關閉細部調整">×</button></h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><div class="tint-custom-row"><label for="tint-hex">自訂顏色</label><button type="button" class="tint-swatch" aria-label="自訂狀態底色" aria-haspopup="dialog" aria-expanded="false"></button><input id="tint-hex" class="tint-hex" aria-label="狀態底色 HEX 色號" maxlength="7" spellcheck="false" autocomplete="off"></div><div class="tint-label"><label for="tint-range">底色濃度</label><label class="tint-percent"><input class="tint-percent-input" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="底色濃度百分比"><span aria-hidden="true">%</span></label></div><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" aria-label="底色濃度"><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-text-row"><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="status-ink-help"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div></div><p class="tint-text-note" aria-hidden="true">同狀態的物件整列套用此文字顏色，優先於各欄字色。</p><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" class="tint-done">完成</button></div>';
   statusColorPanel.style.display="block";
   statusColorPanel.scrollTop=0;
-  addInkHelp(statusColorPanel,statusColorPanel.querySelector(".tint-text-row .tint-label"),"status-ink-help","選黑字或白字，套用到此狀態的整列文字。");
+  stopStatusInkAlignment=addInkHelp(statusColorPanel,statusColorPanel.querySelector(".tint-text-row .tint-label"),"status-ink-help","選黑字或白字，套用到此狀態的整列文字。");
   setStatusDraftHex(value.hex);
   updateStatusColorPanel();
   statusColorViewportWidth=innerWidth;
@@ -10229,6 +10237,7 @@ function closeStatusColor(restoreFocus=false){
   statusColorPanel.querySelector("dialog[open]")?.close();
   openInkHelp?.();
   const anchor=statusColorAnchor;
+  stopStatusInkAlignment?.();stopStatusInkAlignment=null;
   statusColorDraft=null;statusColorAnchor=null;
   statusColorPanel.style.display="none";
   statusColorPanel.classList.remove("table-tint");
