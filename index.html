@@ -1189,7 +1189,7 @@
 .table-wrap:not(.tsel-on) .ptable tr.table-row-hover :is(.tcell,.topt-trigger,.tcat-trigger,.seg):not(:focus):not(.saved):hover{background:transparent;}
   .tcell{padding:var(--cell-pad) 10px;height:var(--cell-height);line-height:var(--cell-line);outline:none;cursor:text;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .ptable:not(.ro) .tcell[data-field]{transition:background .04s ease;}
+  .ptable:not(.ro) .tcell[data-field]{transition:background .04s ease;touch-action:manipulation;}
   .ptable:not(.ro) .tcell[data-field]:focus{transition:none;}
   .tcell[data-field="tel"],.tcell[data-field="line"],.topt-trigger[data-field="line"]{font-size:.72rem;}
   .tcell[data-field="date"],.tcell.tdate{font-size:.66rem;font-variant-numeric:tabular-nums;color:var(--ink-soft);font-weight:600;}
@@ -3325,7 +3325,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.10K";
+const APP_VERSION = "2026.12.10L";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -6717,8 +6717,7 @@ function tCellEnterEdit(cell, x, y, opts){
   clearTimeout(cell._tSelDelay);
   tCellEdit(cell, x, y, opts);
 }
-// 類 Excel:單擊選取整格、雙擊進入文字編輯(手動偵測雙擊+dblclick 備援;第一下 preventDefault 會讓 detail>=2 失效)
-let pendingTextTap=null;
+// Mouse keeps the spreadsheet's select-then-edit interaction.
 function selectOrEditTableText(cell,e){
   const now=Date.now(), twice=_tCellTap.cell===cell && now-_tCellTap.t<400;
   _tCellTap={cell,t:now};
@@ -6728,28 +6727,69 @@ function selectOrEditTableText(cell,e){
     e.preventDefault();tCellSelect(cell);
   }
 }
+let pendingTextTap=null, lastTextTap=null, touchSelection=null, textPointerType="";
+function clearTouchTextGesture(){
+  pendingTextTap=null;lastTextTap=null;touchSelection=null;
+}
 tableWrap.addEventListener("pointerdown",e=>{
-  pendingTextTap=null;
+  pendingTextTap=null;touchSelection=null;textPointerType=e.pointerType;
   if(!editMode || tselMode || !e.isPrimary || e.button!==0)return;
   const cell=e.target.closest(".tcell[data-field]");
-  if(!cell)return;
-  if(e.pointerType!=="touch"){selectOrEditTableText(cell,e);return;}
+  if(!cell){lastTextTap=null;return;}
+  if(e.pointerType!=="touch"){lastTextTap=null;selectOrEditTableText(cell,e);return;}
+  _tCellTap.cell=null;
   const scroller=cell.closest(".tbody-wrap");
-  if(scroller)pendingTextTap={cell,id:e.pointerId,x:e.clientX,y:e.clientY,scroller,top:scroller.scrollTop,left:scroller.scrollLeft};
+  if(scroller)pendingTextTap={cell,id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,scroller,top:scroller.scrollTop,left:scroller.scrollLeft};
 },true);
-tableWrap.addEventListener("pointercancel",e=>{
-  if(pendingTextTap?.id===e.pointerId){pendingTextTap=null;_tCellTap.cell=null;}
+tableWrap.addEventListener("pointermove",e=>{
+  const tap=pendingTextTap;
+  if(tap?.id===e.pointerId && Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>=8)clearTouchTextGesture();
 },true);
-tableWrap.addEventListener("click",e=>{
+tableWrap.addEventListener("pointercancel",clearTouchTextGesture,true);
+tableWrap.addEventListener("contextmenu",clearTouchTextGesture,true);
+tableWrap.addEventListener("pointerup",e=>{
   const tap=pendingTextTap;
   pendingTextTap=null;
-  if(!tap || !editMode || tselMode || !e.detail || e.target.closest(".tcell[data-field]")!==tap.cell)return;
-  if(Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>=8 ||
-     tap.scroller.scrollTop!==tap.top || tap.scroller.scrollLeft!==tap.left){_tCellTap.cell=null;return;}
-  selectOrEditTableText(tap.cell,e);
+  if(!tap || tap.id!==e.pointerId)return;
+  const cell=tap.cell;
+  if(!editMode || tselMode || !cell.isConnected || e.timeStamp-tap.start>=450 ||
+     Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>=8 ||
+     tap.scroller.scrollTop!==tap.top || tap.scroller.scrollLeft!==tap.left ||
+     !cell.contains(document.elementFromPoint(e.clientX,e.clientY))){
+    clearTouchTextGesture();return;
+  }
+  const editing=tCellIsEditing(cell)&&document.activeElement===cell;
+  const twice=editing && lastTextTap?.cell===cell && e.timeStamp-lastTextTap.time<400 &&
+    Math.hypot(tap.x-lastTextTap.x,tap.y-lastTextTap.y)<12;
+  lastTextTap=twice?null:{cell,x:tap.x,y:tap.y,time:e.timeStamp};
+  if(twice){
+    const all=document.createRange();all.selectNodeContents(cell);
+    const sel=getSelection();sel.removeAllRanges();sel.addRange(all);
+  }else if(!editing){
+    tCellEnterEdit(cell,e.clientX,e.clientY,{syncCaret:true});
+  }else{
+    tPlaceCaretAtPoint(cell,e.clientX,e.clientY);
+  }
+  const sel=getSelection();
+  if(sel.rangeCount && cell.contains(sel.anchorNode)){
+    touchSelection={cell,range:sel.getRangeAt(0).cloneRange()};
+  }
+},true);
+tableWrap.addEventListener("mousedown",e=>{
+  // A touch-generated multi-click can select a word or an entire line in the next cell.
+  const cell=touchSelection?.cell;
+  if(e.button===0 && cell?.contains(e.target) && document.activeElement===cell)e.preventDefault();
+},true);
+tableWrap.addEventListener("click",e=>{
+  // The compatibility click can move the caret again after the editor expands.
+  const saved=touchSelection;
+  touchSelection=null;
+  if(!saved || !e.detail || !saved.cell.contains(e.target) || document.activeElement!==saved.cell)return;
+  e.preventDefault();
+  const sel=getSelection();sel.removeAllRanges();sel.addRange(saved.range);
 },true);
 tableWrap.addEventListener("dblclick", e => {
-  if (!editMode) return;
+  if (!editMode || textPointerType==="touch") return;
   const cell = e.target.closest(".tcell[data-field]");
   if (!cell) return;
   e.preventDefault();
@@ -8238,6 +8278,7 @@ function insideTableAction(button, point){
          point.clientY >= r.top && point.clientY < r.bottom;
 }
 document.addEventListener("pointerdown", e => {
+  if((pendingTextTap||lastTextTap||touchSelection) && (!e.isPrimary || !tableWrap.contains(e.target)))clearTouchTextGesture();
   if (!e.isPrimary){
     // 第二指即使落在表格外，也要中止第一指待判定的點按或長按。
     if (e.pointerType === "touch" && tableActionTouch){
