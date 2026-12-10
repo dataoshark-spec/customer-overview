@@ -490,8 +490,8 @@
   .search input::placeholder{color:var(--text-faint);}
   .search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(43,92,168,.12);}
   /* search-help:start */
-  .search-help-btn{flex:0 0 32px;width:32px;height:36px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:8px;background:transparent;-webkit-tap-highlight-color:transparent;color:#858E93;cursor:pointer;}
-  [data-theme="dark"] .search-help-btn{color:#A6AEB3;}
+  .search-help-btn{flex:0 0 32px;width:32px;height:36px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:8px;background:transparent;-webkit-tap-highlight-color:transparent;color:#878F93;cursor:pointer;}
+  [data-theme="dark"] .search-help-btn{color:#909BA2;}
   .search-help-btn svg{width:17px;height:17px;}
   .search-help-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
   .search-help-pop{position:fixed;z-index:205;box-sizing:border-box;width:506px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding:15px 17px;border:1px solid var(--line);border-radius:13px;background:var(--card);color:var(--ink-soft);box-shadow:0 8px 24px rgba(12,39,45,.14);font-size:.82rem;line-height:1.8;}
@@ -2223,7 +2223,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
           <button type="button" class="search-clear" id="searchClear" aria-label="清除搜尋" title="清除搜尋">✕</button>
         </div>
         <!-- search-help:start -->
-        <button type="button" class="search-help-btn" id="searchHelpBtn" aria-label="搜尋說明" aria-expanded="false" aria-controls="searchHelpPop" title="搜尋說明"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r=".75" fill="currentColor" stroke="none"/></svg></button>
+        <button type="button" class="search-help-btn" id="searchHelpBtn" aria-label="搜尋說明" aria-expanded="false" aria-controls="searchHelpPop" title="搜尋說明"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r=".65" fill="currentColor" stroke="none"/></svg></button>
         <div class="search-help-pop" id="searchHelpPop" role="region" aria-label="搜尋說明" hidden>
           <p>輸入部分文字即可搜尋；多個條件用 /（半形或全形都可） 隔開，而且必須全部符合。</p>
           <p class="search-help-fields"><strong>會搜尋：</strong><span>客戶稱呼、電話、LINE、狀態、區域、類型、預算、房數、車類、車數、來源、詢問、共有，以及客戶需求三欄的內容與自訂標題。</span></p>
@@ -3325,7 +3325,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.10J";
+const APP_VERSION = "2026.12.10K";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
