@@ -13,10 +13,10 @@
 <script>
   /* 註冊 service worker:讓 Chrome 網址列出現「安裝」圖示,並支援離線開啟 */
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function () {
+    document.addEventListener("DOMContentLoaded", function () {
       var h = location.hostname;
       if (h === "127.0.0.1" || h === "localhost") return;
-      navigator.serviceWorker.register("sw.js").catch(function () {});
+      navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).catch(function () {});
     });
   }
   /* 開頁前先套用主題(預設淺色),避免閃一下 */
@@ -72,7 +72,7 @@
 <meta name="apple-mobile-web-app-title" content="客戶總覽">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://apis.google.com/js/api.js" async defer></script>
 <style>
@@ -3327,7 +3327,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.10M";
+const APP_VERSION = "2026.12.10N";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5276,10 +5276,7 @@ function commitAllSegs(ex){
   return ok;
 }
 let openNeedId = null;
-// 表格批次刪除選取模式的旗標。宣告必須在這裡(首次 renderTable 之前):
-// 初始化流程頂層會執行 setDensity(density) → applyFilter → renderTable → trowHTML,
-// trowHTML 會讀 tselMode 來決定列的 class;let 宣告若放在後面的批次刪除區塊,
-// 這條初始化路徑會踩 TDZ(Cannot access 'tselMode' before initialization),整份腳本載入即斷。
+// 表格批次選取的狀態供列繪製及選取操作共用。
 let tselMode = false;
 function openNeedExp(tr, doFocus){
   if(!commitOpenNeedEditors())return false;
@@ -9390,11 +9387,11 @@ tableWrap.addEventListener("focusout", function(){ setTimeout(function(){ if (wi
 function loadDensity(){ if (storageOK){ try { return localStorage.getItem("customer_app_density_v1") || "normal"; } catch (e) {} } return "normal"; }
 function saveDensity(){ if (storageOK){ try { localStorage.setItem("customer_app_density_v1", density); } catch (e) {} } }
 let density = loadDensity();
-function setDensity(d){
+function setDensity(d, redraw = true){
   density = (d === "compact") ? "compact" : "normal";
   cardsEl.classList.toggle("compact", density === "compact");
   saveDensity();
-  applyFilter();
+  if (redraw) applyFilter();
 }
 // At the bottom, the last card can need extra scroll range to stay under the pointer.
 function allowDensityBottomOffset(remainder){
@@ -9436,7 +9433,7 @@ function toggleDensity(anchorId,clientY){
   onLocalChange("settings");
   toast(next === "compact" ? "已切換為緊湊顯示" : "已切換為正常顯示");
 }
-setDensity(density);
+setDensity(density, false);
 
 // ---- Sort dropdown ----
 const sortSel = document.getElementById("sortSel");
@@ -10589,8 +10586,6 @@ const areaPick = makeOptSel("area","選擇區域", true), roomsPick = makeOptSel
       ptypePick = makeOptSel("ptype","選擇車位", true), pnumPick = makeOptSel("pnum","數量", true),
       statusPick = makeOptSel("status","選擇狀態", false), sourcePick = makeOptSel("source","選擇來源", false),
       linePick = makeOptSel("line","選擇 LINE", false), sharedPick = makeOptSel("shared","選擇共有", true);
-// 選項清單就緒後重繪一次,讓「已移除選項」的灰字正確套上(開頁早期 render 時 opts 尚未就緒)
-if (typeof applyFilter === "function") applyFilter();
 document.addEventListener("click", e => { document.querySelectorAll(".opt-sel.open").forEach(el => { if (!eventWithin(e,el)) el.classList.remove("open"); }); });
 
 // ---- 預算/車位 結構化 ----
@@ -11521,11 +11516,11 @@ function collectSettings(){
   const fs = serializeColFilterState();
   return { ...(customerMarkAppearance?{markAppearance:customerMarkAppearance}:{}), density: density, sort: currentSort, colw: colW, theme: theme, opts: customOpts, statusColors: statusColors, ...(Object.keys(optionAliases).length?{optionAliases}:{}), fltorder: filterOrder, expfocus: expFocus, optorder: optOrder, colFilter: fs.colFilter, fltB: fs.fltB };
 }
-function applySettings(s){
+function applySettings(s, redraw = true){
   if (!s || typeof s !== "object") return;
   if (Object.hasOwn(s,"markAppearance"))customerMarkAppearance=s.markAppearance;
   if (Object.prototype.hasOwnProperty.call(s,"optionAliases")) setOptionAliases(s.optionAliases);
-  if (s.density === "compact" || s.density === "normal"){ setDensity(s.density); }
+  if (s.density === "compact" || s.density === "normal"){ setDensity(s.density, redraw); }
   if (Object.hasOwn(s,"sort")){
     currentSort = normalizeSort(s.sort); saveSort();
     if (document.getElementById("sortTxt")) updateSortLabel();
@@ -11539,7 +11534,7 @@ function applySettings(s){
   if (typeof s.expfocus === "boolean"){ expFocus = s.expfocus; saveExpFocus(); applyExpFocus(); }
   if (s.optorder && typeof s.optorder === "object"){ optOrder = s.optorder; saveOptOrder(); }
   if (s.colFilter || s.fltB){ applyColFilterState(s); saveColFilterState(); }
-  applyFilter();
+  if (redraw) applyFilter();
 }
 
 function backupData(){
@@ -11801,7 +11796,7 @@ document.getElementById("setBack").addEventListener("click", closeSettings);
 (function(){ const v = document.getElementById("verLine"); if (v) v.textContent = "客戶總覽 · 更新日 " + APP_VERSION; })();
 
 // 開機還原上次畫面:上次在列表 → 直接回到該分類的列表(分類已被刪除則回「全部」);上次在封面 → 維持預設
-(function(){
+function restoreInitialList(){
   if (!storageOK) return;
   let nav = null;
   try { nav = JSON.parse(localStorage.getItem(NAV_KEY) || "null"); } catch(err){}
@@ -11809,7 +11804,7 @@ document.getElementById("setBack").addEventListener("click", closeSettings);
     const cat = (nav.cat && cats.some(c => c.key === nav.cat)) ? nav.cat : "";
     openList(cat);
   }
-})();
+}
 
 // ===== 外觀主題 (淺色 / 深色) =====
 function loadTheme(){ if (storageOK){ try { const t = localStorage.getItem("customer_app_theme_v1"); if (t === "dark") return "dark"; } catch(e){} } return "light"; }
@@ -12357,7 +12352,9 @@ function legacyPreferenceView(){
   return {items,deleted,cats:bootPreferenceStorage.cats!==null?cats:undefined,settings,catsAt:timestamp("catsAt"),settingsAt:timestamp("settingsAt")};
 }
 let dataState = window._bootState || DataCore.fromView(legacyPreferenceView());
-if(window._bootState && !window._storageCorrupt)applySettings({...defaultPreferenceView().settings,...DataCore.project(dataState).settings});
+if(window._bootState && !window._storageCorrupt)applySettings({...defaultPreferenceView().settings,...DataCore.project(dataState).settings},false);
+// Render the saved list once its data, filters and display settings are ready.
+restoreInitialList();
 let savedPreferenceView=DataCore.clone({cats,settings:collectSettings()});
 function dataView(){return {items,cats,deleted,settings:collectSettings()};}
 let savedDataView=DataCore.clone(dataView()),savedViewState=DataCore.clone(dataState),needsDataPaint=false,pendingLocalBackup=null;

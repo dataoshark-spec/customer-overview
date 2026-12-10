@@ -1,40 +1,60 @@
-/* 客戶總覽：只維護自己作用範圍內的成功快取。 */
-const SCOPE=self.registration.scope;
-const PREFIX="customer-shell:"+SCOPE+":";
-const CACHE=PREFIX+"20261210M";
-const SHELL=["./","./index.html","./icon-192.png","./icon-180.png","./icon-512.png"];
-const ASSETS=new Set(SHELL.map(x=>new URL(x,SCOPE).href));
-self.addEventListener("install",e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL.map(x=>new Request(new URL(x,SCOPE).href,{cache:"reload"})))).then(()=>self.skipWaiting()));
+/* 客戶總覽：只維護自己作用範圍內的版本快取。 */
+const SCOPE = self.registration.scope;
+const PREFIX = "customer-shell:" + SCOPE + ":";
+const BUILD = "20261210N";
+const CACHE = PREFIX + BUILD;
+const INDEX = new URL("./index.html", SCOPE).href;
+const ASSETS = ["./index.html", "./icon-192.png", "./icon-180.png", "./icon-512.png"]
+  .map(path => new URL(path, SCOPE).href);
+const SHELL_URLS = new Set(ASSETS);
+
+self.addEventListener("install", event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(ASSETS.map(url => new Request(url, {cache: "reload"})));
+    // A CDN can briefly serve the previous HTML while the new worker is already visible.
+    const page = await cache.match(INDEX);
+    const html = await page.text();
+    const version = /const APP_VERSION\s*=\s*"([^"]+)"/.exec(html);
+    if (!version || version[1].replace(/\./g, "") !== BUILD) {
+      throw new Error("首頁與離線版本不一致");
+    }
+    await self.skipWaiting();
+  })());
 });
-self.addEventListener("activate",e=>{
-  e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(PREFIX) && key !== CACHE)
+      .map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
-self.addEventListener("fetch",e=>{
-  const req=e.request;if(req.method!=="GET")return;
-  const url=new URL(req.url);
-  if(url.origin!==self.location.origin)return;
-  // Version and launch parameters share the same scoped offline asset.
-  url.search="";
-  if(!ASSETS.has(url.href))return;
-  e.respondWith((async()=>{
-    const cache=await caches.open(CACHE);
-    try{
-      const res=await fetch(req);
-      if(res.ok&&res.type!=="opaque"){
-        // Keep one version of the application shell together. Upgrade via SW install.
-        return res;
+
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  url.search = "";
+  const key = url.href === SCOPE ? INDEX : url.href;
+  if (!SHELL_URLS.has(key)) return;
+
+  event.respondWith((async () => {
+    // Only install writes the shell. Late requests from an older tab cannot replace it.
+    try {
+      const cached = await caches.match(key, {cacheName: CACHE});
+      if (cached) return cached;
+    } catch {}
+    try {
+      return await fetch(request);
+    } catch {
+      if (request.mode === "navigate") {
+        return new Response("<!doctype html><meta charset=utf-8><title>離線</title><p>目前離線，請連線後重新開啟客戶總覽。</p>", {
+          status: 503, headers: {"Content-Type": "text/html; charset=utf-8"}
+        });
       }
-      const hit=await cache.match(url.href);if(hit)return hit;
-      return res;
-    }catch(err){
-      const hit=await cache.match(url.href);if(hit)return hit;
-      if(req.mode==="navigate"){
-        const page=await cache.match(new URL("./index.html",SCOPE).href);
-        if(page)return page;
-        return new Response("<!doctype html><meta charset=utf-8><title>離線</title><p>目前離線，請連線後重新開啟客戶總覽。</p>",{status:503,headers:{"Content-Type":"text/html; charset=utf-8"}});
-      }
-      return new Response("Offline",{status:503,headers:{"Content-Type":"text/plain; charset=utf-8"}});
+      return new Response("Offline", {status: 503, headers: {"Content-Type": "text/plain; charset=utf-8"}});
     }
   })());
 });
