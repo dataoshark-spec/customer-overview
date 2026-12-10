@@ -836,6 +836,8 @@
   .dtl-empty-pair{white-space:nowrap;letter-spacing:normal;}
   .dtl-empty-pair .dtl-empty{margin-inline-start:calc(8px - .05em - var(--end-bearing,0px));vertical-align:var(--dash-rise,middle);}
   /* 詳細檢視標題:客戶狀態小標(非襯線 accent pill)放在名字左邊 */
+  /* 明細與客戶表單自行處理左右滑關閉，避免同一手勢觸發瀏覽器上一頁。 */
+  html:has(#detailBg.open, #modalBg.open){overscroll-behavior-x:contain;}
   #detailTitle{display:flex;align-items:center;gap:9px;min-width:0;overflow:hidden;}
   #detailBg .modal-head .x{position:relative;z-index:1;}
   .dtl-status{flex:none;font-family:"Noto Sans TC",-apple-system,sans-serif;font-size:.8rem;font-weight:800;line-height:1.25;color:var(--accent-deep);background:var(--accent-tint);border:1px solid var(--accent-tint-bd);border-radius:7px;padding:2px 8px;}
@@ -3325,7 +3327,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.10L";
+const APP_VERSION = "2026.12.10M";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10992,7 +10994,11 @@ const selCount = document.getElementById("selCount");
 const selDelete = document.getElementById("selDelete");
 const selCancel = document.getElementById("selCancel");
 let pressTimer = null, pressX = 0, pressY = 0, longPressed = false, pressId = null, pressCard = null;
-let suppressClick = false; // set by swipe-back to swallow the trailing ghost click
+let swipeClickDeadline = 0;
+function suppressTrailingSwipeClick(){ swipeClickDeadline = performance.now() + 500; }
+cardsEl.addEventListener("pointerdown", e => {
+  if (e.isPrimary) swipeClickDeadline = 0;
+}, true);
 const isLink = t => t.closest("a, .chip, .tel");
 
 function updateSelbar(){
@@ -11372,7 +11378,7 @@ function preventHeldDeleteScroll(e){
   }, true);
 })();
 cardsEl.addEventListener("click", e => {
-  if (suppressClick){ suppressClick = false; return; }
+  if (e.detail && performance.now() < swipeClickDeadline){ swipeClickDeadline = 0; return; }
   if (longPressed){ longPressed = false; e.preventDefault(); e.stopPropagation(); return; }
   const card = e.target.closest("[data-id]");
   if (!card) return;
@@ -12243,6 +12249,7 @@ document.addEventListener("pointercancel", endCatDrag);
   }
 
   document.addEventListener("touchstart", function(e){
+    picker?.removeEventListener("touchmove", trackPickerMove);
     picker = mobilePicker(e.target);
     if (picker){
       track = false;
@@ -12253,6 +12260,7 @@ document.addEventListener("pointercancel", endCatDrag);
       const touch = e.touches[0];
       finger = touch.identifier; horizontal = false;
       sx = touch.clientX; sy = touch.clientY; st = Date.now();
+      picker.addEventListener("touchmove",trackPickerMove,{passive:false});
       return;
     }
     if(document.querySelector("dialog[open],#dataSafetyPanel,#confirmBg.open")){track=false;return;}
@@ -12271,20 +12279,24 @@ document.addEventListener("pointercancel", endCatDrag);
     if (_cb && _cb.classList.contains("open")) skip = true;   // 日曆開啟時不攔手勢(日曆有自己的取消/點外關閉)
   }, { passive: true });
 
-  document.addEventListener("touchmove", function(e){
+  function trackPickerMove(e){
     if (!picker || finger === null) return;
     const touch = e.touches[0];
     const dx=Math.abs(touch.clientX-sx), dy=Math.abs(touch.clientY-sy);
     if (e.touches.length !== 1 || touch.identifier !== finger) finger = null;
     else if (!horizontal && dy > 12 && dy > dx) finger = null;
     else if (dx > 12 && dx > dy*RATIO) horizontal = true;
-  }, {passive:true});
+    // A native fling on the dismissed picker can consume the next independent tap.
+    if(finger !== null && horizontal && e.cancelable)e.preventDefault();
+  }
   document.addEventListener("touchcancel", function(){
+    picker?.removeEventListener("touchmove",trackPickerMove);
     picker = null; finger = null; track = false;
   }, {passive:true});
   document.addEventListener("touchend", function(e){
     if (picker){
       const layer = picker, id = finger;
+      layer.removeEventListener("touchmove",trackPickerMove);
       picker = null; finger = null;
       const touch = e.changedTouches[0];
       if (!touch || touch.identifier !== id || e.touches.length || mobilePicker(document.elementFromPoint(sx,sy)) !== layer ||
@@ -12307,30 +12319,26 @@ document.addEventListener("pointercancel", endCatDrag);
       // 詳情頁開啟時橫滑 = 只關閉詳情,留在列表(避免連帶觸發 goBack 跳回封面)
       if (detailWasOpen){
         e.preventDefault();
-        suppressClick = true;
-        setTimeout(function(){ suppressClick = false; }, 500);
+        suppressTrailingSwipeClick();
         if (detailBg.classList.contains("open")) closeDetail();
         return;
       }
       // 編輯客戶表單開啟時,橫向滑動 = 關閉表單(返回)
       if (modalBg.classList.contains("open")){
         e.preventDefault();
-        suppressClick = true;
-        setTimeout(function(){ suppressClick = false; }, 500);
+        suppressTrailingSwipeClick();
         closeForm();
         return;
       }
       if (swipeClosePopups()){            // 浮層開著:這一滑只負責關閉浮層
         e.preventDefault();
-        suppressClick = true;
-        setTimeout(function(){ suppressClick = false; }, 500);
+        suppressTrailingSwipeClick();
         return;
       }
       if (overlayOpen()) return;          // 對話框類(表單/管理類型/確認/排序)維持原行為
       if (currentView() === "cover") return;
       e.preventDefault();                 // 吞掉手勢後的殘留 click
-      suppressClick = true;
-      setTimeout(function(){ suppressClick = false; }, 500);
+      suppressTrailingSwipeClick();
       goBack();
     }
   }, { passive: false });
@@ -14187,6 +14195,9 @@ let syncConnected = false, syncEmail = null;
   #columnTextDialog .clcp-presets{gap:5px;margin-top:5px;}
   #columnTextDialog .clcp-presets button{height:30px;}
   #columnTextDialog footer{margin-top:7px;}
+}
+@media(max-width:380px) and (max-height:650px){
+  #columnTextDialog:has(.ct-palette:not(:empty)){padding-block:8px;}
 }
 @media(max-width:480px) and (max-height:750px),(max-width:380px){
   #columnTextDialog{padding:10px;}
