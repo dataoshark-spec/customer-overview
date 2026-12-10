@@ -732,6 +732,7 @@
   .cards{padding-bottom:32px;}
   @media screen{
     .cards.cmode-view:not(.selecting) > .card{content-visibility:auto;contain-intrinsic-block-size:auto 274px;}
+    .cards.cmode-view:not(.selecting) > .card[data-switch-layout]{content-visibility:visible;}
     .cards.cmode-view:not(.selecting) > .compact-card{contain-intrinsic-block-size:auto 85px;}
   }
   .card-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:13px;padding-top:13px;border-top:1px solid var(--line);}
@@ -3327,7 +3328,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.10N";
+const APP_VERSION = "2026.12.10O";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4325,6 +4326,8 @@ function viewMarkupCache(host){
   const invalidate=changes=>{
     if(changes.some(m=>{
       if(m.target===host && m.type==="attributes")return false;
+      // Measuring a card to restore its scroll position does not change its contents.
+      if(m.attributeName==="data-switch-layout" && m.target.parentElement===cardsEl)return false;
       if(m.target.closest?.("#mark-outside"))return false;
       if(m.type==="childList" && [...m.addedNodes,...m.removedNodes].every(n=>n.id==="mark-outside"))return false;
       return true;
@@ -4475,7 +4478,7 @@ function syncTableChrome(){
   const touchHead=bw.querySelector(".thead-wrap");
   if(touchHead){
     const height=touchHead.offsetHeight+"px";
-    if(bw.style.getPropertyValue("--touch-head-height")!==height)bw.style.setProperty("--touch-head-height",height);
+    if(tableWrap.style.getPropertyValue("--touch-head-height")!==height)tableWrap.style.setProperty("--touch-head-height",height);
   }
   const sbw = Math.max(0, bw.offsetWidth - bw.clientWidth);
   if (tableWrap.style.getPropertyValue("--sbw") !== sbw + "px") tableWrap.style.setProperty("--sbw", sbw + "px");
@@ -8571,12 +8574,12 @@ function restoreSwitchCardPosition(){
   // Lay out nearby cards before measuring the offset. Off-screen cards keep their lazy layout.
   const nearby=[];
   for(let n=card;n && n.getBoundingClientRect().bottom>-2*innerHeight;n=n.previousElementSibling)nearby.push(n);
-  for(const n of nearby)n.style.contentVisibility="visible";
+  for(const n of nearby)n.setAttribute("data-switch-layout","");
   const rect=card.getBoundingClientRect();
   const delta=rect.top-edge-Math.max(saved.offset,1-rect.height);
   if(Math.abs(delta)>0.5)window.scrollBy({top:delta,behavior:"instant"});
   if(nearby.length)requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    for(const n of nearby)n.style.removeProperty("content-visibility");
+    for(const n of nearby)n.removeAttribute("data-switch-layout");
   }));
 }
 
