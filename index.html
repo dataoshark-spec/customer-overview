@@ -2194,6 +2194,8 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 @media(max-height:420px){:is(#catmenu,#toptmenu).show>.opt-add{position:static}}
 :is(#catmenu,#toptmenu).show,#replacementList{scrollbar-width:none;}
 #modalBg .opt-menu{scrollbar-width:none}
+#modalBg .opt-menu > .topt-empty{background:transparent}
+#modalBg .opt-menu > .topt-empty:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #modalBg .cselect > .choice-hints{position:absolute}
 #modalBg .cselect:not(.open) > .choice-hints{display:none}
 body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
@@ -3367,7 +3369,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.12H";
+const APP_VERSION = "2026.12.12I";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
