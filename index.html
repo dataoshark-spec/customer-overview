@@ -1867,6 +1867,9 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #statusMenu{gap:0}
 .status-menu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 5px 9px}
 .status-menu-head strong{font-size:17px;line-height:1.4}
+.picker-heading{display:flex;align-items:baseline;min-width:0;white-space:nowrap;column-gap:.25em}
+.picker-heading-name{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink-soft);font-weight:500}
+.status-menu-head:has(.picker-heading) button{flex:none}
 .status-menu-head button,#fltX,.modal-head .x,.data-dialog-head .x,.visibility-close,
 #tint-palette-dialog .mini-close,#columnTextDialog header [data-dismiss],#mark-color-dialog .mark-dialog-head .fo-close{appearance:none;box-sizing:border-box;padding:0;min-height:0;display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink-soft);cursor:pointer;font-family:"Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:26px;font-weight:500;line-height:1}
 .status-menu-head+.cselect-opt.topt-empty{background:var(--surface-2)}
@@ -2393,7 +2396,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
         </div>
         <div class="row3">
           <label>狀態
-            <div class="cselect opt-sel" id="statusSel"><button type="button" class="cselect-btn" id="statusBtn" aria-haspopup="listbox"><span class="cselect-txt" id="statusTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="statusMenu" role="listbox"></div></div>
+            <div class="cselect opt-sel" id="statusSel"><button type="button" class="cselect-btn" id="statusBtn" aria-haspopup="listbox"><span class="cselect-txt" id="statusTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="statusMenu" role="listbox" aria-labelledby="statusMenuHeading"></div></div>
           </label>
           <label>需求區域
             <div class="cselect opt-sel" id="areaSel"><button type="button" class="cselect-btn" id="areaBtn" aria-haspopup="listbox"><span class="cselect-txt" id="areaTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="areaMenu" role="listbox"></div></div>
@@ -2540,8 +2543,8 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
 
 <!-- ===== Category dropdown menu (table view) ===== -->
 <div id="tablePickerShade" aria-hidden="true"></div>
-<div class="catmenu" id="catmenu" role="listbox"></div>
-<div id="toptmenu" role="listbox"></div>
+<div class="catmenu" id="catmenu" role="listbox" aria-labelledby="catmenuHeading"></div>
+<div id="toptmenu" role="listbox" aria-labelledby="toptmenuHeading"></div>
 <div id="needHover" role="tooltip" aria-hidden="true"></div>
 <div id="multiHover" role="tooltip" aria-hidden="true"></div>
 
@@ -3361,7 +3364,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.12D";
+const APP_VERSION = "2026.12.12E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4216,7 +4219,7 @@ function optionMenuFooter(category=false){
 }
 function buildOptMenuHTML(optKey, curArr, multi, emptyOn, curSingle, table=false){
   const statusMenu = optKey === "status" && !multi;
-  const header = statusMenu ? '<div class="status-menu-head"><strong>狀態</strong><button type="button" data-close-status-menu aria-label="關閉選單">×</button></div>' : "";
+  const header = statusMenu && !table ? pickerHeading("狀態", items.find(row=>row.id===editingId), "statusMenu") : "";
   return header + `<button type="button" class="cselect-opt topt-empty${emptyOn?" sel":""}" data-v="" aria-label="${statusMenu?"清空這筆狀態":"清空這個欄位"}" aria-pressed="${emptyOn}">—</button>`
     + optList(optKey).map(v => {
       if (optKey === "status" && !multi) return buildStatusColorMenuRow(v, curSingle);
@@ -7638,8 +7641,13 @@ function onCatMenuKey(e){
   }
 }
 document.addEventListener("keydown", onCatMenuKey, true);
-function tablePickerHeading(label){
-  return '<div class="status-menu-head"><strong>'+esc(label)+'</strong><button type="button" data-close-picker aria-label="關閉'+esc(label)+'選單">×</button></div>';
+function pickerHeading(label, record, menuId){
+  const showName = record && !(discreet.on && discreet.fields.includes("cust"));
+  const name = showName ? String(record.cust ?? "").trim() || "（未填稱呼）" : "";
+  const closeAttr = menuId === "statusMenu" ? "data-close-status-menu" : "data-close-picker";
+  return '<div class="status-menu-head"><strong id="'+menuId+'Heading" class="picker-heading"><span>'+esc(label)+'</span>'+
+    (name ? ' <span class="picker-heading-name">'+esc(name)+'</span>' : '')+
+    '</strong><button type="button" '+closeAttr+' aria-label="關閉'+esc(label)+'選單">×</button></div>';
 }
 function bindChoiceHints(list){
   const layer=document.createElement("div");
@@ -7714,7 +7722,7 @@ function renderCatMenu(){
   if (!catTrigger) return;
   const it = tFindItem(catTrigger); if (!it) return;
   const cur = fieldVals(it, "cat");
-  catmenu.innerHTML = tablePickerHeading("類型")+
+  catmenu.innerHTML = pickerHeading("類型", it, "catmenu")+
     '<button type="button" class="catmenu-opt topt-empty" data-key="" aria-label="清空這筆類型" aria-pressed="'+(!cur.length)+'">—</button>'+cats.map(c => {
     const on = cur.includes(c.key);
     const pri = on && cur[0] === c.key;
@@ -7826,7 +7834,7 @@ function renderToptMenu(){
   const curArr = multi ? fieldVals(it, toptField) : [toptField === "pNum" ? (it.pNum ? String(it.pNum) : "") : String(it[toptField] || "")].filter((v,i,a)=> true);
   const curSingle = multi ? "" : fieldPrimary(it,toptField);
   const emptyOn = multi ? curArr.length === 0 : curSingle === "";
-  toptmenu.innerHTML = (toptKey==="status"?"":tablePickerHeading(FLT_NAME[toptField]))+buildOptMenuHTML(toptKey, curArr, multi, emptyOn, curSingle, true);
+  toptmenu.innerHTML = pickerHeading(FLT_NAME[toptField], it, "toptmenu")+buildOptMenuHTML(toptKey, curArr, multi, emptyOn, curSingle, true);
 }
 function openOptMenu(trigger){
   if (toptTrigger && toptTrigger !== trigger) closeOptMenu();
