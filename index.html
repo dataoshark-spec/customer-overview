@@ -1896,6 +1896,8 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 :root:not(.status-keyboard-focus) #toptmenu:has(>.status-color-line) .cselect-opt.kb{outline:none}
 .status-color-dot,.category-option-dot{display:block;width:18px;height:18px;border-radius:50%;background:var(--dot);border:2px solid var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--dot) 30%,var(--line));box-sizing:border-box}
 .status-color-dot.none,.category-option-dot.none{background:linear-gradient(135deg,transparent 43%,var(--text-faint) 44%,var(--text-faint) 55%,transparent 56%);box-shadow:0 0 0 1px var(--line)}
+#catSelMenu .category-option-dot:not(.none){width:14px;height:14px;margin:2px;border:0;box-shadow:none}
+#catSelMenu .category-option-dot.is-white{border:1px solid var(--line)}
 .status-color-line>.opt-del{flex:none;position:static;margin-left:1px}
 #tint-panel{display:none;position:fixed;z-index:450;width:min(310px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;box-sizing:border-box;padding:14px;border:1px solid var(--line);border-radius:19px;background:var(--card);color:var(--ink);box-shadow:0 18px 50px -14px rgba(28,48,77,.25),0 3px 10px rgba(28,48,77,.05);font-family:inherit}
 #tint-panel>h3{font-size:17px;font-weight:700;line-height:1.4;margin:0 0 14px;overflow-wrap:anywhere}
@@ -3380,7 +3382,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.12J";
+const APP_VERSION = "2026.12.12K";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3715,7 +3717,7 @@ function pickedCategoryColor(cat){
 }
 function categoryDot(cat){
   const hex=pickedCategoryColor(cat);
-  return `<span class="dot category-option-dot${hex?"":" none"}" role="img" aria-label="${hex||"無底色"}" style="--dot:${safeColor(cat.color)}"></span>`;
+  return `<span class="dot category-option-dot${!hex?" none":hex==="#ffffff"?" is-white":""}" role="img" aria-label="${hex||"無底色"}" style="--dot:${safeColor(cat.color)}"></span>`;
 }
 function saveCategoryColor(original,hex){
   const current=cats.find(c=>c.key===original.key);
