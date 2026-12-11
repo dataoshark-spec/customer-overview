@@ -1410,7 +1410,7 @@
   .fbud input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(43,92,168,.12);}
   .fbud-hint{font-size:.78rem;color:var(--text-faint);padding:0 2px 4px;}
   .fpanel-foot{display:flex;gap:10px;margin-top:12px;}
-  .fpanel-foot .cal-fbtn{padding:12px;font-size:.95rem;}
+  #fltBg .fpanel-foot .cal-fbtn{padding:12px;font-size:.95rem;}
   .needexp-hbtn:active{background:var(--surface-1);}
   .need-h{font-weight:800;font-size:1.06em;color:var(--accent-deep);}
   /* 舊式整行標題內的局部標題只保留範圍，不重複放大。 */
@@ -1872,8 +1872,8 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 .status-menu-head+.cselect-opt.topt-empty{background:var(--surface-2)}
 .status-color-line>.cselect-opt{justify-content:flex-start;gap:7px}
 .status-color-line>.cselect-opt>.opt-txt{flex:0 1 auto}
-#fltBody .fopt-main input[type="checkbox"],#statusHideChoices input[type="checkbox"]{appearance:none;box-sizing:border-box;flex:none;width:12px;height:12px;margin:0;border-radius:50%;border:1px solid var(--ink-soft);background:transparent;}
-#fltBody .fopt-main input[type="checkbox"]:checked,#statusHideChoices input[type="checkbox"]:checked{border:4px solid var(--accent-deep);}
+#fltBody .fopt-main input[type="checkbox"]{appearance:none;box-sizing:border-box;flex:none;width:12px;height:12px;margin:0;border-radius:50%;border:1px solid var(--ink-soft);background:transparent;}
+#fltBody .fopt-main input[type="checkbox"]:checked{border:4px solid var(--accent-deep);}
 .option-ring{position:relative;box-sizing:border-box;flex:none;width:12px;height:12px;border:1px solid var(--ink-soft);border-radius:50%}
 .sel>.option-ring{border:4px solid var(--accent-deep)}
 .option-ring::after{content:"";position:absolute;width:20px;height:26px;top:50%;left:50%;transform:translate(-50%,-50%)}
@@ -2509,8 +2509,8 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
 
   <!-- ===== Toast ===== -->
   <dialog class="visibility-dialog" id="discreetDialog" aria-labelledby="discreetTitle" aria-describedby="discreetDesc">
-    <header><h2 id="discreetTitle">低調模式設定</h2><button type="button" class="visibility-close" data-cancel aria-label="關閉低調模式設定">×</button></header>
-    <p id="discreetDesc">勾選開啟時要隱藏的欄位</p>
+    <header><h2 id="discreetTitle">低調模式</h2><button type="button" class="visibility-close" data-cancel aria-label="關閉低調模式">×</button></header>
+    <p id="discreetDesc">被勾選的標題，整個標題及欄位會隱藏。</p>
     <div class="visibility-choices" id="discreetChoices"></div>
     <div class="fpanel-foot">
       <button type="button" class="cal-fbtn cal-cancel" id="discreetCancel">取消</button>
@@ -2519,7 +2519,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
   </dialog>
   <dialog class="visibility-dialog" id="statusHideDialog" aria-labelledby="statusHideTitle" aria-describedby="statusHideDesc">
     <header><h2 id="statusHideTitle">隱藏狀態</h2><button type="button" class="visibility-close" data-cancel aria-label="關閉隱藏狀態">×</button></header>
-    <p id="statusHideDesc">勾選要隱藏的客戶狀態。套用後，表格和卡片都會隱藏這些客戶。</p>
+    <p id="statusHideDesc">被勾選的狀態，對應的客戶會從表格與卡片隱藏。</p>
     <div class="visibility-choices" id="statusHideChoices"></div>
     <div class="fpanel-foot">
       <button type="button" class="cal-fbtn cal-cancel" id="statusHideCancel">取消</button>
@@ -3361,7 +3361,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.12C";
+const APP_VERSION = "2026.12.12D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
