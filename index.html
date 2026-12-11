@@ -568,9 +568,12 @@
   @media(any-pointer:fine){#app:not(.table-mode) .tabs{user-select:none;}}
   .tabs::-webkit-scrollbar{display:none;}
   .cat-manage{flex:none;width:38px;height:38px;border-radius:10px;border:1px dashed var(--border-2);background:var(--card);
-    color:var(--ink-soft);font-size:1.25rem;line-height:1;cursor:pointer;display:grid;place-items:center;
+    color:var(--ink-soft);padding:0;cursor:pointer;display:grid;place-items:center;
     transition:background .15s ease,border-color .15s ease,color .15s ease;}
-  .cat-manage:hover{border-color:var(--accent);color:var(--accent-deep);background:var(--accent-tint);}
+  .cat-manage svg{display:block;width:18px;height:18px;pointer-events:none;}
+  @media (hover:hover) and (pointer:fine){
+    .cat-manage:hover{border-color:var(--accent);color:var(--accent-deep);background:var(--accent-tint);}
+  }
   .tab{flex:none;font-family:inherit;font-size:.88rem;font-weight:700;color:var(--ink-soft);
     background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer;
     white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;line-height:1;
@@ -2224,7 +2227,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
       </header>
       <div class="tabs-row">
         <div class="tabs" id="tabs"><button type="button" class="tab" id="allCategoryTab" data-cat="">全部</button></div>
-        <button class="cat-manage" id="catManage" aria-label="管理類型" title="管理類型">＋</button>
+        <button class="cat-manage" id="catManage" aria-label="管理類型" title="管理類型"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 2v14M2 9h14"/></svg></button>
       </div>
       <div class="search">
         <div class="search-box">
@@ -3334,7 +3337,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.12A";
+const APP_VERSION = "2026.12.12B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -12019,7 +12022,7 @@ catListEl.addEventListener("keydown",e=>{
   const anchor=e.target.closest(".cat-ink");
   if(anchor&&["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();openCatInkMenu(anchor);}
 });
-function openCatManager(){ renderCatList(); catNewEl.value = ""; catBg.classList.add("open"); sizeCatManager(); lockOverlay(); }
+function openCatManager(){ renderCatList(); catNewEl.value = ""; catBg.classList.add("open"); sizeCatManager(); lockOverlay(document.getElementById("catManage")); }
 function closeCatManager(){ closeCatInkMenu(); catBg.classList.remove("open"); unlockOverlay(); applyPendingMergeIfAny(); }
 document.getElementById("catManage").addEventListener("click", openCatManager);
 document.getElementById("catCloseX").addEventListener("click", closeCatManager);
@@ -12239,11 +12242,14 @@ document.addEventListener("pointercancel", endCatDrag);
     if (!matchMedia("(max-width:819px)").matches) return null;
     const dialog = target?.closest("dialog[open]") || document.querySelector("dialog[open]");
     if (dialog) return dialog;
+    if(catBg.classList.contains("open") && target?.closest("#catBg > .modal") &&
+       !document.querySelector("#confirmBg.open,#dataSafetyPanel,#cpick.show,#catInkMenu:not([hidden])"))return catBg;
     return document.querySelector("#tint-panel.table-tint") || document.querySelector("#catmenu.show,#toptmenu.show");
   }
   function dismissPicker(layer){
     const expanded=layer.matches("#optionDeleteDialog") && layer.querySelector('[aria-expanded="true"]');
     if (expanded) expanded.click();
+    else if (layer===catBg) closeCatManager();
     else if (layer.matches("#tint-panel")) closeStatusColor(true);
     else if (layer.matches("dialog")){
       const cancel = layer.querySelector("#optionRenameCancel,[data-cancel],button[value=cancel]");
@@ -12298,7 +12304,7 @@ document.addEventListener("pointercancel", endCatDrag);
       finger = null;
       const target = e.target;
       if (e.touches.length !== 1 || !picker.contains(target) ||
-          target.closest("input:not(.visibility-choices input[type=checkbox]),textarea,select,[contenteditable=true],[role=slider],.clcp-sv,.opt-drag,[data-shape]")) return;
+          target.closest("input:not(.visibility-choices input[type=checkbox]),textarea,select,[contenteditable=true],[role=slider],.clcp-sv,.opt-drag,.cat-drag,[data-shape]")) return;
       const touch = e.touches[0];
       finger = touch.identifier; horizontal = false;
       sx = touch.clientX; sy = touch.clientY; st = Date.now();
