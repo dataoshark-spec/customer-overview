@@ -2396,7 +2396,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
         </div>
         <div class="row3">
           <label>狀態
-            <div class="cselect opt-sel" id="statusSel"><button type="button" class="cselect-btn" id="statusBtn" aria-haspopup="listbox"><span class="cselect-txt" id="statusTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="statusMenu" role="listbox" aria-labelledby="statusMenuHeading"></div></div>
+            <div class="cselect opt-sel" id="statusSel"><button type="button" class="cselect-btn" id="statusBtn" aria-haspopup="listbox"><span class="cselect-txt" id="statusTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="statusMenu" role="listbox" aria-label="狀態"></div></div>
           </label>
           <label>需求區域
             <div class="cselect opt-sel" id="areaSel"><button type="button" class="cselect-btn" id="areaBtn" aria-haspopup="listbox"><span class="cselect-txt" id="areaTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="areaMenu" role="listbox"></div></div>
@@ -3364,7 +3364,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.12E";
+const APP_VERSION = "2026.12.12F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4219,8 +4219,7 @@ function optionMenuFooter(category=false){
 }
 function buildOptMenuHTML(optKey, curArr, multi, emptyOn, curSingle, table=false){
   const statusMenu = optKey === "status" && !multi;
-  const header = statusMenu && !table ? pickerHeading("狀態", items.find(row=>row.id===editingId), "statusMenu") : "";
-  return header + `<button type="button" class="cselect-opt topt-empty${emptyOn?" sel":""}" data-v="" aria-label="${statusMenu?"清空這筆狀態":"清空這個欄位"}" aria-pressed="${emptyOn}">—</button>`
+  return `<button type="button" class="cselect-opt topt-empty${emptyOn?" sel":""}" data-v="" aria-label="${statusMenu?"清空這筆狀態":"清空這個欄位"}" aria-pressed="${emptyOn}">—</button>`
     + optList(optKey).map(v => {
       if (optKey === "status" && !multi) return buildStatusColorMenuRow(v, curSingle);
       return namedOptionRow(buildOptMenuRowHTML(v,{multi,curArr,curSingle,optKey,table}),optKey,v);
@@ -7644,10 +7643,9 @@ document.addEventListener("keydown", onCatMenuKey, true);
 function pickerHeading(label, record, menuId){
   const showName = record && !(discreet.on && discreet.fields.includes("cust"));
   const name = showName ? String(record.cust ?? "").trim() || "（未填稱呼）" : "";
-  const closeAttr = menuId === "statusMenu" ? "data-close-status-menu" : "data-close-picker";
   return '<div class="status-menu-head"><strong id="'+menuId+'Heading" class="picker-heading"><span>'+esc(label)+'</span>'+
     (name ? ' <span class="picker-heading-name">'+esc(name)+'</span>' : '')+
-    '</strong><button type="button" '+closeAttr+' aria-label="關閉'+esc(label)+'選單">×</button></div>';
+    '</strong><button type="button" data-close-picker aria-label="關閉'+esc(label)+'選單">×</button></div>';
 }
 function bindChoiceHints(list){
   const layer=document.createElement("div");
@@ -7793,7 +7791,7 @@ function toptMenuSyncIdx(){
 function onToptMenuKey(e){
   if (e.target.closest("[data-rename-option],.opt-del,#optionDeleteDialog,#optionRenameDialog")) return;
   if (e.target.closest("#tint-panel,[data-status-color]")) return;
-  if (e.target.closest("[data-close-status-menu],[data-close-picker]") && (e.key==="Enter" || e.key===" ")) return;
+  if (e.target.closest("[data-close-picker]") && (e.key==="Enter" || e.key===" ")) return;
   if (!toptmenu.classList.contains("show")) return;
   if (e.target.closest(".opt-add") && e.key!=="Escape") return;
   const opts = toptMenuOpts();
@@ -8032,7 +8030,7 @@ function setOptValue(v, opts, previousOpts){
   if (multi) renderToptMenu();
 }
 toptmenu.addEventListener("click", e => {
-  if (e.target.closest("[data-close-status-menu],[data-close-picker],[data-close-options]")){
+  if (e.target.closest("[data-close-picker],[data-close-options]")){
     e.stopPropagation(); const trigger=toptTrigger; closeOptMenu(); trigger?.focus({preventScroll:true}); return;
   }
   const rename=e.target.closest("[data-rename-option]");
@@ -10605,7 +10603,7 @@ function makeOptSel(key, emptyLabel, multi){
     document.querySelectorAll(".opt-sel.open").forEach(x => x.classList.remove("open")); closeCatSel();
     if (!was){ menu.classList.remove("opt-editing"); sel.classList.add("open"); renderMenu(); menu.scrollTop=0; } });
   menu.addEventListener("click", e => {
-    if(e.target.closest("[data-close-status-menu],[data-close-options]")){
+    if(e.target.closest("[data-close-options]")){
       e.stopPropagation(); closeStatusColor(); sel.classList.remove("open"); btn.focus({preventScroll:true}); return;
     }
     const rename=e.target.closest("[data-rename-option]");
