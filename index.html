@@ -2193,6 +2193,9 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 :root.status-keyboard-focus :is(#catmenu,#toptmenu) .opt-rename-row :is(.catmenu-opt,.cselect-opt):focus-visible .pri-pin.is-set{visibility:visible}
 @media(max-height:420px){:is(#catmenu,#toptmenu).show>.opt-add{position:static}}
 :is(#catmenu,#toptmenu).show,#replacementList{scrollbar-width:none;}
+#modalBg .opt-menu{scrollbar-width:none}
+#modalBg .cselect > .choice-hints{position:absolute}
+#modalBg .cselect:not(.open) > .choice-hints{display:none}
 body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
 .choice-hints{position:fixed;overflow:hidden;pointer-events:none;}
 .choice-hints span{position:absolute;inset-inline:0;bottom:0;height:min(36px,35%);display:grid;align-content:end;justify-content:center;background:linear-gradient(transparent,var(--card));}
@@ -3364,7 +3367,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.12G";
+const APP_VERSION = "2026.12.12H";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -7648,6 +7651,7 @@ function pickerHeading(label, record, menuId){
     '</strong><button type="button" data-close-picker aria-label="關閉'+esc(label)+'選單">×</button></div>';
 }
 function bindChoiceHints(list){
+  const formAnchor=list.closest("#modalBg .cselect");
   const layer=document.createElement("div");
   layer.className="choice-hints";
   layer.setAttribute("aria-hidden","true");
@@ -7675,7 +7679,8 @@ function bindChoiceHints(list){
     const top=Math.max(rect.top+list.clientTop,head?.getBoundingClientRect().bottom??rect.top);
     const bottom=Math.min(rect.top+list.clientTop+list.clientHeight,foot?.getBoundingClientRect().top??rect.bottom);
     if(!layer.isConnected)list.after(layer);
-    Object.assign(layer.style,{left:(rect.left+list.clientLeft)+"px",top:top+"px",width:list.clientWidth+"px",height:Math.max(0,bottom-top)+"px",zIndex:getComputedStyle(list).zIndex});
+    const origin=formAnchor?.getBoundingClientRect();
+    Object.assign(layer.style,{left:(rect.left+list.clientLeft-(origin?.left??0))+"px",top:(top-(origin?.top??0))+"px",width:list.clientWidth+"px",height:Math.max(0,bottom-top)+"px",zIndex:getComputedStyle(list).zIndex});
     hints[0].hidden=list.scrollTop<=1;
     hints[1].hidden=limit-list.scrollTop<=1;
   }
@@ -9921,6 +9926,7 @@ function openCatSel(){
   renderCatOptions();
   catSel.classList.add("open");
   sizeFormOptionMenu(catSel);
+  catSelMenu.scrollTop=0;
   catSelBtn.setAttribute("aria-expanded","true");
 }
 function closeCatSel(){ catSel.classList.remove("open"); catSelBtn.setAttribute("aria-expanded","false"); }
@@ -10561,6 +10567,7 @@ function resizeOpenFormMenu(){
   const sel=document.querySelector("#modalBg .opt-sel.open,#catSel.open");
   if(sel) sizeFormOptionMenu(sel);
 }
+document.querySelectorAll("#modalBg .cselect .opt-menu").forEach(bindChoiceHints);
 document.querySelector("#modalBg .modal-body").addEventListener("scroll",resizeOpenFormMenu,{passive:true});
 document.querySelector("#modalBg").addEventListener("focusin",e=>{if(e.target.matches(".opt-add input"))resizeOpenFormMenu();});
 window.addEventListener("resize",resizeOpenFormMenu);
