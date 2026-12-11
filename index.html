@@ -520,7 +520,13 @@
   [data-theme="dark"] #modeBtn.on{background:var(--accent);border-color:var(--accent);}
   .mode-btn.quick-edit:not(.on){background:#d1d5db;border-color:#d1d5db;color:#16222a;}
   @media (hover:hover){ .mode-btn:not(.on):not(.quick-edit):hover{border-color:var(--border-2);color:var(--ink);} }
-  .mode-btn:active{transform:scale(.94);}
+  @media (hover:hover) and (pointer:fine){.mode-btn:active{transform:scale(.94);}}
+  @media (pointer:coarse){
+    #modeBtn{touch-action:manipulation;transition:none;-webkit-tap-highlight-color:transparent;}
+    #modeBtn[data-touch-mode="on"]{background:#16222A;border-color:#16222A;color:#fff;}
+    [data-theme="dark"] #modeBtn[data-touch-mode="on"]{background:var(--accent);border-color:var(--accent);}
+    [data-theme="dark"] #modeBtn[data-touch-mode="off"], #modeBtn[data-touch-mode="off"]{background:var(--card);border-color:var(--line);color:var(--ink-soft);}
+  }
   /* 工具列「清除所有欄位篩選」漏斗鈕:有篩選才出現。
      實心琥珀底 = 與搜尋範圍提示(#FFE08A)同色系,形成「黃色=搜尋/篩選生效中」的一致語言,
      跟旁邊白底細框的檢視/編輯鈕明確區隔,一眼就能注意到。 */
@@ -3328,7 +3334,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.10O";
+const APP_VERSION = "2026.12.12A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8767,7 +8773,45 @@ const statusHideDialog=document.getElementById("statusHideDialog");
   };
   refresh();
 })();
-document.getElementById("modeBtn").addEventListener("click", () => setEditMode(!editMode));
+(function bindModeButton(button){
+  let press=null, releaseTimer;
+  function reset(){
+    clearTimeout(releaseTimer);
+    press=null;
+    delete button.dataset.touchMode;
+  }
+  button.addEventListener("pointerdown", e=>{
+    if(!e.isPrimary){
+      if(press){press.cancelled=true;delete button.dataset.touchMode;}
+      return;
+    }
+    reset();
+    if(e.pointerType!=="touch")return;
+    press={id:e.pointerId,x:e.clientX,y:e.clientY,cancelled:false};
+    button.dataset.touchMode=button.getAttribute("aria-pressed")==="true"?"off":"on";
+  });
+  function track(e){
+    if(press?.id===e.pointerId && Math.hypot(e.clientX-press.x,e.clientY-press.y)>8){
+      press.cancelled=true;
+      delete button.dataset.touchMode;
+    }
+  }
+  button.addEventListener("pointermove",track);
+  button.addEventListener("pointercancel",reset);
+  button.addEventListener("pointerup",e=>{
+    if(press?.id!==e.pointerId)return;
+    track(e);
+    releaseTimer=setTimeout(reset,350);
+  });
+  window.addEventListener("blur",reset);
+  window.addEventListener("click",e=>{
+    if(!press || !button.contains(e.target))return;
+    const cancel=press.cancelled && e.detail!==0;
+    reset();
+    if(cancel){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+  button.addEventListener("click",()=>setEditMode(!editMode));
+})(document.getElementById("modeBtn"));
 document.getElementById("fltClearAll").addEventListener("click", () => {
   if (!anyColFilter()) return;
   if (typeof closeOtherOverlays === "function") closeOtherOverlays("");   // 先關掉篩選彈窗/下拉/展開
