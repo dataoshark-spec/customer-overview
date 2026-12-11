@@ -3390,7 +3390,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.12L";
+const APP_VERSION = "2026.12.12M";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -14306,6 +14306,7 @@ let syncConnected = false, syncEmail = null;
 #columnTextDialog::backdrop{background:#142b405c}
 #columnTextDialog header,#columnTextDialog footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #columnTextDialog h2{margin:0;font-size:17px;line-height:1.45}
+#columnTextTitle .ct-title-detail{color:var(--ink-soft);font-weight:400}
 #columnTextDialog .ct-preview-label{margin:12px 0 5px;font-size:12px;color:var(--ink-soft)}
 #columnTextDialog .ct-preview{margin:0 0 16px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 #columnTextDialog .ct-preview .ptable{min-width:0;width:100%}
@@ -14440,7 +14441,7 @@ let syncConnected = false, syncEmail = null;
 }
 </style>
 <dialog id="columnTextDialog" aria-labelledby="columnTextTitle">
-  <header><h2 id="columnTextTitle"></h2><button type="button" class="s-btn" data-dismiss aria-label="關閉">×</button></header>
+  <header><h2 id="columnTextTitle"><span data-ct-name></span> <span class="ct-title-detail">欄位文字</span></h2><button type="button" class="s-btn" data-dismiss aria-label="關閉">×</button></header>
   <div class="ct-preview-label"></div><div class="ct-preview"><table class="ptable"><thead inert><tr></tr></thead><tbody></tbody></table></div>
   <div class="ct-controls"><div class="ct-active-frame" aria-hidden="true"></div><div class="ct-palette" id="columnTextPalette"></div></div><p class="ct-error" role="alert"></p>
   <footer><button type="button" class="s-btn" data-reset>恢復預設</button><button type="button" class="s-btn" data-dismiss>取消</button><button type="button" class="s-btn s-btn-primary" data-save>儲存</button></footer>
@@ -14806,7 +14807,7 @@ const mountCustomerColorPalette = (() => {
     scroll.append(...cell.childNodes);
     cell.append(scroll);
     table.tBodies[0].replaceChildren(row);
-    dialog.querySelector('h2').textContent=title+'・欄位文字';
+    dialog.querySelector('[data-ct-name]').textContent=title;
     dialog.querySelector('[role=alert]').textContent='';
     draftRules.textContent='';
     dialog.showModal();
