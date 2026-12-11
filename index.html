@@ -1801,6 +1801,7 @@
 .need-order-menu strong{font-weight:700}
 .need-order-position{white-space:nowrap}
 .need-order-label{color:var(--accent-deep);overflow-wrap:anywhere}
+.need-order-menu{max-height:calc(100dvh - 16px);overflow-y:auto;scrollbar-width:none}
 
   /* Card room choices: show all selected values, allow wrapping. */
 
@@ -2200,6 +2201,16 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #modalBg .cselect:not(.open) > .choice-hints{display:none}
 body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
 .choice-hints{position:fixed;overflow:hidden;pointer-events:none;}
+.choices-frame{position:relative;display:flex;flex-direction:column;min-height:0}
+.choices-frame > .choice-hints{position:absolute;inset:0;z-index:1}
+.visibility-dialog[open]{display:flex;flex-direction:column}
+.visibility-dialog .visibility-choices{overflow:auto;min-height:0}
+.visibility-dialog header,.visibility-dialog .fpanel-foot,.visibility-dialog p{flex:none}
+.choices-frame > :first-child,#catInkMenu,#sortMenu{scrollbar-width:none}
+#sortMenu{overflow-y:auto}
+#sortMenu > *{flex-shrink:0}
+#sortSel > .choice-hints{position:absolute}
+#sortSel:not(.open) > .choice-hints,#catInkMenu[hidden]+.choice-hints{display:none}
 .choice-hints span{position:absolute;inset-inline:0;bottom:0;height:min(36px,35%);display:grid;align-content:end;justify-content:center;background:linear-gradient(transparent,var(--card));}
 .choice-hints span:first-child{top:0;bottom:auto;transform:rotate(180deg);}
 .choice-hints span[hidden]{display:none;}
@@ -2507,7 +2518,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
   <div class="modal-bg center" id="fltBg">
     <div class="fpanel" role="dialog" aria-modal="true" aria-labelledby="fltTitle">
       <div class="fpanel-head"><span id="fltTitle"></span><button type="button" id="fltX" aria-label="關閉篩選">×</button></div>
-      <div class="fpanel-body" id="fltBody"></div>
+      <div class="choices-frame"><div class="fpanel-body" id="fltBody"></div></div>
       <div class="fpanel-foot">
         <button type="button" class="cal-fbtn cal-clear" id="fltClear">清除此欄篩選</button>
         <button type="button" class="cal-fbtn cal-today" id="fltDone">完成</button>
@@ -2519,7 +2530,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
   <dialog class="visibility-dialog" id="discreetDialog" aria-labelledby="discreetTitle" aria-describedby="discreetDesc">
     <header><h2 id="discreetTitle">低調模式</h2><button type="button" class="visibility-close" data-cancel aria-label="關閉低調模式">×</button></header>
     <p id="discreetDesc">被勾選的標題，整個標題及欄位會隱藏。</p>
-    <div class="visibility-choices" id="discreetChoices"></div>
+    <div class="choices-frame"><div class="visibility-choices" id="discreetChoices"></div></div>
     <div class="fpanel-foot">
       <button type="button" class="cal-fbtn cal-cancel" id="discreetCancel">取消</button>
       <button type="button" class="cal-fbtn cal-today" id="discreetApply">套用</button>
@@ -2528,7 +2539,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
   <dialog class="visibility-dialog" id="statusHideDialog" aria-labelledby="statusHideTitle" aria-describedby="statusHideDesc">
     <header><h2 id="statusHideTitle">隱藏狀態</h2><button type="button" class="visibility-close" data-cancel aria-label="關閉隱藏狀態">×</button></header>
     <p id="statusHideDesc">被勾選的狀態，對應的客戶會從表格與卡片隱藏。</p>
-    <div class="visibility-choices" id="statusHideChoices"></div>
+    <div class="choices-frame"><div class="visibility-choices" id="statusHideChoices"></div></div>
     <div class="fpanel-foot">
       <button type="button" class="cal-fbtn cal-cancel" id="statusHideCancel">取消</button>
       <button type="button" class="cal-fbtn cal-today" id="statusHideApply">套用</button>
@@ -3369,7 +3380,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.12I";
+const APP_VERSION = "2026.12.12J";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4970,7 +4981,7 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
  if(segments.length!==3)return;
  const handles=new Map();
  const instruction="拖曳到另一欄交換；點一下選擇欄位；方向鍵可交換相鄰欄";
- let drag=null,menu=null,suppressClick=false,escapeHandler=null,outsideHandler=null;
+ let drag=null,menu=null,disposeMenuHints=null,suppressClick=false,escapeHandler=null,outsideHandler=null;
  function refresh(){
   const it=readRecord();if(!it)return;
   const order=needOrder(it);
@@ -5041,7 +5052,7 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   const active=drag;drag=null;
   if(active&&active.btn.hasPointerCapture(active.id))active.btn.releasePointerCapture(active.id);
   segments.forEach(el=>el.classList.remove("need-order-source","need-order-target"));
-  if(menu){menu.remove();menu=null;}
+  if(menu){disposeMenuHints?.();disposeMenuHints=null;menu.remove();menu=null;}
   for(const btn of handles.values())btn.setAttribute("aria-expanded","false");
   if(escapeHandler)document.removeEventListener("keydown",escapeHandler,true);
   if(outsideHandler)document.removeEventListener("pointerdown",outsideHandler,true);
@@ -5091,6 +5102,7 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   const r=btn.getBoundingClientRect(),mr=menu.getBoundingClientRect();
   menu.style.left=Math.max(8,Math.min(r.left,window.innerWidth-mr.width-8))+"px";
   menu.style.top=Math.max(8,Math.min(r.bottom+4,window.innerHeight-mr.height-8))+"px";
+  disposeMenuHints=bindChoiceHints(menu);
   outsideHandler=e=>{if(menu&&!menu.contains(e.target)&&e.target!==btn&&!btn.contains(e.target))cleanup();};
   document.addEventListener("pointerdown",outsideHandler,true);
   menu.firstElementChild.focus({preventScroll:true});
@@ -7653,7 +7665,7 @@ function pickerHeading(label, record, menuId){
     '</strong><button type="button" data-close-picker aria-label="關閉'+esc(label)+'選單">×</button></div>';
 }
 function bindChoiceHints(list){
-  const formAnchor=list.closest("#modalBg .cselect");
+  const formAnchor=list.closest("#modalBg .cselect,#sortSel");
   const layer=document.createElement("div");
   layer.className="choice-hints";
   layer.setAttribute("aria-hidden","true");
@@ -7670,7 +7682,7 @@ function bindChoiceHints(list){
     frame=0;
     const limit=list.scrollHeight-list.clientHeight;
     if(!list.clientHeight||limit<=1){layer.remove();return;}
-    if(list.parentElement.classList.contains("cat-scroll-frame")){
+    if(list.parentElement.matches(".cat-scroll-frame,.choices-frame")){
       if(!layer.isConnected)list.after(layer);
       hints[0].hidden=list.scrollTop<=1;
       hints[1].hidden=limit-list.scrollTop<=1;
@@ -7696,11 +7708,15 @@ function bindChoiceHints(list){
   window.visualViewport?.addEventListener("resize",refresh);
   window.visualViewport?.addEventListener("scroll",refresh);
   refresh();
-  dialog?.addEventListener("close",()=>{
+  function dispose(){
     resize.disconnect();changes.disconnect();cancelAnimationFrame(frame);layer.remove();
+    list.removeEventListener("scroll",refresh);
+    dialog?.removeEventListener("scroll",refresh);
     window.visualViewport?.removeEventListener("resize",refresh);
     window.visualViewport?.removeEventListener("scroll",refresh);
-  },{once:true});
+  }
+  if(list.id==="replacementList")dialog.addEventListener("close",dispose,{once:true});
+  return dispose;
 }
 function centerTablePicker(panel){
   const vv=window.visualViewport, w=vv?.width??innerWidth, h=vv?.height??innerHeight;
@@ -7885,6 +7901,7 @@ window.addEventListener("resize",positionTableOptionMenu);
 window.visualViewport?.addEventListener("resize",positionTableOptionMenu);
 window.visualViewport?.addEventListener("scroll",positionTableOptionMenu);
 [catmenu,toptmenu].forEach(bindChoiceHints);
+document.querySelectorAll("#fltBody,#statusHideChoices,#discreetChoices,#catInkMenu,#sortMenu").forEach(bindChoiceHints);
 function toptOutside(e){ if (eventWithin(e,toptmenu) || e.target.closest(".topt-trigger")) return; closeOptMenu(); }
 function closeOptMenu(){
   if ((toptField === "status" || toptField === "shared" || toptField === "line") && toptTrigger) verifyAbandonedStatus();
@@ -8773,6 +8790,7 @@ const discreetDialog = document.getElementById("discreetDialog");
     hideNeedHover(); hideMultiHover();
     choices.innerHTML = T_FIELDS.map((f,i) => `<label><input type="checkbox" value="${f}"${discreet.fields.includes(f) ? " checked" : ""}>${T_COLS[i]}</label>`).join("");
     discreetDialog.showModal();
+    choices.scrollTop=0;
     choices.querySelector('input[value="source"]').focus({preventScroll:true});
   }
   bindVisibilityButton(button,discreetDialog,openDialog,()=>{
@@ -8808,6 +8826,7 @@ const statusHideDialog=document.getElementById("statusHideDialog");
     const options=new Set([...optList("status"),...items.flatMap(d=>fieldVals(d,"status"))]);
     choices.innerHTML=[...options].map(v=>`<label><input type="checkbox" value="${esc(v)}"${hiddenStatus.values.has(v)?" checked":""}><span>${esc(statusDisplayName(v))}</span></label>`).join("");
     statusHideDialog.showModal();
+    choices.scrollTop=0;
   }
   bindVisibilityButton(button,statusHideDialog,open,()=>{
     if(!hiddenStatus.values.size){open();return;}
@@ -9013,6 +9032,7 @@ function openColFlt(f){
   document.getElementById("fltBody").classList.remove("editing"); document.getElementById("fltClear").textContent = "清除此欄篩選";   // 每次開啟回乾淨(長按才進排序)
   renderFltBody();
   fltBg.classList.add("open");
+  document.getElementById("fltBody").scrollTop=0;
   lockOverlay(tableWrap.querySelector(`button[data-flt="${f}"]`));
   document.getElementById("fltX").focus({preventScroll:true});
 }
@@ -9608,7 +9628,19 @@ function setSort(key){
   window.touchSettings();
   window.scheduleSync();
 }
-function openSortSel(){ if (typeof closeOtherOverlays === "function") closeOtherOverlays("sort"); sortSel.classList.add("open"); sortBtn.setAttribute("aria-expanded","true"); }
+function sizeSortMenu(){
+  if(!sortSel.classList.contains("open"))return;
+  const r=sortBtn.getBoundingClientRect(),v=window.visualViewport;
+  const top=v?.offsetTop??0,bottom=top+(v?.height??innerHeight);
+  const above=r.top-top-12,below=bottom-r.bottom-12;
+  const up=below<sortMenu.scrollHeight+2 && above>below;
+  sortMenu.style.top=up?"auto":"calc(100% + 6px)";
+  sortMenu.style.bottom=up?"calc(100% + 6px)":"auto";
+  sortMenu.style.maxHeight=Math.max(32,up?above:below)+"px";
+}
+function openSortSel(){ if (typeof closeOtherOverlays === "function") closeOtherOverlays("sort"); sortSel.classList.add("open"); sortBtn.setAttribute("aria-expanded","true"); sizeSortMenu();sortMenu.scrollTop=0; }
+window.addEventListener("resize",sizeSortMenu);
+window.visualViewport?.addEventListener("resize",sizeSortMenu);
 function closeSortSel(){ sortSel.classList.remove("open"); sortBtn.setAttribute("aria-expanded","false"); }
 sortBtn.addEventListener("click", e => { e.stopPropagation(); sortSel.classList.contains("open") ? closeSortSel() : openSortSel(); });
 sortMenu.addEventListener("click", e => { const o = e.target.closest(".cselect-opt"); if (o){ closeSortSel(); setSort(o.dataset.key); } });
@@ -14286,7 +14318,7 @@ let syncConnected = false, syncEmail = null;
 #columnTextDialog .ct-pair label::after{content:"";pointer-events:none;position:absolute;right:12px;top:50%;width:6px;height:6px;border:solid var(--ink-soft);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);}
 #columnTextDialog .ct-pair label:has(select[aria-expanded="true"])::after{transform:translateY(-20%) rotate(225deg);}
 #columnTextDialog select[data-pointer-focus]:focus{outline:none;border-color:var(--border-2);}
-#ctSizeMenu.ct-size-menu{padding:4px;border-radius:9px;scrollbar-width:thin;scrollbar-color:var(--border-2) transparent;font-variant-numeric:tabular-nums;}
+#ctSizeMenu.ct-size-menu{padding:4px;border-radius:9px;scrollbar-width:none;font-variant-numeric:tabular-nums;}
 #ctSizeMenu.ct-size-menu [role=option]{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-inline:8px;color:var(--ink);border-radius:5px;}
 #ctSizeMenu.ct-size-menu .active{box-shadow:none;}
 #ctSizeMenu.ct-size-menu [aria-selected=true]{background:var(--surface-2);font-weight:650;}
@@ -14394,10 +14426,11 @@ let syncConnected = false, syncEmail = null;
 <script>
 (()=>{
   let owner=null,menu=null,active=-1,search='',typedAt=0;
+  let disposeHints=null;
   function close(){
     if(!owner)return;
     owner.removeAttribute('aria-controls');owner.removeAttribute('aria-activedescendant');owner.removeAttribute('aria-expanded');
-    menu.remove();owner=null;menu=null;search='';
+    disposeHints?.();disposeHints=null;menu.remove();owner=null;menu=null;search='';
   }
   function highlight(index){
     const rows=menu.children;
@@ -14435,7 +14468,7 @@ let syncConnected = false, syncEmail = null;
     menu.addEventListener('mousedown',e=>e.preventDefault());
     // A modal dialog makes controls outside its top layer inert.
     (s.closest('dialog[open]')||document.body).append(menu);owner.setAttribute('aria-controls',menu.id);owner.setAttribute('aria-expanded','true');
-    position();if(owner)highlight(selected);
+    position();if(owner){highlight(selected);disposeHints=bindChoiceHints(menu);}
   }
   function choose(row){
     if(!row||!owner)return;
