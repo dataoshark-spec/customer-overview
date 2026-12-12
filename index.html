@@ -3107,13 +3107,14 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
     at=nextEditTime(state,at);
     return {...row,priorityMark:write(row.priorityMark,value,actor,at),$alive:write(row.$alive,true,actor,at)};
   }
-  function captureSort(state,sort,actor){
-    const key="setting:sort", prior=state.prefs[key];
-    if(chosen(prior)===sort)return state;
+  function capturePreference(state,key,value,actor){
+    const prior=state.prefs[key];
+    if(prior&&preferenceEqual(key,chosen(prior),value))return state;
     // Preserve legacy clock aliases for the one register being edited.
     const cell=prior && normalizeLegacy({...state,records:{},prefs:{[key]:prior}}).prefs[key];
-    return {...state,prefs:{...state.prefs,[key]:write(cell,sort,actor,nextEditTime(state,Date.now()))}};
+    return {...state,prefs:{...state.prefs,[key]:write(cell,value,actor,nextEditTime(state,Date.now()))}};
   }
+  function captureSort(state,sort,actor){return capturePreference(state,"setting:sort",sort,actor);}
   function capture(state,view,actor,at=Date.now(),previousPrefs,previousView) {
     const s=clone(state), normalized=normalizeLegacy(state);
     at=nextEditTime(normalized,at);
@@ -3220,7 +3221,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
     return s;
   }
   const newId=()=>globalThis.crypto?.randomUUID?.() || ("id-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));
-  return {newId,clone,flat,stable,equal,needsSourceCheckpoint,preferenceEqual,needOrder,normalizeBackup,record,categories,settings,empty,fromView,fromLegacy,merge,project,capture,captureMark,captureSort,autoLatest,conflicts,resolve,restore,importMerge,validateState,epochCmp,optionAliasKey};
+  return {newId,clone,flat,stable,equal,needsSourceCheckpoint,preferenceEqual,needOrder,normalizeBackup,record,categories,settings,empty,fromView,fromLegacy,merge,project,capture,captureMark,captureSort,capturePreference,autoLatest,conflicts,resolve,restore,importMerge,validateState,epochCmp,optionAliasKey};
 });
 
 </script>
@@ -3395,7 +3396,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.12O";
+const APP_VERSION = "2026.12.12P";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3799,7 +3800,7 @@ function renderTabs(){
 categoryMouse.addEventListener("change",positionAllCategoryTab);
 function refreshCategories(nextCats=cats){
   // Commit the category list before publishing it to the screen or legacy mirror.
-  if(!storeCurrentState(null, {}, null, null, nextCats))return false;
+  if(!persistCategories(nextCats))return false;
   cats=nextCats;
   saveCats();
   if (typeof touchCats === "function") touchCats();
@@ -4519,11 +4520,14 @@ function renderTable(list,reuseView=false,modeChange=false){
   const markup =
     `<div class="tbody-wrap"><div class="table-sheets" style="min-width:${mw}px">`+
     `<div class="thead-wrap"><table class="ptable ${cls}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><thead><tr>${head}</tr></thead></table></div>`+
-    `<table class="ptable body-table ${cls}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><tbody>${rows}</tbody></table></div></div>`;
+    `<table class="ptable body-table ${cls}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><tbody></tbody></table></div></div>`;
   tableMarkupCache.remember(null);
   tableLayoutObserver?.disconnect();
   tableWrap.innerHTML = markup;
   const bodyWrap = tableWrap.querySelector(".tbody-wrap");
+  // Measure the real header before the data rows participate in column layout.
+  syncTableChrome();
+  bodyWrap.querySelector("tbody").innerHTML=rows;
   if (editMode) bodyWrap.querySelectorAll('button[data-act="del"]').forEach(button => {
     button.addEventListener("touchmove", preventHeldDeleteScroll, {passive:false});
   });
@@ -4532,7 +4536,6 @@ function renderTable(list,reuseView=false,modeChange=false){
     tableLayoutObserver.observe(bodyWrap);
     tableLayoutObserver.observe(bodyWrap.querySelector(".body-table"));
   }
-  syncTableChrome();
   // 切模式/重繪後還原原本展開的那一列(不搶焦點)
   if (openNeedId && bodyWrap){
     const otr = bodyWrap.querySelector(`tr[data-id="${openNeedId}"]`);
@@ -12897,6 +12900,30 @@ function persistMarkToggle(edit,guard){
     onlyStatusWriteFailed=true;window._saveError=true;updateDataNotice();return false;
   }
 }
+function persistCategories(nextCats){
+  const mergeAndSave=()=>storeCurrentState(null,{},null,null,nextCats);
+  if(applyingDataState||!storageOK||window._storageCorrupt||window._saveError||
+     window._pendingMerge||needsDataPaint||autoApplyBusy)return mergeAndSave();
+  try{
+    DataCore.categories(nextCats);
+    const raw=localStorage.getItem(DATA_V6_KEY),prior=dataState.prefs.cats;
+    if(raw!==JSON.stringify(dataState)||DataCore.epochCmp(dataState.epoch,savedViewState.epoch)!==0||
+       !DataCore.equal(prior??null,savedViewState.prefs.cats??null)||
+       !(prior?.choices??[{value:DEFAULT_CATS}]).every(c=>DataCore.preferenceEqual("cats",c.value,cats)))return mergeAndSave();
+    const next=DataCore.capturePreference(dataState,"cats",nextCats,editActor);
+    const encoded=JSON.stringify(next);
+    if(localStorage.getItem(DATA_V6_KEY)!==raw)return mergeAndSave();
+    localStorage.setItem(DATA_V6_KEY,encoded);
+    dataState=next;
+    savedViewState={...savedViewState,prefs:{...savedViewState.prefs,cats:next.prefs.cats}};
+    savedDataView={...savedDataView,cats:DataCore.clone(nextCats)};
+    savedPreferenceView={...savedPreferenceView,cats:DataCore.clone(nextCats)};
+    return true;
+  }catch(error){
+    onlyStatusWriteFailed=true;window._saveError=true;updateDataNotice();
+    toast(error.name==="QuotaExceededError"?"本機儲存空間不足，類別未儲存":"類別未儲存："+error.message);return false;
+  }
+}
 function persistSort(sort){
   try{
     // A stale snapshot, restore, or pending merge needs the normal preference transaction.
@@ -13275,7 +13302,7 @@ function paintDataState(next,alreadyStored=false){
     dataState=DataCore.clone(next);const v=DataCore.project(next);
     items=customerDisplayOrder(v.items,next);cats=next.prefs.cats?v.cats:DataCore.clone(DEFAULT_CATS);deleted=v.deleted;
     onlyStatusWriteFailed=false;window._storageCorrupt=false;window._saveError=false;
-    saveItems();saveCats();saveDeleted();applySettings({...defaultPreferenceView().settings,...v.settings});
+    saveItems();saveCats();saveDeleted();applySettings({...defaultPreferenceView().settings,...v.settings},false);
     savedPreferenceView=DataCore.clone({cats,settings:collectSettings()});
     savedDataView=DataCore.clone(dataView());savedViewState=DataCore.clone(next);needsDataPaint=false;
     renderCover();renderTabs();renderCatOptions();applyFilter();updateDataNotice();
