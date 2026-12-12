@@ -3102,6 +3102,11 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
       for(const c of Object.values(fs))for(const v of c.choices)observed=Math.max(observed,v.at);
     return Math.max(at,observed+1);
   }
+  function captureMark(state,id,value,actor,at){
+    const row=normalizeLegacy({...state,records:{[id]:state.records[id]},prefs:{}}).records[id];
+    at=nextEditTime(state,at);
+    return {...row,priorityMark:write(row.priorityMark,value,actor,at),$alive:write(row.$alive,true,actor,at)};
+  }
   function captureSort(state,sort,actor){
     const key="setting:sort", prior=state.prefs[key];
     if(chosen(prior)===sort)return state;
@@ -3215,7 +3220,7 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
     return s;
   }
   const newId=()=>globalThis.crypto?.randomUUID?.() || ("id-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));
-  return {newId,clone,flat,stable,equal,needsSourceCheckpoint,preferenceEqual,needOrder,normalizeBackup,record,categories,settings,empty,fromView,fromLegacy,merge,project,capture,captureSort,autoLatest,conflicts,resolve,restore,importMerge,validateState,epochCmp,optionAliasKey};
+  return {newId,clone,flat,stable,equal,needsSourceCheckpoint,preferenceEqual,needOrder,normalizeBackup,record,categories,settings,empty,fromView,fromLegacy,merge,project,capture,captureMark,captureSort,autoLatest,conflicts,resolve,restore,importMerge,validateState,epochCmp,optionAliasKey};
 });
 
 </script>
@@ -3390,7 +3395,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.12N";
+const APP_VERSION = "2026.12.12O";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -12863,6 +12868,35 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nex
     window._saveError=true;updateDataNotice();return false;
   }
 }
+// A tap changes one field. Remote changes, restores and retries still use the full merge.
+function persistMarkToggle(edit,guard){
+  const mergeAndSave=()=>storeCurrentState(null,{},edit,guard);
+  if(applyingDataState||!storageOK||window._storageCorrupt||window._saveError||
+     window._pendingMerge||needsDataPaint||autoApplyBusy)return mergeAndSave();
+  try{
+    const raw=localStorage.getItem(DATA_V6_KEY),id=edit.id,rec=dataState.records[id];
+    const previous=savedDataView.items.find(row=>row.id===id);
+    if(!previous||!rec||raw!==JSON.stringify(dataState)||
+       !DataCore.equal(dataState.epoch,guard.epoch)||!DataCore.equal(rec,savedViewState.records[id])||
+       rec.$alive.choices.some(c=>c.value!==true)||(previous.priorityMark||'')!==guard.value||
+       !DataCore.equal(rec.priorityMark?.clock??null,guard.clock??null)||
+       rec.priorityMark?.choices.some(c=>(c.value||'')!==guard.value))return mergeAndSave();
+    const updated=DataCore.captureMark(dataState,id,edit.value,editActor,edit.updatedAt);
+    const next={...dataState,records:{...dataState.records,[id]:updated}};
+    const row={...previous,priorityMark:edit.value,updatedAt:edit.updatedAt};
+    const scope=record=>({...dataState,records:{[id]:record},prefs:{}});
+    const event=customerHistoryChange({items:[previous]},{items:[row]},scope(rec),scope(updated));
+    if(localStorage.getItem(DATA_V6_KEY)!==raw)return mergeAndSave();
+    writeCustomerHistoryState(dataState,next,event);
+    dataState=next;
+    savedViewState={...savedViewState,records:{...savedViewState.records,[id]:updated}};
+    savedDataView={...savedDataView,items:savedDataView.items.map(saved=>saved.id===id?row:saved)};
+    if(event)queueMicrotask(()=>window.customerHistoryUI?.refresh(dataState));
+    return true;
+  }catch(error){
+    onlyStatusWriteFailed=true;window._saveError=true;updateDataNotice();return false;
+  }
+}
 function persistSort(sort){
   try{
     // A stale snapshot, restore, or pending merge needs the normal preference transaction.
@@ -14927,6 +14961,7 @@ const mountCustomerColorPalette = (() => {
 #mark-outside{position:absolute;width:26px;overflow:hidden;z-index:2;pointer-events:none}
 #mark-outside .mark-action{width:100%;bottom:auto;pointer-events:auto;color:var(--marked-ink,#815810);touch-action:none;}
 #mark-outside .mark-action:hover,#mark-outside .mark-action:focus-visible{opacity:1}
+#mark-outside .mark-action[aria-pressed=false]:is(:hover,:focus-visible) span{opacity:.24}
 #mark-outside .mark-track{position:absolute;inset:0;pointer-events:none}
 /* The first grid track carries row markers in the same scroll layer as the data. */
   #app.table-mode #tableWrap{--table-radius:14px;position:relative;border-radius:var(--table-radius);overflow:visible;}
@@ -15126,13 +15161,17 @@ function setMark(guard,value,look){
  const edit=value!==guard.value?{id:item.id,value,updatedAt:Date.now()}:null;
  const changed=look&&!DataCore.equal(look,storedLook());
  if(!edit&&!changed)return true;
- if(!storeCurrentState(null,changed?{markAppearance:look}:{},edit,guard)){
+ const saved=edit&&!changed?persistMarkToggle(edit,guard):storeCurrentState(null,{markAppearance:look},edit,guard);
+ if(!saved){
    if(window._saveError)toast('標記尚未儲存，請稍後重試');
    return false;
  }
  if(edit){item.priorityMark=value;item.updatedAt=edit.updatedAt;}
  if(changed)customerMarkAppearance=look;
- window.scheduleSync?.();schedule();return true;
+ const button=controls.get(item.id);
+ if(changed||!button)schedule();
+ else paintValue(button,value);
+ window.scheduleSync?.();return true;
 }
 let editingId='',picker=null,custom=false,draft='',inherit=false;
 const colorDialog=document.createElement('dialog');
@@ -15350,6 +15389,11 @@ gutter.classList.add('native-mark-scroll');
 let recordList=null,recordState=null,records=new Map(),rowBody=null,rows=[];
 function isBlocked(){return viewMode!=='table'||!listView.classList.contains('active')||tselMode||document.body.classList.contains('dragsel')||document.body.classList.contains('col-resizing')}
 function styleIfChanged(el,key,value){if(el.style[key]!==value)el.style[key]=value}
+function paintValue(button,value){
+ const mark=markParts(value),color=mark.color||defaultInk;
+ if(button.style.getPropertyValue('--marked-ink')!==color)button.style.setProperty('--marked-ink',color);
+ paint(button,!!value,mark.shape||defaultShape);
+}
 function layout(){
  frame=0;
  if(!colorDialog.open)loadLook();
@@ -15369,9 +15413,7 @@ function layout(){
   let b=controls.get(id);
   if(!b){b=document.createElement('button');b.type='button';b.className='mark-action';b.dataset.markId=id;b.append(document.createElement('span'));controls.set(id,b);track.append(b)}
   styleIfChanged(b,'top',box.y+'px');styleIfChanged(b,'height',box.height+'px');
-  const value=records.get(id)?.priorityMark||'',mark=markParts(value),color=mark.color||defaultInk;
-  if(b.style.getPropertyValue('--marked-ink')!==color)b.style.setProperty('--marked-ink',color);
-  paint(b,!!value,mark.shape||defaultShape);
+  paintValue(b,records.get(id)?.priorityMark||'');
  }
  for(const [id,b] of controls)if(!visible.has(id)){b.remove();controls.delete(id)}
 }
