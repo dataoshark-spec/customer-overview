@@ -2725,6 +2725,13 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
   function settings(s,mergedOptions=false) {
     if(!object(s)) fail("設定格式不正確");
     for(const [k,v] of Object.entries(s)) {
+      if(k.startsWith("columnText:")){
+        const match=/^columnText:(date|status|area|cat|budget|rooms|pType|pNum|cust|tel|line|source|ask|shared|need):(head|body):(size|weight|color)$/.exec(k);
+        if(!match)unsupported("欄位文字設定");
+        if(v!==null && !(match[3]==="color"?typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v):
+            match[3]==="weight"?[300,500,900].includes(v):Number.isInteger(v)&&v>=10&&v<=24))fail("欄位文字格式不正確");
+        continue;
+      }
       if(!settingNames.has(k))unsupported("設定「"+k+"」");
       if(k==="markAppearance")checkMarkLook(v);
       if(k==="density"&&!["compact","normal"].includes(v)) fail("密度設定不正確");
@@ -3155,6 +3162,9 @@ body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
     // A v6 projection uses [] for both missing categories and an explicit empty list.
     // The envelope distinguishes the default category palette from a deliberately cleared one.
     const s=fromView(view.syncState?{...view,cats:chosen(view.syncState.prefs.cats)}:view);
+    if(view.syncState)for(const [key,c] of Object.entries(view.syncState.prefs)){
+      if(key.startsWith("setting:columnText:") && !s.prefs[key])s.prefs[key]=baseline(chosen(c),key,0);
+    }
     if(view.syncState && view.settings?.optionAliases===undefined){
       // Some v6 backups carry preferences only in the authoritative envelope.
       for(const [key,c] of Object.entries(view.syncState.prefs))if(key.startsWith(aliasPrefix)){
@@ -3396,7 +3406,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.12P";
+const APP_VERSION = "2026.12.12Q";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -12850,7 +12860,10 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nex
       throw new Error("另一個視窗已完整還原，這份編輯尚未保存");
     }
     const next=DataCore.merge(base,local),received=!DataCore.equal(base,dataState);
-    const recoveryBefore=received&&!pendingLocalBackup?DataCore.clone(captureLocalState()):null;
+    const receivedStylesOnly=received &&
+      !DataCore.equal(columnPrefSubset(base.prefs,true),columnPrefSubset(dataState.prefs,true)) &&
+      sameColumnBusiness(dataState,base);
+    const recoveryBefore=received&&!receivedStylesOnly&&!pendingLocalBackup?DataCore.clone(captureLocalState()):null;
     // A status transaction changes the visible row only after this write succeeds.
     // An idle storage event may retry the same rolled-back state against another tab's update.
     retryableStatusWrite = !!statusEdit || !!nextCats || (onlyStatusWriteFailed && !!observed && DataCore.equal(view,savedDataView));
@@ -12861,7 +12874,8 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nex
     onlyStatusWriteFailed = false;
     dataState=next;savedPreferenceView=nextPrefs;
     savedDataView=view;savedViewState=local;
-    if(received){needsDataPaint=true;if(recoveryBefore)pendingLocalBackup=recoveryBefore;}
+    if(receivedStylesOnly)window.refreshColumnText?.();
+    else if(received){needsDataPaint=true;if(recoveryBefore)pendingLocalBackup=recoveryBefore;}
     if(needsDataPaint){queueMergedState(next);scheduleAutoLatest();}
     if ((!statusEdit && !nextCats) || !unrelatedSaveError) window._saveError=false;
     updateDataNotice();return true;
@@ -13299,7 +13313,7 @@ function paintDataState(next,alreadyStored=false){
   if(!alreadyStored)localStorage.setItem(DATA_V6_KEY,JSON.stringify(next));
   applyingDataState=true;
   try{
-    dataState=DataCore.clone(next);const v=DataCore.project(next);
+    dataState=DataCore.clone(next);window.refreshColumnText?.();const v=DataCore.project(next);
     items=customerDisplayOrder(v.items,next);cats=next.prefs.cats?v.cats:DataCore.clone(DEFAULT_CATS);deleted=v.deleted;
     onlyStatusWriteFailed=false;window._storageCorrupt=false;window._saveError=false;
     saveItems();saveCats();saveDeleted();applySettings({...defaultPreferenceView().settings,...v.settings},false);
@@ -13318,8 +13332,41 @@ function scheduleAutoLatest(){
   clearTimeout(autoApplyTimer);autoApplyTimer=setTimeout(()=>runAutoLatest(),2000);
 }
 function stateBackup(state){return {version:6,app:"customer",exportedAt:new Date().toISOString(),deviceId,...DataCore.project(state),syncState:DataCore.clone(state)};}
+function columnPrefSubset(prefs,styles){
+  return Object.fromEntries(Object.entries(prefs).filter(([key])=>key.startsWith("setting:columnText:")===styles));
+}
+function sameColumnBusiness(a,b){
+  return DataCore.equal(a.epoch,b.epoch)&&DataCore.equal(a.records,b.records)&&
+    DataCore.equal(columnPrefSubset(a.prefs,false),columnPrefSubset(b.prefs,false));
+}
+function useColumnState(next){
+  dataState=next;
+  savedViewState={...savedViewState,prefs:{...columnPrefSubset(savedViewState.prefs,false),...columnPrefSubset(next.prefs,true)}};
+  window.refreshColumnText?.();
+}
+function adoptColumnTextOnly(incoming){
+  if(needsDataPaint||pendingLocalBackup||window._pendingMerge||window._saveError||!storageOK)return false;
+  const styles=columnPrefSubset(incoming.prefs,true);
+  if(DataCore.equal(styles,columnPrefSubset(dataState.prefs,true))||!sameColumnBusiness(dataState,incoming))return false;
+  const raw=localStorage.getItem(DATA_V6_KEY);
+  const scope=state=>({...state,records:{},prefs:columnPrefSubset(state.prefs,true)});
+  let combined=DataCore.merge(scope(dataState),scope(incoming));
+  if(raw!==JSON.stringify(dataState)&&raw!==JSON.stringify(incoming)){
+    if(!raw)return false;
+    const stored=DataCore.validateState(JSON.parse(raw));
+    if(!sameColumnBusiness(dataState,stored))return false;
+    combined=DataCore.merge(combined,scope(stored));
+  }
+  const merged=DataCore.autoLatest(combined);
+  const next={...dataState,prefs:{...columnPrefSubset(dataState.prefs,false),...merged.prefs}};
+  const encoded=JSON.stringify(next);
+  if(raw!==localStorage.getItem(DATA_V6_KEY))return false;
+  if(raw!==encoded)localStorage.setItem(DATA_V6_KEY,encoded);
+  useColumnState(next);return true;
+}
 async function acceptMergedState(incoming,guard=()=>{}){
   if(window._storageCorrupt)return false;
+  if(!autoApplyBusy && adoptColumnTextOnly(incoming))return true;
   if(autoApplyBusy||autoApplyEditing()){queueMergedState(incoming);scheduleAutoLatest();return false;}
   autoApplyBusy=true;
   try{
@@ -13358,6 +13405,7 @@ window.addEventListener("storage",e=>{
   if(e.key!==DATA_V6_KEY||!e.newValue||window._storageCorrupt)return;
   try{
     const remote=DataCore.validateState(JSON.parse(e.newValue));
+    if(!autoApplyBusy && adoptColumnTextOnly(remote))return;
     if(DataCore.equal(DataCore.autoLatest(DataCore.merge(dataState,remote)),dataState))return;
     queueMergedState(remote);scheduleAutoLatest();
     // Preserve received local-tab writes immediately, even while repainting is deferred.
@@ -14703,7 +14751,7 @@ const mountCustomerColorPalette = (() => {
     if(picking)controls[picking].color.setAttribute('aria-expanded','false');
     picking=null;
   }
-  function read(field){
+  function readLegacy(field){
     const raw = JSON.parse(localStorage.getItem(keyPrefix+field)||"{}");
     const result = {head:{},body:{}};
     for (const part of parts){
@@ -14713,6 +14761,51 @@ const mountCustomerColorPalette = (() => {
       if (/^#[0-9a-f]{6}$/i.test(value?.color||"")) result[part].color = value.color.toLowerCase();
     }
     return result;
+  }
+  const legacy=new Map(),props=['size','color','weight'];
+  function read(field,state=dataState){
+    const result=structuredClone(legacy.get(field)?.look||{head:{},body:{}});
+    const prefs={};
+    for(const part of parts)for(const prop of props){
+      const key='setting:columnText:'+field+':'+part+':'+prop;
+      if(state.prefs[key])prefs[key]=state.prefs[key];
+    }
+    const values=DataCore.project({prefs,records:{}}).settings;
+    for(const [key,value] of Object.entries(values)){
+      const [, ,part,prop]=key.split(':');
+      if(value===null)delete result[part][prop];else result[part][prop]=value;
+    }
+    return result;
+  }
+  function writeStyles(build){
+    if(!storageOK||window._storageCorrupt||applyingDataState||autoApplyBusy)throw Error('本機資料忙碌，請再試一次。');
+    const raw=localStorage.getItem(DATA_V6_KEY);
+    let base=dataState;
+    if(raw && raw!==JSON.stringify(base))base=DataCore.merge(base,DataCore.validateState(JSON.parse(raw)));
+    if(window._pendingMerge)base=DataCore.merge(base,window._pendingMerge);
+    if(DataCore.epochCmp(base.epoch,savedViewState.epoch)!==0)throw Error('資料已還原，請重新開啟。');
+    const next=build(base);
+    const business=base!==dataState&&!sameColumnBusiness(dataState,base);
+    const recovery=business&&!pendingLocalBackup?captureLocalState():null;
+    if(raw!==localStorage.getItem(DATA_V6_KEY))throw Error('其他視窗剛更新資料，請再試一次。');
+    const encoded=JSON.stringify(next);
+    if(encoded!==raw)localStorage.setItem(DATA_V6_KEY,encoded);
+    useColumnState(next);
+    if(business){needsDataPaint=true;pendingLocalBackup||=recovery;queueMergedState(next);scheduleAutoLatest();}
+    if(base!==next)window.scheduleSync?.();
+  }
+  function migrateStyles(){
+    if(!legacy.size)return;
+    writeStyles(base=>{
+      const seed={};
+      for(const [field,{look}] of legacy)for(const part of parts)for(const [prop,value] of Object.entries(look[part])){
+        const key='columnText:'+field+':'+part+':'+prop;
+        if(!base.prefs['setting:'+key])seed[key]=value;
+      }
+      return Object.keys(seed).length?{...base,prefs:{...base.prefs,...DataCore.fromView({settings:seed}).prefs}}:base;
+    });
+    for(const [field,{raw}] of legacy)if(localStorage.getItem(keyPrefix+field)===raw)localStorage.removeItem(keyPrefix+field);
+    legacy.clear();
   }
   function reload(field){
     try {saved.set(field,read(field));} catch {saved.delete(field);}
@@ -14745,14 +14838,21 @@ const mountCustomerColorPalette = (() => {
     }).join('\n');
   }
   function paint(){
-    rules.textContent=Array.from(saved,([field,settings])=>{
+    const css=Array.from(saved,([field,settings])=>{
       const color=settings.body.color;
       const card='#cards .card:not([data-status-tint]) [data-card-field="'+field+'"]';
       const rule=color?card+'{--field-ink:'+color+'} '+card+' :is(.opt-orphan,.profile-missing,.need-link){color:'+color+'!important}':'';
       return styleRules('#tableWrap',field,settings)+rule;
     }).join('\n');
+    if(css!==rules.textContent)rules.textContent=css;
   }
-  fields.forEach(reload);paint();
+  window.refreshColumnText=()=>{fields.forEach(reload);paint();};
+  for(const field of fields)try{
+    const raw=localStorage.getItem(keyPrefix+field);
+    if(raw)legacy.set(field,{raw,look:readLegacy(field)});
+  }catch{}
+  try{migrateStyles();}catch{/* Keep historical settings readable until a durable save succeeds. */}
+  window.refreshColumnText();
   const options=sizes.map(n=>'<option value="'+n+'">'+n+' px</option>').join('');
   for(const part of parts){
     const weightButtons=weights.map(([n,label])=>'<button type="button" style="font-weight:'+n+'" data-ct-weight="'+n+'" aria-pressed="false">'+label+'</button>').join('');
@@ -14886,6 +14986,7 @@ const mountCustomerColorPalette = (() => {
     try {original=read(field);} catch {original={head:{},body:{}};}
     const bodyStyle=textNode?baseStyle(textNode.parentElement):baseStyle(placeholder,'::before');
     current={field,original,draft:structuredClone(original),dateWidth:field==='date'?source?.querySelector('[data-full-date]')?.clientWidth:0,base:{head:baseStyle(sampleHead.querySelector('.th-label')),body:bodyStyle}};
+    current.epoch=dataState.epoch;
     parts.forEach(syncHex);showDraft();
   }
   dialog.addEventListener('click',e=>{
@@ -14896,17 +14997,21 @@ const mountCustomerColorPalette = (() => {
     for(const input of dialog.querySelectorAll('[data-ct-hex]'))if(!input.reportValidity())return;
     const {field,original,draft}=current,error=dialog.querySelector('.ct-error');
     try{
-      const next=read(field);
-      for(const part of parts)for(const prop of ['size','color','weight']){
-        const before=original[part][prop],after=draft[part][prop];
-        if(before===after)continue;
-        if(next[part][prop]!==before && next[part][prop]!==after){error.textContent='設定已在其他視窗變更，請重新開啟。';return;}
-        if(after===undefined)delete next[part][prop];else next[part][prop]=after;
-      }
-      if(parts.some(part=>Object.keys(next[part]).length))localStorage.setItem(keyPrefix+field,JSON.stringify(next));
-      else localStorage.removeItem(keyPrefix+field);
-      saved.set(field,next);paint();dialog.close();toast('已儲存欄位文字設定');
-    }catch{error.textContent='未能儲存欄位設定，請再試一次。';}
+      migrateStyles();
+      writeStyles(base=>{
+        if(DataCore.epochCmp(current.epoch,base.epoch)!==0)throw Error('資料已還原，請重新開啟。');
+        const latest=read(field,base);
+        let next=base;
+        for(const part of parts)for(const prop of props){
+          const before=original[part][prop],after=draft[part][prop];
+          if(before===after)continue;
+          if(latest[part][prop]!==before && latest[part][prop]!==after)throw Error('設定已在其他視窗或裝置變更，請重新開啟。');
+          next=DataCore.capturePreference(next,'setting:columnText:'+field+':'+part+':'+prop,after??null,editActor);
+        }
+        return next;
+      });
+      dialog.close();toast('已儲存欄位文字設定');
+    }catch(e){error.textContent=e.name==='Error'?e.message:'未能儲存欄位設定，請再試一次。';}
   });
   function onBackdrop(event){
     if(event.target!==dialog)return false;
@@ -14923,10 +15028,6 @@ const mountCustomerColorPalette = (() => {
     backdropPress=false;
   });
   dialog.addEventListener('close',()=>{if(!dialog.open){openInkHelp?.();closePicker();current=null;preview.querySelector('tbody').replaceChildren();draftRules.textContent='';}});
-  window.addEventListener('storage',e=>{
-    if(e.key===null){fields.forEach(reload);paint();return;}
-    if(e.key.startsWith(keyPrefix)&&fields.includes(e.key.slice(keyPrefix.length))){reload(e.key.slice(keyPrefix.length));paint();}
-  });
   // Use the same editor for a stationary touch and a desktop right click.
   let hold=null,consumeRelease=false;
   function cancelHold(){
