@@ -1241,7 +1241,6 @@
   }
   .tneed-close::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:1.5px 0 0 1.5px;transform:translateY(2px) rotate(45deg);pointer-events:none;}
   .tneed-close:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
-  @media (hover:hover){#tableWrap .tbody-wrap tr.exp-open .tneed-close:hover{background:color-mix(in srgb,currentColor 7%,transparent);}}
   .tneed-ph{color:var(--text-faint);}
   .tneed .tneed-ph{display:block;text-align:center;font-size:.85rem;}
   @media (hover:hover){ .tneed:hover{color:var(--accent-deep);} }   /* 展開時「註」欄不再加粗/加深藍(展開重點在下方三個框,上面這欄回原本字重);只保留 hover 的深藍當可點提示 */
@@ -3461,7 +3460,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14T";
+const APP_VERSION = "2026.12.14U";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
