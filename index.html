@@ -3419,7 +3419,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14P";
+const APP_VERSION = "2026.12.14Q";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -14586,7 +14586,16 @@ let syncConnected = false, syncEmail = null;
  },true);
  window.addEventListener('keydown',e=>{const c=e.target.closest('[data-quick-edit] .tcell[contenteditable="true"]');if(!c||e.isComposing||e.keyCode===229)return;if(['Enter','Escape','Tab'].includes(e.key)){e.preventDefault();e.stopImmediatePropagation();const td=c.closest('td');tCellExitEdit(c,{commit:e.key!=='Escape'});c.blur();restoreCell(td);}},true);
  window.addEventListener('paste',e=>{const c=e.target.closest('[data-quick-edit] .tcell[contenteditable="true"]');if(!c)return;e.preventDefault();e.stopImmediatePropagation();withEditing(()=>tCellPastePlain(c,tCellExtractPasteText(e)));},true);
- window.addEventListener('blur',e=>{if(e.target.closest?.('[data-quick-edit]'))queueMicrotask(cleanCells);},true);
+ window.addEventListener('blur',e=>{
+   const cell=e.target;
+   if(!cell.closest?.('[data-quick-edit]'))return;
+   queueMicrotask(()=>{
+     cleanCells();
+     // Replacing the temporary text cell during blur can prevent its focusout
+     // reaching tableWrap. Let the usual pending/error and sync proof checks decide.
+     if(!cell.isConnected && cell.matches('.tcell[data-field]'))window.refreshLed?.();
+   });
+ },true);
  for(const node of [toptmenu,catmenu,document.getElementById('calBg')])new MutationObserver(()=>queueMicrotask(cleanCells)).observe(node,{attributes:true,attributeFilter:['class']});
  new MutationObserver(()=>{if(toptTrigger&&!toptTrigger.isConnected)closeOptMenu();if(catTrigger&&!catTrigger.isConnected)closeCatMenu();for(const td of [...quickCells])if(!td.isConnected)quickCells.delete(td);if(quickNeedId&&(editMode||![...tableWrap.querySelectorAll('tr.needexp.editing')].some(ex=>ex.dataset.for===quickNeedId)))quickNeedId=null;refreshQuickModeIndicator();}).observe(tableWrap,{childList:true,subtree:true});
  refreshQuickModeIndicator();
