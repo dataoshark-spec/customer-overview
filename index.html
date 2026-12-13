@@ -340,6 +340,10 @@
       padding-inline:calc(var(--back-inset) + var(--table-origin));
     }
   }
+  /* Keep the card header on its own layer when Chrome resizes across fractional origins. */
+  @media (481px <= width < 820px){
+    #app:not(.table-mode) #list.active .topbar{transform:translateZ(0);}
+  }
   @media(min-width:820px){#app{--table-origin:2vw;}}
   .settings-head{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:var(--back-gap);
     padding:14px var(--back-inset);background:var(--header-bg);backdrop-filter:blur(10px);
@@ -3416,7 +3420,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14H";
+const APP_VERSION = "2026.12.14I";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
