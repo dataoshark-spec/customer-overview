@@ -1278,6 +1278,14 @@
     transition:none;transform:none;-webkit-touch-callout:none;user-select:none;touch-action:manipulation;
     -webkit-tap-highlight-color:transparent;
   }
+  /* Only an intentional hold previews the settings gesture. Preserve the on/off distinction. */
+  #app .ctrl-right>:is(#statusHideBtn,#discreetBtn)[data-hold-hint]{
+    background:color-mix(in srgb,var(--accent) 17%,var(--card));
+    border-color:var(--accent-deep);color:var(--accent-deep);
+  }
+  #app .ctrl-right>:is(#statusHideBtn,#discreetBtn).on[data-hold-hint]{
+    background:color-mix(in srgb,var(--accent) 78%,#000);color:#fff;
+  }
   .visibility-dialog{position:fixed;inset:0;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(380px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 16px 50px rgba(22,34,42,.24);}
   .visibility-dialog::backdrop{background:rgba(12,20,18,.45);}
   .visibility-dialog h2{margin:0;font-size:1.1rem;}
@@ -3405,7 +3413,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14J";
+const APP_VERSION = "2026.12.14K";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8897,6 +8905,7 @@ function applyExpFocus(){
 
 // Local presentation preference. Customer records, filter criteria and synced preferences are independent.
 function bindVisibilityButton(button,dialog,openDialog,toggle){
+  const hintDelay = 250, settingsDelay = 550;
   let hold = null, suppressTap = false;
   // A touch that opens a native dialog can send its release-click to a checkbox
   // under the finger. Only a new gesture may activate a dialog control.
@@ -8909,8 +8918,19 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
     }
   },true);
   function stopHold(){
-    if (hold) clearTimeout(hold.timer);
+    if (!hold) return;
+    clearTimeout(hold.hintTimer);
+    clearTimeout(hold.timer);
     hold = null;
+    button.removeAttribute("data-hold-hint");
+  }
+  function cancelHold(){
+    if (hold) suppressTap = true;
+    stopHold();
+  }
+  function inside(e){
+    return Math.hypot(e.clientX-hold.x,e.clientY-hold.y)<=10 &&
+           button.contains(document.elementFromPoint(e.clientX,e.clientY));
   }
   function showChoices(){
     stopHold();
@@ -8919,27 +8939,30 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
     openDialog();
   }
   document.addEventListener("touchstart", e => {
-    if (hold && e.touches.length > 1){ suppressTap = true; stopHold(); }
+    if (hold && e.touches.length > 1) cancelHold();
   }, {capture:true,passive:true});
   button.addEventListener("pointerdown", e => {
-    if (!e.isPrimary || e.button !== 0){ stopHold(); return; }
+    if (!e.isPrimary || e.button !== 0){ cancelHold(); return; }
     stopHold(); suppressTap = false;
-    hold = {id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,timer:setTimeout(showChoices,550)};
+    hold = {id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,
+      hintTimer:setTimeout(()=>button.setAttribute("data-hold-hint",""),hintDelay),
+      timer:setTimeout(showChoices,settingsDelay)};
     button.setPointerCapture(e.pointerId);
   });
   button.addEventListener("pointermove", e => {
-    if (hold && e.pointerId === hold.id && Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10){ suppressTap = true; stopHold(); }
+    if (hold && e.pointerId === hold.id && !inside(e)) cancelHold();
   });
   button.addEventListener("pointerup", e => {
+    if (!hold || e.pointerId !== hold.id) return;
+    if (!inside(e)){ cancelHold(); return; }
     // Chrome may defer the long-press timer during momentum scrolling.
-    if (hold && e.pointerId === hold.id && e.pointerType === "touch" &&
-        e.timeStamp - hold.time >= 550 && Math.hypot(e.clientX-hold.x,e.clientY-hold.y) <= 10 &&
-        button.contains(document.elementFromPoint(e.clientX,e.clientY))) showChoices();
+    if (e.timeStamp - hold.time >= settingsDelay) showChoices();
     else stopHold();
   });
-  button.addEventListener("pointercancel",() => { suppressTap = true; stopHold(); });
-  button.addEventListener("lostpointercapture",stopHold);
-  window.addEventListener("blur",stopHold);
+  button.addEventListener("pointercancel",cancelHold);
+  button.addEventListener("lostpointercapture",cancelHold);
+  window.addEventListener("blur",cancelHold);
+  document.addEventListener("visibilitychange",()=>{ if (document.hidden) cancelHold(); });
   button.addEventListener("contextmenu", e => {
     e.preventDefault();
     // Touch long presses use the existing hold timer and release-click guard.
@@ -8948,7 +8971,7 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
     if (!dialog.open) openDialog();
   });
   button.addEventListener("click", e => {
-    if (e.detail && suppressTap){ suppressTap = false; return; }
+    if ((e.detail || !e.isTrusted) && suppressTap){ suppressTap = false; return; }
     if (dialog.open) return;
     toggle();
   });
