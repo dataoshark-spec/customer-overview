@@ -1476,6 +1476,10 @@
   .nseg{min-width:0;}
   .nseg-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
   .nseg-head .nseg-btns{margin-left:auto;}
+  /* Inset only the four editing tools. Keep the existing wrap threshold. */
+  .nseg-head:has(> .nseg-btns > .nseg-tbtn){column-gap:1px;}
+  .nseg-head > .nseg-btns:has(> .nseg-tbtn){margin-inline-end:7px;max-width:calc(100% - 7px);}
+  .nseg-head:has(> .nseg-btns > .nseg-tbtn) .nseg-t{margin-inline-end:0;padding-inline-end:0;}
   .need-font-btn:disabled{opacity:.35;cursor:default;}
   .fneed-head{margin-bottom:0;}
   .f-need3 .fneed-head .fneed-t{flex:1;min-width:48px;width:0;}
@@ -3460,7 +3464,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14U";
+const APP_VERSION = "2026.12.14V";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
