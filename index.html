@@ -3409,7 +3409,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.13C";
+const APP_VERSION = "2026.12.13D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13916,17 +13916,22 @@ let syncConnected = false, syncEmail = null;
     const watchdog=setTimeout(()=>runAbort.abort(),SYNC_WATCHDOG_MS);
     let complete=false;
     try{
-      if(!storeCurrentState())throw new Error("本機儲存失敗");
+      // Only reuse the last acknowledged checkpoint while the live view, durable
+      // storage and sync session still match it. Check again across the Drive read.
+      const localCheckpointCurrent=()=>quietCheck && storageOK && !applyingDataState &&
+        !needsDataPaint && !pendingLocalBackup && !autoApplyBusy && !autoApplyEditing() && checkContentMatches();
+      if(!localCheckpointCurrent() && !storeCurrentState())throw new Error("本機儲存失敗");
 
       let repair=null;
       try{const p=JSON.parse(localStorage.getItem("customer_app_repair_v6")||"null");if(p&&p.email===syncEmail&&DataCore.equal(p.epoch,dataState.epoch))repair=p;}catch(e){}
       if(repair){await drive.checkPendingRepair(repair.files);guard();}
       const pulled=await drive.pull(repair?repair.files.map(f=>f.id):[]);guard();
-      if(!storeCurrentState())throw new Error("本機儲存失敗");
+      const acknowledged=localCheckpointCurrent();
+      if(!acknowledged && !storeCurrentState())throw new Error("本機儲存失敗");
       let merged=pulled.state?DataCore.merge(dataState,pulled.state):DataCore.clone(dataState);/* completion-check:start */const sameLocal=DataCore.equal(DataCore.autoLatest(merged),dataState);if(!sameLocal)showSyncWork();/* completion-check:end */
-      // A matching cloud read needs no repaint while the category manager is open.
-      // Keep real merges, repairs and pending local work on the guarded path.
-      const verifiedIdle=catBg.classList.contains("open") && !window.isTableBusy({includeCategoryManager:false}) &&
+      // Matching settled data needs no adoption. Real changes and recovery still
+      // pass through the normal merge, checkpoint and write paths.
+      const verifiedIdle=(acknowledged || catBg.classList.contains("open")) && !window.isTableBusy({includeCategoryManager:false}) &&
         !dirty && !window._pendingMerge && !needsDataPaint && !autoApplyBusy && !window._autoApplyError &&
         !repair && sameLocal && pulled.loaded.length>0 && DataCore.equal(dataState,pulled.state) &&
         !DataCore.needsSourceCheckpoint(pulled.loaded,dataState);
