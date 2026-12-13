@@ -515,7 +515,7 @@
   /* 隱藏瀏覽器原生的搜尋清除鈕,避免出現兩個 X */
   #search::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none;}
   /* 編輯/正常:一顆切換鈕(亮起=編輯模式);清除篩選鈕:有篩選時才出現 */
-  .mode-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s;}
+  .mode-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;transition:transform .1s;}
   .mode-btn svg{width:18px;height:18px;}
   .mode-btn.on{background:#16222A;border-color:#16222A;color:#fff;}
   [data-theme="dark"] #modeBtn.on{background:var(--accent);border-color:var(--accent);}
@@ -1260,7 +1260,7 @@
   .exp-focus-on .tbody-wrap table:has(tr.exp-open) tbody tr:not(.exp-open):not(.needexp) > td{opacity:.32;transition:opacity .2s;}
   /* 展開聚焦切換鈕(只在表格檢視顯示) */
   .exp-focus-btn{display:none;}
-  .table-mode .exp-focus-btn,#statusHideBtn,.exp-focus-btn:where(#discreetBtn){display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:all .15s;}
+  .table-mode .exp-focus-btn,#statusHideBtn,.exp-focus-btn:where(#discreetBtn){display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:none;}
   @media (max-width:819px){#app:not(.table-mode) #discreetBtn{display:none;}}
   .exp-focus-btn svg{width:18px;height:18px;}
   .exp-focus-btn.on,#statusHideBtn.on{background:var(--accent);border-color:var(--accent);color:#fff;}
@@ -2056,7 +2056,6 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
     margin:0;margin-inline-start:auto;flex:0 1 auto;min-width:0;
   }
   #app .ctrl-right>button{flex:0 1 auto;min-width:24px;}
-  #app .ctrl-right>.exp-focus-btn{transition-property:background-color,border-color,color,transform;}
   /* Reserve the two table-only tool widths before the visible card actions.
      Their space moves to the group gap without creating focusable controls. */
   #app:not(.table-mode) #list .ctrl-right :is(#discreetBtn,#expFocusBtn){
@@ -3417,7 +3416,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14B";
+const APP_VERSION = "2026.12.14C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
