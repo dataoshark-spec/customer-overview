@@ -1492,10 +1492,12 @@
   #detailBody .dtl-notes .dtl-need-head,
   #modalBg .f-need3 .fneed-head{
     position:sticky;top:0;z-index:2;background:var(--card);
-    padding-block:7px 5px;margin-block:-7px -5px;
+    padding-block:6px;margin-block:-6px;
   }
-  /* Keep the editor's 3px focus ring visible within its original 5px gap. */
-  #modalBg .f-need3 .fneed-head{padding-bottom:2px;margin-bottom:-2px;}
+  /* Leave the editor's top border and 3px focus ring visible until pinned. */
+  #modalBg .f-need3 .fneed-head{
+    background:linear-gradient(var(--card) calc(100% - 4px),transparent 0);
+  }
   /* The divider paints outside the pinned toolbar without changing its height. */
   #detailBody .dtl-notes .dtl-need-head,
   #modalBg .f-need3 .fneed-head{container:card-note / scroll-state;}
@@ -1503,6 +1505,9 @@
   #modalBg .f-need3 .fneed-head::after{
     position:absolute;inset:0;pointer-events:none;clip-path:inset(100% 0 -10px);
     box-shadow:0 1px 0 var(--border-2,var(--line)),0 3px 5px rgba(0,0,0,.06);
+  }
+  #modalBg .f-need3 .fneed-head::after{
+    background:var(--card);clip-path:inset(calc(100% - 4px) 0 -10px);
   }
   @container card-note scroll-state(stuck:top){
     .dtl-need-head::after,.fneed-head::after{content:"";}
@@ -3520,7 +3525,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14X";
+const APP_VERSION = "2026.12.14Y";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
