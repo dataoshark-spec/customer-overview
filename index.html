@@ -3417,7 +3417,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14M";
+const APP_VERSION = "2026.12.14N";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4436,6 +4436,7 @@ function viewMarkupCache(host){
       if(m.target===host && m.type==="attributes")return false;
       // The temporary reveal hint does not change cell content or its column.
       if(m.attributeName==="data-discreet-revealed")return false;
+      if(m.attributeName==="data-row-ready" && m.target.tagName==="TR")return false;
       // Measuring a card to restore its scroll position does not change its contents.
       if(m.attributeName==="data-switch-layout" && m.target.parentElement===cardsEl)return false;
       if(m.target.closest?.("#mark-outside"))return false;
@@ -4653,6 +4654,52 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
   requestAnimationFrame(syncTableChrome);
 }
 
+// Keep the lazy first paint on touch screens. Prepare fixed-size rows in small
+// idle batches so that a fling does not keep laying out and discarding cells.
+let cancelRowPrep=null;
+function prepareScrollRows(){
+  if(!window.requestIdleCallback || !window.cancelIdleCallback || !matchMedia("(hover:none)").matches)return;
+  const body=tableWrap.querySelector(".body-table.lazy-rows > tbody");
+  if(!body)return;
+  const pane=body.closest(".tbody-wrap");
+  const rows=body.querySelectorAll(":scope > tr[data-id]");
+  let i=0, frame=0, idle=0, timer=0;
+  function suspend(){
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    if(idle)cancelIdleCallback(idle);
+    idle=frame=timer=0;
+  }
+  function stop(){
+    suspend();
+    pane.removeEventListener("pointerdown",pause);
+    pane.removeEventListener("scroll",pause);
+  }
+  // A finger already on the table takes priority, including its momentum.
+  function pause(){
+    suspend();
+    timer=setTimeout(schedule,320);
+  }
+  function schedule(){
+    frame=requestAnimationFrame(()=>{
+      idle=requestIdleCallback(()=>{
+        idle=0;
+        if(!body.isConnected || viewMode!=="table" || !listView.classList.contains("active"))return stop();
+        const end=Math.min(i+4,rows.length);
+        for(;i<end;i++)rows[i].setAttribute("data-row-ready","");
+        if(i<rows.length)schedule();else stop();
+      });
+    });
+  }
+  cancelRowPrep=()=>{
+    stop();
+    for(let j=0;j<i;j++)rows[j].removeAttribute("data-row-ready");
+    cancelRowPrep=null;
+  };
+  pane.addEventListener("pointerdown",pause,{passive:true});
+  pane.addEventListener("scroll",pause,{passive:true});
+  pause();
+}
 function syncRowColumns(){
   const body=tableWrap.querySelector(".body-table");
   if(!body || !matchMedia("(hover:none)").matches)return;
@@ -8874,6 +8921,7 @@ document.getElementById("viewBtn").addEventListener("click", () => {
     // content-visibility skips layout, focus and hit testing for the parked rows.
     // Toggling native inert as well would invalidate styles on every cell.
     tableWrap.setAttribute("aria-hidden","true");
+    cancelRowPrep?.();
     if(!CSS.supports("content-visibility","hidden"))tableWrap.inert=true;
   }
   const vm = (viewMode === "table") ? "card" : "table";   // 一顆按鈕:在卡片/表格之間切換
@@ -9543,7 +9591,9 @@ function applyFilter(options){
     tableWrap.removeAttribute("aria-hidden");
     if(tableWrap.inert)tableWrap.inert=false;
     cardsEl.style.display = "none"; tableWrap.style.display = "";
+    cancelRowPrep?.();
     renderTable(list,reuseView,options?.modeChange===true,options?.visibilityChange===true);
+    prepareScrollRows();
   } else {
     tableWrap.style.display = tableWrap.hasAttribute("aria-hidden") ? "" : "none"; cardsEl.style.display = "";
     // A switch may reuse the hidden cards only if both their inputs and their DOM match.
@@ -15431,7 +15481,8 @@ const mountCustomerColorPalette = (() => {
     &:not(.ro) > tbody > tr[data-id] {grid-template-columns:var(--row-columns) 40px;}
     /* Avoid recalculating adjacent row heights as new cells enter the scrollport. */
     & > tbody > tr[data-id]:not(:focus-within) {
-      content-visibility:auto;contain:strict;height:var(--row-height);
+      contain:strict;height:var(--row-height);
+      &:not([data-row-ready]){content-visibility:auto;}
     }
     & > tbody > tr[data-id] > td {min-width:0;display:block;}
     & > tbody > tr[data-id] > :is(td.tcat,td.tdel) {display:flex;align-items:center;justify-content:center;}
