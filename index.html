@@ -406,6 +406,7 @@
   .list{display:none;min-height:100dvh;flex-direction:column;}
   .list.active{display:flex;}
   .list-header{
+    --list-toolbar-inset:18px;
     position:sticky;top:0;z-index:10;
     background:var(--header-bg);backdrop-filter:blur(10px);
     border-bottom:1px solid var(--line);
@@ -481,7 +482,7 @@
   .list-gear svg{width:19px;height:19px;}
   .list-gear:hover{background:var(--surface-2);border-color:var(--border-2);color:var(--ink);}
 
-  .search{display:flex;align-items:center;gap:10px;padding:12px 18px 0;}
+  .search{display:flex;align-items:center;gap:10px;padding:12px var(--list-toolbar-inset) 0;}
   .search input{
     flex:1;min-width:0;font-family:inherit;font-size:1rem;color:var(--ink);
     background:var(--card);border:1px solid var(--line);border-radius:12px;
@@ -536,7 +537,7 @@
   @media (hover:hover){ .flt-clear-btn.on:hover{background:#FFCB47;} }
   .flt-clear-btn.on:active{transform:scale(.94);}
   @keyframes fcIn{from{opacity:0;transform:scale(.7);}to{opacity:1;transform:scale(1);}}
-  .controls{--tool-gap:8px;display:flex;align-items:center;justify-content:space-between;gap:10px var(--tool-gap);padding:10px 18px 0;}
+  .controls{--tool-gap:8px;display:flex;align-items:center;justify-content:space-between;gap:10px var(--tool-gap);padding:10px var(--list-toolbar-inset) 0;}
   .sortsel .cselect-btn{width:auto;gap:6px;padding:9px 12px;font-size:.85rem;font-weight:600;border-radius:11px;background:var(--card);}
   .sortsel .cselect-txt{flex:none;}
   .sortsel{--sort-title-size:1.125rem;}
@@ -1999,6 +2000,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 .card.history-highlight{outline:2px solid #58a58c;outline-offset:-2px}
 .needexp .history-highlight{outline:2px solid #58a58c;outline-offset:-2px}
 @media(max-width:819px){
+  .list-header{--list-toolbar-inset:clamp(4px,calc(15vw - 44px),18px)}
   #app #list .controls{--tool-gap:4px;display:flex;flex-wrap:nowrap;row-gap:6px}
   #list .controls .sortsel{min-width:0}
   #sortBtn{max-width:100%}
@@ -2012,7 +2014,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
   .history-feedback{bottom:8px}
 }
 @media(max-width:380px){
-  #app #list .controls{padding-inline:8px;row-gap:4px}
+  #app #list .controls{row-gap:4px}
   #sortBtn{gap:3px;padding-inline:6px}
 }
 
@@ -2030,14 +2032,13 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
   #sortBtn{gap:2px;padding-inline:12px}
 }
 @media(max-width:380px){
-  #sortBtn{padding-inline:clamp(3px,calc(12.5vw - 37px),8px)}
+  #sortBtn{padding-inline:clamp(3px,calc(8vw - 22.6px),8px)}
 }
 @media(min-width:320px) and (max-width:819px){
   /* Keep history beside sort. The optional clear-filter action uses the
      remaining room on the right without shifting the leading controls. */
   #app #list .controls{
     flex-wrap:nowrap;justify-content:flex-start;
-    padding-inline:clamp(4px,calc(15vw - 44px),18px);
   }
   #app .controls>.ctrl-right{
     margin:0;margin-inline-start:auto;flex:0 1 auto;min-width:0;
@@ -3401,7 +3402,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.13A";
+const APP_VERSION = "2026.12.13B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
