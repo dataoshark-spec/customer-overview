@@ -1547,7 +1547,11 @@
   .nseg-hbtn:hover{background:var(--surface-1);border-color:var(--border-2);color:var(--ink-soft);opacity:1;}
   .nseg-hbtn:active{opacity:.55;}
   .nseg-hbtn-ph{visibility:hidden;pointer-events:none;}
-  @media (max-width:860px){ .nseg-grid{grid-template-columns:1fr;} }
+  @media (max-width:860px){
+    .nseg-grid{grid-template-columns:1fr;}
+    /* Moving sections keep their own headers at the start of the text during drag. */
+    #tableWrap tr.needexp .nseg-grid.order-dragging .nseg-head{position:relative;top:auto;}
+  }
   .needexp-ed{width:100%;box-sizing:border-box;font-family:inherit;font-size:calc(.92rem * var(--need-font-scale,1));line-height:1.7;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px 14px;outline:none;min-height:104px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;}
   .needexp-ed:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(43,92,168,.12);}
   .needexp-ed div{min-height:1.25em;}
@@ -3548,7 +3552,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AE";
+const APP_VERSION = "2026.12.14AF";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
