@@ -1496,6 +1496,21 @@
   }
   /* Keep the editor's 3px focus ring visible within its original 5px gap. */
   #modalBg .f-need3 .fneed-head{padding-bottom:2px;margin-bottom:-2px;}
+  /* The divider paints outside the pinned toolbar without changing its height. */
+  #detailBody .dtl-notes .dtl-need-head,
+  #modalBg .f-need3 .fneed-head{container:card-note / scroll-state;}
+  #detailBody .dtl-notes .dtl-need-head::after,
+  #modalBg .f-need3 .fneed-head::after{
+    position:absolute;inset:0;pointer-events:none;clip-path:inset(100% 0 -10px);
+    box-shadow:0 1px 0 var(--border-2,var(--line)),0 3px 5px rgba(0,0,0,.06);
+  }
+  @container card-note scroll-state(stuck:top){
+    .dtl-need-head::after,.fneed-head::after{content:"";}
+  }
+  .dtl-need-head.note-at-top::after,.fneed-head.note-at-top::after{content:"";}
+  #modalTitle{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #modalTitle .edit-context-name{color:var(--ink-soft);font-weight:400;}
+
   .nseg-t{font-size:.8rem;font-weight:700;color:var(--accent-deep);outline:none;border-radius:6px;padding:2px 5px;margin:-2px -5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .nseg-t[contenteditable="true"]{border-bottom:1px dashed var(--border-2);cursor:text;}
   .nseg-t[contenteditable="false"]{border-bottom:1px solid transparent;}  /* 正常模式保留同樣 1px 高度,切換時標題列不跳 */
@@ -3464,7 +3479,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14V";
+const APP_VERSION = "2026.12.14W";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11248,12 +11263,46 @@ function normAsk(s){
   }
   return out;
 }
+// Keep the record in view only once its input has left the top of the editor.
+const formPane=modalBg.querySelector(".modal-body");
+const formHeading=document.getElementById("modalTitle");
+const formContextName=document.createElement("span");
+formContextName.className="edit-context-name";
+function updateFormContext(){
+  if(!editingId || !modalBg.classList.contains("open"))return;
+  const show=!(discreet.on && discreet.fields.includes("cust")) && F.cust.type==="text" &&
+    F.cust.getBoundingClientRect().bottom<=formPane.getBoundingClientRect().top;
+  const name=show ? F.cust.value.trim() : "";
+  const text=name ? " "+name : "";
+  if(formContextName.textContent!==text)formContextName.textContent=text;
+}
+formPane.addEventListener("scroll",updateFormContext,{passive:true});
+F.cust.addEventListener("input",updateFormContext);
+window.addEventListener("resize",updateFormContext);
+// Older browsers lack scroll-state container queries.
+if(!CSS.supports("container-type","scroll-state")){
+  for(const pane of [formPane,document.getElementById("detailBody")]){
+    const sync=()=>{
+      if(!pane.closest(".modal-bg.open"))return;
+      const top=pane.getBoundingClientRect().top;
+      for(const h of pane.querySelectorAll(".fneed-head,.dtl-need-head")){
+        const pinned=Math.abs(h.getBoundingClientRect().top-top)<.5 &&
+          h.parentElement.getBoundingClientRect().top+parseFloat(getComputedStyle(h).marginTop)<top;
+        h.classList.toggle("note-at-top",pinned);
+      }
+    };
+    pane.addEventListener("scroll",sync,{passive:true});
+    window.addEventListener("resize",sync);
+    new ResizeObserver(sync).observe(pane);
+  }
+}
 function openForm(id){
   if(!commitOpenNeedEditors())return false;
   closeNeedOrderUI();
   editingId = id || null;
   const d = id ? items.find(x => x.id === id) : null;
-  document.getElementById("modalTitle").textContent = d ? "編輯客戶" : "新增客戶";
+  formHeading.textContent = d ? "編輯客戶" : "新增客戶";
+  if(d)formHeading.append(formContextName);
   document.getElementById("modalDelete").style.display = d ? "inline-flex" : "none";
   F.cust.value    = d ? d.cust||""    : "";
   renderCatOptions();
@@ -11287,6 +11336,8 @@ function openForm(id){
     if(draft.base)formBaseRec={source:formBaseRec.source,shared:formBaseRec.shared,...draft.base,line:normalizeLineSymbols(draft.base.line)};
     toast("已還原未儲存草稿；按儲存才會套用");
   }
+  formPane.scrollTop=0;
+  updateFormContext();
   if(!id)setTimeout(()=>F.cust.focus(),50);
 
 
@@ -11301,6 +11352,7 @@ function closeForm(){
   closeNeedOrderUI();
   clearFormDraft();
   modalBg.classList.remove("open"); editingId = null; formBaseRec=null;
+  formContextName.textContent="";
   unlockOverlay();
   applyPendingMergeIfAny();
 }
