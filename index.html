@@ -862,14 +862,14 @@
   .dtl-status{flex:none;font-family:"Noto Sans TC",-apple-system,sans-serif;font-size:.8rem;font-weight:800;line-height:1.25;color:var(--accent-deep);background:var(--accent-tint);border:1px solid var(--accent-tint-bd);border-radius:7px;padding:2px 8px;}
   .dtl-name{min-width:0;}
   .dtl-meta{display:none;}
-  .dtl-meta.open{display:flex;animation:metaIn .16s ease;}
-  .dtl-meta{--detail-title-highlight:#876400;}
-  [data-theme="dark"] .dtl-meta{--detail-title-highlight:#ffd45c;}
+  .dtl-meta.open{display:flex;}
+  @media(prefers-reduced-motion:no-preference){
+    .dtl-meta.open > .dtl-h > span{animation:detail-meta-pulse 700ms ease-in-out 2;}
+  }
+  @keyframes detail-meta-pulse{0%,100%{opacity:1;}50%{opacity:.48;}}
   @media(prefers-reduced-motion:reduce){
     .dtl-h .dtl-tg svg{transition:none;}
-    .dtl-meta.open{animation:none;}
   }
-  @keyframes metaIn{from{opacity:0;transform:translateY(-3px);}to{opacity:1;transform:translateY(0);}}
   .dtl-copy{cursor:pointer;border-radius:7px;padding:2px 6px;margin:-2px -6px;transition:box-shadow .1s;}
   @media (hover:hover){ .dtl-copy:hover{box-shadow:inset 0 0 0 100px rgba(43,92,168,.07);} }
   .dtl-copy.copied{animation:cardCopiedFlash .7s ease;}
@@ -3536,7 +3536,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14Z";
+const APP_VERSION = "2026.12.14AA";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11807,12 +11807,6 @@ document.getElementById("detailBody").addEventListener("click", e => {
     const open = meta.classList.toggle("open");
     tg.setAttribute("aria-expanded", String(open));
     tg.title = open ? "收合建檔資訊" : "顯示建檔資訊";
-    const title = meta.querySelector(".dtl-h > span");
-    for (const animation of title.getAnimations()) animation.cancel();
-    if (open){
-      const gold = "var(--detail-title-highlight)";
-      title.animate([{color:gold}, {color:gold}], 1000);
-    }
     return;
   }
   const cp = e.target.closest("[data-copy]"); if (cp){ e.stopPropagation(); copyFieldText(cp); }   // 點欄位值複製
