@@ -327,26 +327,8 @@
   /* ---------- SETTINGS (View 3) ---------- */
   .settings-view{display:none;min-height:100dvh;flex-direction:column;background:var(--paper);}
   .settings-view.active{display:flex;}
-  /* Match the table return control without widening the card or settings body. */
-  #app{--back-inset:18px;--back-gap:12px;}
-  @media(max-width:440px){#app{--back-inset:12px;--back-gap:7px;}}
-  @media(max-width:360px){#app{--back-inset:6px;--back-gap:5px;}}
-  @media(min-width:481px){
-    body{container-type:inline-size;}
-    /* cqw excludes the document scrollbar. The table has its own scrollbar. */
-    #app{--table-origin:max(0px,50vw - 240px);}
-    #app .settings-head,#app:not(.table-mode) .topbar{
-      margin-inline:calc(50% - 50cqw);
-      padding-inline:calc(var(--back-inset) + var(--table-origin));
-    }
-  }
-  /* Keep the card header on its own layer when Chrome resizes across fractional origins. */
-  @media (481px <= width < 820px){
-    #app:not(.table-mode) #list.active .topbar{transform:translateZ(0);}
-  }
-  @media(min-width:820px){#app{--table-origin:2vw;}}
-  .settings-head{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:var(--back-gap);
-    padding:14px var(--back-inset);background:var(--header-bg);backdrop-filter:blur(10px);
+  .settings-head{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;
+    padding:14px 18px;background:var(--header-bg);backdrop-filter:blur(10px);
     -webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);}
   .settings-head h2{font-family:"Noto Serif TC",serif;font-size:1.3rem;font-weight:900;color:var(--ink);}
   .settings-body{flex:1;padding:18px;display:flex;flex-direction:column;gap:15px;}
@@ -427,8 +409,8 @@
     padding-bottom:10px;
   }
   .topbar{
-    padding:14px var(--back-inset) 12px;
-    display:flex;align-items:center;gap:var(--back-gap);
+    padding:14px 18px 12px;
+    display:flex;align-items:center;gap:12px;
   }
   .back,.s-back{
     appearance:none;border:1px solid var(--line);background:var(--card);
@@ -480,7 +462,10 @@
     #list .topbar .ttl{min-width:4em;flex-shrink:3;}
     .list-count-space{min-width:0;flex:1 1 150px;}
   }
+  @media(max-width:440px){#list .topbar{gap:7px;padding-left:12px;padding-right:12px;}}
+  @media(max-width:360px){#list .topbar{gap:5px;padding-left:9px;padding-right:9px;}}
   @media(max-width:360px){
+    #list .topbar{padding-inline:6px;}
     .list-count-part{padding-inline:2px;gap:2px;}
     .list-count-prev,.list-count-next{width:20px;flex-basis:20px;}
   }
@@ -3420,7 +3405,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14I";
+const APP_VERSION = "2026.12.14J";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
