@@ -1281,10 +1281,11 @@
   #tableWrap .nseg-grid{row-gap:0;}
   #tableWrap .nseg-grid>.nseg{display:grid;grid-row:span 2;grid-template-rows:subgrid;min-width:0;}
   #tableWrap .nseg-grid .nseg-ed{align-self:start;}
-  #tableWrap tr.needexp .nseg-head{
-    position:sticky;top:calc(var(--touch-head-height,32px) + var(--row-height));
-    z-index:2;background:var(--pin-bg);padding-block:6px 8px;margin:-6px 0 0;
-  }
+}
+/* Each stacked section pins its own header until the following section takes over. */
+#tableWrap tr.needexp .nseg-head{
+  position:sticky;top:calc(var(--touch-head-height,32px) + var(--row-height));
+  z-index:2;background:var(--pin-bg);padding-block:6px 8px;margin:-6px 0 0;
 }
 
   .needexp-wrap{position:sticky;left:var(--mark-gutter-width);box-sizing:border-box;padding:13px 16px 15px;}
@@ -3451,7 +3452,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14R";
+const APP_VERSION = "2026.12.14S";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
