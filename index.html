@@ -328,13 +328,9 @@
   .settings-view{display:none;min-height:100dvh;flex-direction:column;background:var(--paper);}
   .settings-view.active{display:flex;}
   .settings-head{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;
-    padding:15px 18px;background:var(--header-bg);backdrop-filter:blur(10px);
+    padding:14px 18px;background:var(--header-bg);backdrop-filter:blur(10px);
     -webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);}
   .settings-head h2{font-family:"Noto Serif TC",serif;font-size:1.3rem;font-weight:900;color:var(--ink);}
-  .s-back{flex:none;width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:var(--card);
-    color:var(--ink);font-size:1.15rem;cursor:pointer;display:grid;place-items:center;
-    transition:background .15s ease,border-color .15s ease;}
-  .s-back:hover{background:var(--surface-2);border-color:var(--border-2);}
   .settings-body{flex:1;padding:18px;display:flex;flex-direction:column;gap:15px;}
   .set-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;}
   .set-card-title{font-family:"Noto Serif TC",serif;font-size:1.1rem;font-weight:700;color:var(--ink);
@@ -416,14 +412,14 @@
     padding:14px 18px 12px;
     display:flex;align-items:center;gap:12px;
   }
-  .back{
+  .back,.s-back{
     appearance:none;border:1px solid var(--line);background:var(--card);
     width:40px;height:40px;border-radius:11px;cursor:pointer;
     font-size:1.2rem;color:var(--ink);display:grid;place-items:center;
     transition:background .15s ease;flex:none;
   }
   #backBtn>svg,#setBack>svg{display:block;pointer-events:none;}
-  .back:hover{background:var(--surface-2);}
+  .back:hover,.s-back:hover{background:var(--surface-2);}
   .topbar .ttl{font-family:"Noto Serif TC",serif;font-weight:700;font-size:1.18rem;}
   .topbar .ct{margin-left:auto;font-size:.8rem;color:var(--ink-soft);
     background:var(--card);border:1px solid var(--line);padding:5px 11px;border-radius:999px;
@@ -3409,7 +3405,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14F";
+const APP_VERSION = "2026.12.14G";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
