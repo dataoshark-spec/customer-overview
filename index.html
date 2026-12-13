@@ -1180,14 +1180,14 @@
   /* 表格模式:整頁固定滿版高度,只有表格內層捲動;工具列(編輯/正常+新增)固定在最上、共X筆固定在最下,不會被蓋住 */
   #app.table-mode .list{height:100dvh;min-height:0;overflow:hidden;}
   #app.table-mode .list-header{flex:none;}
-  #app.table-mode .table-wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin-bottom:12px;}
+  #app .table-wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin-bottom:12px;}
   #app.table-mode .ttop,#app.table-mode .tbar{flex:none;}
-  #app.table-mode .tbody-wrap{flex:1 1 auto;min-height:0;max-height:none;}
+  #app .tbody-wrap{flex:1 1 auto;min-height:0;max-height:none;}
   .table-sheets{display:contents;}
-  .thead-wrap{flex:none;overflow-x:auto;overflow-y:hidden;background:var(--accent-deep);padding-right:var(--sbw,0px);scrollbar-width:none;}
+  .thead-wrap{flex:none;overflow-x:auto;overflow-y:hidden;background:var(--accent-deep);scrollbar-width:none;}
   .thead-wrap::-webkit-scrollbar{display:none;}
   [data-theme="dark"] .thead-wrap{background:#1B2A46;}
-  .tbody-wrap{overflow:auto;scrollbar-gutter:auto;max-height:max(220px, calc(100dvh - var(--lh,240px) - 140px));scrollbar-width:thin;scrollbar-color:var(--border-2) transparent;}
+  .tbody-wrap{overflow:auto;scrollbar-gutter:auto;scrollbar-width:thin;scrollbar-color:var(--border-2) transparent;}
   /* 需求欄選字中:禁水平自動捲,避免與還原 scrollLeft 震盪造成表頭狂晃 */
   .table-wrap.need-sel-hlock .tbody-wrap{overflow-x:hidden;}
   .table-wrap.need-sel-hlock .thead-wrap{overflow-x:hidden;}
@@ -3409,7 +3409,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.13D";
+const APP_VERSION = "2026.12.13E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4438,6 +4438,7 @@ function viewMarkupCache(host){
   };
 }
 const tableMarkupCache=viewMarkupCache(tableWrap), cardMarkupCache=viewMarkupCache(cardsEl);
+const tableMarkGutter=document.createElement("div");
 let renderedModeSignature=null;
 function tableModeSignature(list,fields){
   if(!statusColorsReady)return null;
@@ -4538,7 +4539,8 @@ function renderTable(list,reuseView=false,modeChange=false){
   tableLayoutObserver?.disconnect();
   tableWrap.innerHTML = markup;
   const bodyWrap = tableWrap.querySelector(".tbody-wrap");
-  // Measure the real header before the data rows participate in column layout.
+  bodyWrap.prepend(tableMarkGutter);
+  // Resolve column and header geometry on the small empty shell first.
   syncTableChrome();
   bodyWrap.querySelector("tbody").innerHTML=rows;
   if (editMode) bodyWrap.querySelectorAll('button[data-act="del"]').forEach(button => {
@@ -4556,7 +4558,10 @@ function renderTable(list,reuseView=false,modeChange=false){
   }
   // 先補回展開內容與正確寬度，才還原位置，避免短表格暫時把 scrollTop 夾回頂端。
   sizeNeedExp();
-  if (bodyWrap){ bodyWrap.scrollTop = sTop; bodyWrap.scrollLeft = sLeft; }
+  if (sTop || sLeft){
+    syncTableChrome();
+    bodyWrap.scrollTo({top:sTop,left:sLeft,behavior:"instant"});
+  }
   tableMarkupCache.remember(editMode || openNeedId ? null : contentKey);
   requestAnimationFrame(syncTableChrome);
 }
@@ -4566,16 +4571,13 @@ function syncTableChrome(){
   if (!bw) return;
   // Measure the final column after its header is laid out, including hidden-column changes.
   const minWidth = colSumMinWidth() + "px";
+  const touchHead=bw.querySelector(".thead-wrap");
+  const height=touchHead?.offsetHeight;
   tableWrap.querySelectorAll(".ptable,.table-sheets").forEach(table => {
     if (table.style.minWidth !== minWidth) table.style.minWidth = minWidth;
   });
-  const touchHead=bw.querySelector(".thead-wrap");
-  if(touchHead){
-    const height=touchHead.offsetHeight+"px";
-    if(tableWrap.style.getPropertyValue("--touch-head-height")!==height)tableWrap.style.setProperty("--touch-head-height",height);
-  }
-  const sbw = Math.max(0, bw.offsetWidth - bw.clientWidth);
-  if (tableWrap.style.getPropertyValue("--sbw") !== sbw + "px") tableWrap.style.setProperty("--sbw", sbw + "px");
+  if(height && tableWrap.style.getPropertyValue("--touch-head-height")!==height+"px")
+    tableWrap.style.setProperty("--touch-head-height",height+"px");
 }
 // Content height can change the scrollbar without resizing the outer table.
 let tableLayoutFrame = 0;
@@ -8676,9 +8678,9 @@ function rememberSwitchCardPosition(){
     switchCardPosition.offset=card.getBoundingClientRect().top-edge;
   }
 }
-function restoreSwitchCardPosition(){
+function restoreSwitchCardPosition(previousTop){
   const saved=switchCardPosition;
-  window.scrollTo({top:saved?.top||0,behavior:"instant"});
+  if(saved?.top || previousTop)window.scrollTo({top:saved?.top||0,behavior:"instant"});
   if(!saved?.id)return;
   const card=cardsEl.querySelector('article[data-id="'+CSS.escape(saved.id)+'"]');
   if(!card)return;
@@ -8697,7 +8699,14 @@ function restoreSwitchCardPosition(){
 
 document.getElementById("viewBtn").addEventListener("click", () => {
   if(!commitOpenNeedEditors())return;
+  const previousTop=window.scrollY;
   if(viewMode==="card")rememberSwitchCardPosition();
+  else {
+    const box=tableWrap.getBoundingClientRect();
+    tableWrap.style.setProperty("--saved-table-width",box.width+"px");
+    tableWrap.style.setProperty("--saved-table-height",box.height+"px");
+    tableWrap.inert=true;
+  }
   const vm = (viewMode === "table") ? "card" : "table";   // 一顆按鈕:在卡片/表格之間切換
   editMode = false; saveEditMode();     // 切換檢視一律恢復正常模式
   exitSelectMode();                      // 並退出卡片多選(避免刪除列殘留浮在表格上)
@@ -8707,7 +8716,7 @@ document.getElementById("viewBtn").addEventListener("click", () => {
   else applyPendingMergeIfAny();
   tableWrap.classList.remove("gen-open");        // 關閉表格的類別/連結浮層,避免懸浮殘留
   setViewMode(vm);
-  if(vm==="card")restoreSwitchCardPosition();
+  if(vm==="card")restoreSwitchCardPosition(previousTop);
 });
 
 // ---- 展開聚焦切換:立體(關) vs 立體+暗化其他列(開);純本機記憶,實驗用 ----
@@ -9297,10 +9306,11 @@ function applyFilter(options){
   titleEl.title=titleEl.textContent;
   updateActiveCategoryTab();
   if (viewMode === "table"){
+    tableWrap.inert=false;
     cardsEl.style.display = "none"; tableWrap.style.display = "";
     renderTable(list,reuseView,options?.modeChange===true);
   } else {
-    tableWrap.style.display = "none"; cardsEl.style.display = "";
+    tableWrap.style.display = tableWrap.inert ? "" : "none"; cardsEl.style.display = "";
     // A switch may reuse the hidden cards only if both their inputs and their DOM match.
     const cardKey=statusColorsReady ? JSON.stringify([list,items.length===0,density,
       [...selected],customOpts,optOrder,optionAliases,statusColors,statusColorDraft,
@@ -9360,17 +9370,11 @@ tableWrap.addEventListener("keydown",e=>{
     press=null;e.stopPropagation();closeNeedExp();
   },true);
 })();
-function updateLH(){
-  const h = document.querySelector(".list-header");
-  if (h && listView.classList.contains("active")){
-    const root=document.documentElement.style,height=h.offsetHeight+"px";
-    if(root.getPropertyValue("--lh")!==height)root.setProperty("--lh",height);
-  }
-}
-window.addEventListener("resize", function(){ requestAnimationFrame(function(){ updateLH(); if (typeof syncTableChrome==="function") syncTableChrome(); if (typeof sizeNeedExp==="function") sizeNeedExp(); }); });
+window.addEventListener("resize", function(){ requestAnimationFrame(function(){ syncTableChrome(); sizeNeedExp(); }); });
 let homeTableAtOrigin=false;
 function openList(cat){
   if(!commitOpenNeedEditors())return false;
+  const previousTop=window.scrollY;
   switchCardPosition=null;
   closeSearchHelp();
   listCounter.firstPage(); // A fresh list navigation starts at the first count page.
@@ -9381,17 +9385,16 @@ function openList(cat){
   searchEl.value = "";
   const previousBody=viewMode==="table" && !homeTableAtOrigin ? tableWrap.querySelector(".tbody-wrap") : null;
   homeTableAtOrigin=false;
-  applyFilter({reuseView:true});
   cover.style.display = "none";
   listView.classList.add("active");
   syncTableMode();
+  applyFilter({reuseView:true});
   // Home opens a fresh list. A reused scroller retains its offsets while hidden.
   if(previousBody?.isConnected){
     previousBody.scrollTo(0,0);
     tableWrap.querySelector(".thead-wrap")?.scrollTo(0,0);
   }
-  window.scrollTo(0,0);
-  requestAnimationFrame(updateLH);
+  if(previousTop)window.scrollTo(0,0);
 }
 function showCover(){
   if(!commitOpenNeedEditors())return false;
@@ -11932,7 +11935,6 @@ function closeSettings(){
     cover.style.display = "none";
     listView.classList.add("active");
     syncTableMode();
-    updateLH();
     if (typeof sizeNeedExp === "function") sizeNeedExp();
     saveNav("list", currentCat);
     restoreSettingsReturnScroll(saved);
@@ -11947,7 +11949,6 @@ function closeSettings(){
       if (viewMode !== returnedMode || currentCat !== returnedCategory || currentRendered !== rendered) return;
       const currentScroll = captureSettingsReturnView();
       if (["windowX", "windowY", "bodyX", "bodyY", "headX", "tabsX"].some(key => Math.abs(currentScroll[key] - returnedScroll[key]) >= 1)) return;
-      updateLH();
       if (viewMode==="table") syncTableChrome();
       restoreSettingsReturnScroll(saved);
     });
@@ -15081,48 +15082,48 @@ const mountCustomerColorPalette = (() => {
 #mark-outside .mark-action[aria-pressed=false]:is(:hover,:focus-visible) span{opacity:.24}
 #mark-outside .mark-track{position:absolute;inset:0;pointer-events:none}
 /* The first grid track carries row markers in the same scroll layer as the data. */
-  #app.table-mode #tableWrap{--table-radius:14px;position:relative;border-radius:var(--table-radius);overflow:visible;}
-  #app.table-mode #tableWrap>.tbody-wrap{display:grid;grid-template-columns:var(--mark-gutter-width) minmax(0,1fr);align-content:start;margin-left:calc(-1 * var(--mark-gutter-width));border-radius:0 calc(var(--table-radius) - 1px) calc(var(--table-radius) - 1px) 0;scroll-padding:var(--touch-head-height,32px) 0 0 26px;}
-  #app.table-mode #tableWrap .table-sheets{display:block;grid-area:1/2;align-self:start;}
-  #app.table-mode #tableWrap .table-sheets>.body-table{isolation:isolate;}
-  #app.table-mode #tableWrap .table-sheets>.thead-wrap{position:sticky;top:0;z-index:6;overflow:clip;padding-right:0;}
-  #app.table-mode #tableWrap>.tbody-wrap::before{content:"";position:sticky;top:0;left:0;grid-area:1/1;align-self:start;height:var(--touch-head-height,32px);background:var(--paper);z-index:9;}
+  #app #tableWrap{--table-radius:14px;position:relative;border-radius:var(--table-radius);overflow:visible;}
+  #app #tableWrap>.tbody-wrap{display:grid;grid-template-columns:var(--mark-gutter-width) minmax(0,1fr);align-content:start;margin-left:calc(-1 * var(--mark-gutter-width));border-radius:0 calc(var(--table-radius) - 1px) calc(var(--table-radius) - 1px) 0;scroll-padding:var(--touch-head-height,32px) 0 0 26px;}
+  #app #tableWrap .table-sheets{display:block;grid-area:1/2;align-self:start;}
+  #app #tableWrap .table-sheets>.body-table{isolation:isolate;}
+  #app #tableWrap .table-sheets>.thead-wrap{position:sticky;top:0;z-index:6;overflow:clip;padding-right:0;}
+  #app #tableWrap>.tbody-wrap::before{content:"";position:sticky;top:0;left:0;grid-area:1/1;align-self:start;height:var(--touch-head-height,32px);background:var(--paper);z-index:9;}
   #mark-outside.native-mark-scroll{z-index:8;grid-column:1;grid-row:1;align-self:stretch;position:sticky;left:0;pointer-events:auto;touch-action:pan-x pan-y pinch-zoom;background:var(--paper);}
   #mark-outside.native-mark-scroll .mark-action{touch-action:pan-x pan-y pinch-zoom;}
-  #app.table-mode #tableWrap>.tbody-wrap:has(>#mark-outside[hidden]){
+  #app #tableWrap>.tbody-wrap:has(>#mark-outside[hidden]){
     clip-path:inset(0 0 0 var(--mark-gutter-width) round calc(var(--table-radius) - 1px));
   }
   /* Frame just the data viewport. The native scroller extends left for row markers. */
-  #app.table-mode #tableWrap::after{
+  #app #tableWrap::after{
     content:"";position:absolute;inset:-1px;z-index:10;pointer-events:none;
     border:1px solid var(--line);border-radius:inherit;
     box-shadow:0 0 0 var(--table-radius) var(--paper);clip-path:inset(0);
   }
 @media(max-width:819px){
-  #app.table-mode #tableWrap{--table-radius:12px;}
+  #app #tableWrap{--table-radius:12px;}
   @supports (clip-path:shape(from 0 0, line to 1px 1px, close)){
-    #app.table-mode #tableWrap{
+    #app #tableWrap{
       --inner-radius:calc(var(--table-radius) - 1px);
       --header-clip-radius:calc(var(--inner-radius) + 3px);
     }
     /* The fixed header fill paints the tangent. Trim the moving layer slightly inside it
        so fractional compositor offsets during pinch zoom cannot draw a second edge. */
-    #app.table-mode #tableWrap>.tbody-wrap:not(:has(>#mark-outside[hidden])){
+    #app #tableWrap>.tbody-wrap:not(:has(>#mark-outside[hidden])){
       clip-path:shape(from 0 0, hline to calc(var(--mark-gutter-width) - 1px), vline to 100%, hline to 0, close,
         move to calc(var(--mark-gutter-width) + var(--header-clip-radius)) 0, hline to calc(100% - var(--header-clip-radius)), arc to 100% var(--header-clip-radius) of var(--header-clip-radius) cw,
         vline to calc(100% - var(--inner-radius)), arc to calc(100% - var(--inner-radius)) 100% of var(--inner-radius) cw,
         hline to calc(var(--mark-gutter-width) + var(--inner-radius)), arc to var(--mark-gutter-width) calc(100% - var(--inner-radius)) of var(--inner-radius) cw,
         vline to var(--header-clip-radius), arc to calc(var(--mark-gutter-width) + var(--header-clip-radius)) 0 of var(--header-clip-radius) cw, close);
     }
-    #app.table-mode #tableWrap>.tbody-wrap:has(>#mark-outside[hidden]){
+    #app #tableWrap>.tbody-wrap:has(>#mark-outside[hidden]){
       clip-path:inset(0 0 0 var(--mark-gutter-width) round var(--header-clip-radius) var(--header-clip-radius) var(--inner-radius) var(--inner-radius));
     }
-    #app.table-mode #tableWrap:has(.thead-wrap)::before{
+    #app #tableWrap:has(.thead-wrap)::before{
       content:"";position:absolute;inset:0 0 auto;height:var(--header-clip-radius);pointer-events:none;
       border-radius:var(--inner-radius) var(--inner-radius) 0 0;background:var(--accent-deep);
     }
-    [data-theme="dark"] #app.table-mode #tableWrap:has(.thead-wrap)::before{background:#1B2A46;}
-    #app.table-mode #tableWrap::after{display:none;}
+    [data-theme="dark"] #app #tableWrap:has(.thead-wrap)::before{background:#1B2A46;}
+    #app #tableWrap::after{display:none;}
   }
 }
 @media(min-width:820px){
@@ -15135,7 +15136,8 @@ const mountCustomerColorPalette = (() => {
   }
 }
 /* Keep wheel-driven header and row movement on the same compositor scroll. */
-@media(hover:hover){#app.table-mode #tableWrap>.tbody-wrap{will-change:scroll-position;}}
+#app #tableWrap[inert]{position:fixed;top:0;right:100%;margin:0;width:var(--saved-table-width);height:var(--saved-table-height);visibility:hidden;pointer-events:none;content-visibility:hidden;}
+@media(hover:hover){#app #tableWrap>.tbody-wrap{will-change:scroll-position;}}
 @media(hover:none){#mark-outside .mark-action[aria-pressed=false]:not(:focus-visible){opacity:0}}
 #mark-color-dialog{width:min(340px,calc(100vw - 24px));box-sizing:border-box;border:1px solid var(--line);border-radius:15px;padding:16px;background:var(--card);color:var(--ink);box-shadow:0 10px 35px #13283130}
 #mark-color-dialog::backdrop{background:#21323a33}
@@ -15253,11 +15255,10 @@ function markIconHTML(key){
 function paint(b,on,shape){if(b.getAttribute('aria-pressed')!==String(on)){b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',b.title=on?'取消重點標記':'標記為重點客戶')}if(b.firstElementChild.dataset.shape!==shape){b.firstElementChild.dataset.shape=shape;b.firstElementChild.innerHTML=markIconHTML(shape)}}
 
 const table=document.getElementById("tableWrap");
-const gutter=document.createElement('div');
+const gutter=tableMarkGutter;
 gutter.id='mark-outside';
 gutter.setAttribute('role','group');
 gutter.setAttribute('aria-label','客戶重點標記');
-document.body.append(gutter);
 const controls=new Map();
 
 
@@ -15515,7 +15516,10 @@ function layout(){
  frame=0;
  if(!colorDialog.open)loadLook();
  const scroll=table.querySelector('.tbody-wrap'),body=scroll?.querySelector('tbody');
- if(!body||isBlocked()||!scroll.clientHeight){gutter.hidden=true;return}
+ // The parent already hides the entire table in card view. Preserve the gutter
+ // geometry until it is visible again to avoid a second full table layout.
+ if(viewMode!=='table'||!listView.classList.contains('active'))return;
+ if(!body||isBlocked()){gutter.hidden=true;return}
  if(gutter.parentNode!==scroll)scroll.prepend(gutter);
  if(rowBody!==body){if(rowBody)resize.unobserve(rowBody);resize.observe(body);rowBody=body;rows=Array.from(body.querySelectorAll('tr[data-id]'))}
  if(recordList!==items||recordState!==dataState){recordList=items;recordState=dataState;records=new Map(items.map(row=>[row.id,row]))}
