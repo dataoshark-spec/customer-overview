@@ -1485,17 +1485,14 @@
   .needexp-view{user-select:text;-webkit-user-select:text;cursor:text;}
   .nseg-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
   .nseg{min-width:0;}
-  .nseg-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
-  .nseg-head .nseg-btns{margin-left:auto;}
-  /* Inset only the four editing tools. Keep the existing wrap threshold. */
-  .nseg-head:has(> .nseg-btns > .nseg-tbtn){column-gap:1px;}
-  .nseg-head > .nseg-btns:has(> .nseg-tbtn){margin-inline-end:7px;max-width:calc(100% - 7px);}
+  /* The 1px gap plus the 7px inset preserves the original 8px wrap threshold. */
+  .nseg-head,.dtl-need-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 1px;}
+  .nseg-head{margin-bottom:8px;}
+  .nseg-head > .nseg-btns,.dtl-need-head > .nseg-btns{margin-left:auto;margin-inline-end:7px;max-width:calc(100% - 7px);}
   .nseg-head:has(> .nseg-btns > .nseg-tbtn) .nseg-t{margin-inline-end:0;padding-inline:2.5px;text-align:center;}
   .need-font-btn:disabled{opacity:.35;cursor:default;}
   .fneed-head{margin-bottom:0;}
   .f-need3 .fneed-head .fneed-t{flex:1;min-width:48px;width:0;}
-  .dtl-need-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
-  .dtl-need-head .nseg-btns{margin-left:auto;}
   /* Keep the 16px inset on the first item so the sticky edge is flush with the dialog title. */
   #detailBody, #modalBg .modal-body{padding-top:0;}
   #detailBody > :first-child, #modalBg .modal-body > :first-child{margin-top:16px;}
@@ -3551,7 +3548,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AC";
+const APP_VERSION = "2026.12.14AD";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
