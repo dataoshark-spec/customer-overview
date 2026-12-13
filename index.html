@@ -3409,7 +3409,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.13E";
+const APP_VERSION = "2026.12.13F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4644,16 +4644,24 @@ window.isTableBusy = function({includeCategoryManager=true}={}){
   return false;
 };
 
-// LINE 組字期間不提交半成品。
+// Keep provisional IME input out of durable customer records.
+const tableTextEditor = '.tcell[data-field], .nseg-ed, .nseg-t[data-titleedit]';
 tableWrap.addEventListener("compositionstart", e => {
-  const cell = e.target.closest && e.target.closest('.tcell[data-field="line"]');
-  if (cell){ cell._lineComposing = true; clearTimeout(cell._saveT); }
+  const editor = e.target.closest(tableTextEditor);
+  if (!editor) return;
+  editor._textComposing = true;
+  clearTimeout(editor._saveT);
 }, true);
 tableWrap.addEventListener("compositionend", e => {
-  const cell = e.target.closest && e.target.closest('.tcell[data-field="line"]');
-  if (!cell) return;
-  cell._lineComposing = false;
-  tableDraftChanged(cell);
+  const editor = e.target.closest(tableTextEditor);
+  if (!editor) return;
+  editor._textComposing = false;
+  if (editor.matches('.tcell[data-field]')){
+    if (editor._finishComposition){
+      editor._finishComposition = false;
+      queueMicrotask(() => { if (editor.isConnected) tCommitCell(editor); });
+    } else if (tCellIsEditing(editor)) tableDraftChanged(editor);
+  } else if (editor.matches('.nseg-t[data-titleedit]')) commitNeedTitleEditor(editor);
 }, true);
 // ---- inline editing ----
 function tFindItem(el){ const tr = el.closest("tr"); return tr ? items.find(x => x.id === tr.dataset.id) : null; }
@@ -4669,7 +4677,7 @@ function setCellText(cell, v){
 function tCommitCell(cell){                       // 回傳 true=值有變更(呼叫端據此決定要不要閃「已儲存」)
   const it = tFindItem(cell); if (!it) return false;
   const field = cell.dataset.field;
-  if (field === "line" && cell._lineComposing) return false;
+  if (cell._textComposing) return false;
   let val = cell.textContent.trim();
   if (field === "ask") val = normAsk(val);
   if (field === "line") val = normalizeLineSymbols(val);
@@ -4677,12 +4685,22 @@ function tCommitCell(cell){                       // 回傳 true=值有變更(�
   cell.title = val;   // trowHTML 初繪寫入 title;inline 編輯後須同步,懸浮提示才會即時更新
   const changed = (field === "line" ? normalizeLineSymbols(it[field]) : it[field]) !== val;
   if (changed){
+    const previous = {...it};
     it[field] = val;
     if (field === "budget"){ const r = parseBudget(val); it.bMin = (r && isFinite(r[0]) && r[0] > 0) ? r[0] : null; it.bMax = (r && isFinite(r[1])) ? r[1] : null; }
     if (field === "pType"){ it.parking = fmtParking(val, it.pNum); }
     else if (field === "pNum"){ it.pNum = val || ""; it.parking = fmtParking(it.pType, val); setCellText(cell, val || ""); }   // 車數自由文字:保留原始選項(「1車」不再剝成 1);車位描述 fmtParking 內部仍自動抓數字
-    it.updatedAt = Date.now(); saveItems(); onLocalChange("data");
+    it.updatedAt = Date.now();
+    if (saveItems() === false){
+      for (const key of Object.keys(it)) if (!Object.hasOwn(previous, key)) delete it[key];
+      Object.assign(it, previous);
+      cell.setAttribute("aria-invalid", "true");
+      toast("尚未儲存成功，請重新進入此格後重試");
+      return false;
+    }
+    window.scheduleSync();
   }
+  cell.removeAttribute("aria-invalid");
   if(!tCellIsEditing(cell) && colFilter.line?.size && !colFilter.line.has(columnFilterValues(it,"line")[0]||"")){
     // Let Enter/Tab move focus first. Remove only the row that left the
     // filter so an editor on a different customer keeps its caret and draft.
@@ -4747,19 +4765,21 @@ function tableDraftChanged(cell){
   clearTimeout(cell._saveT);
   if (!tCellIsEditing(cell)) return;
   sizeTableEditor(cell);
-  if (!cell.hasAttribute('data-desktop-editor') && !cell._lineComposing) cell._saveT = setTimeout(() => {
+  if (!cell.hasAttribute('data-desktop-editor') && !cell._textComposing) cell._saveT = setTimeout(() => {
     if (cell.isConnected && tCellIsEditing(cell)) tCommitCell(cell);
   }, 200);
 }
 function tCellExitEdit(cell, opts){
   if (!tCellIsEditing(cell)) return;
   opts = opts || {};
+  cell._finishComposition = cell._textComposing && opts.commit !== false;
   clearTimeout(cell._saveT);
   cell.setAttribute("contenteditable", "false");
   editorSizeObserver.disconnect();
   cell.removeAttribute('data-desktop-editor');
   cell.removeAttribute('data-expanded-editor');
   if (opts.commit === false){
+    cell.removeAttribute("aria-invalid");
     const value = tFindItem(cell)?.[cell.dataset.field] ?? '';
     setCellText(cell, cell.dataset.field === 'line' ? normalizeLineSymbols(value) : String(value));
     return;
@@ -5282,6 +5302,7 @@ function needEditorHasChanges(ed){
 }
 // Callers may close on a remote no-op, but must not repaint or mark it as saved.
 function commitNeedEditor(ed){
+ if(ed?._textComposing)return {ok:false,status:"composing"};
  if(!isNeedTableEditor(ed))return {ok:true,status:"unchanged"};
  const exp=ed.closest(".needexp"),id=exp.dataset.for,sg=+ed.dataset.seg,it=items.find(x=>x.id===id);
  if(!it)return {ok:true,status:"unchanged"};
@@ -5318,7 +5339,7 @@ function commitNeedSeg(id, sg, val, originEditor){
    if(it.updatedAt===time){if(hadTime)it.updatedAt=previousTime;else delete it.updatedAt;}
    return false;
   }
-  onLocalChange("data");
+  window.scheduleSync();
   refreshNeedSummary(it);
   return true;
 }
@@ -5333,6 +5354,7 @@ function rememberNeedTitleBaseline(el){
  else needTitleBaselines.set(el,{id,sg,text,originText:text,originRaw:raw,lastSavedRaw:raw,originBlocked:false,failed:false});
 }
 function commitNeedTitleEditor(el){
+ if(el?._textComposing)return {ok:false,status:"composing"};
  if(!isNeedTableTitle(el))return {ok:true,status:"unchanged"};
  const exp=el.closest(".needexp"),id=exp.dataset.for,sg=+el.dataset.seg,it=items.find(x=>x.id===id);
  if(!it)return {ok:true,status:"unchanged"};
@@ -5365,7 +5387,7 @@ function commitNeedTitle(id, sg, val, originEditor){
    if(it.updatedAt===time){if(hadTime)it.updatedAt=previousTime;else delete it.updatedAt;}
    return false;
   }
-  onLocalChange("data");return true;
+  window.scheduleSync();return true;
 }
 function commitAllSegs(ex){
   // 只提交可編輯段落;唯讀顯示段落(.needexp-view)不該被序列化寫回 —— 它含顯示用「連結」,序列化會把網址洗成字面「連結」
@@ -7089,6 +7111,7 @@ tableWrap.addEventListener("keydown", e => {
 }, true);
 // 防線:若格子因故帶進格式(出現子元素),攤平成純文字並把游標移到最後
 tableWrap.addEventListener("input", e => {
+  if (e.isComposing || e.target.closest(tableTextEditor)?._textComposing) return;
   if (e.target.classList && e.target.classList.contains("nseg-ed")){
     const w = e.target.closest(".needexp");
     const ed = e.target;
@@ -11122,9 +11145,9 @@ function saveForm(){
     items.push({...rec, id: uid(), createdAt: now, updatedAt: now});
   }
   if(saveItems()===false){items=previousItems;saveFormDraft();toast("尚未儲存成功，表單草稿已保留，請稍後重試");return;}
+  window.scheduleSync();
   closeForm();
   applyFilter();
-  onLocalChange("data");
   toast(isEdit ? "已更新" : "已新增");
 }
 function commitCustomerDeletion(ids){
