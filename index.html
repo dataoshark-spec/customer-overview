@@ -894,7 +894,7 @@
   .f-need textarea{flex:1;}
   .f-need3{display:flex;flex-direction:column;gap:16px;flex:none;}
   .fneed-seg{display:flex;flex-direction:column;gap:5px;}
-  .f-need3 .fneed-t{font-family:inherit;font-size:.82rem;font-weight:700;color:var(--text-faint);background:transparent!important;border:0!important;border-radius:0!important;padding:0 2px 3px!important;outline:none;box-shadow:none!important;width:auto;max-width:100%;letter-spacing:.02em;}
+  .f-need3 .fneed-t{font-family:inherit;font-size:.82rem;font-weight:700;color:var(--text-faint);background:transparent!important;border:0!important;border-radius:0!important;padding:0 2px 3px 0!important;outline:none;box-shadow:none!important;width:auto;max-width:100%;letter-spacing:.02em;}
   .f-need3 .fneed-t::placeholder{color:var(--text-faint);opacity:.55;}
   .f-need3 .fneed-t:focus{color:var(--accent-deep);background:transparent!important;border:0!important;box-shadow:none!important;}
   .fneed-c{font-family:inherit;font-size:calc(.95rem * var(--need-font-scale,1));line-height:1.6;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 12px;outline:none;resize:vertical;min-height:64px;}
@@ -1489,7 +1489,14 @@
   .nseg-head,.dtl-need-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 1px;}
   .nseg-head{margin-bottom:8px;}
   .nseg-head > .nseg-btns,.dtl-need-head > .nseg-btns{margin-left:auto;margin-inline-end:7px;max-width:calc(100% - 7px);}
-  .nseg-head:has(> .nseg-btns > .nseg-tbtn) .nseg-t{margin-inline-end:0;padding-inline:2.5px;text-align:center;}
+  .nseg-head:has(> .nseg-btns > .nseg-tbtn) .nseg-t{margin-inline:-2.5px 0;padding-inline:2.5px;text-align:center;}
+  /* Make room for the centered title and its 4px focus ring without earlier wrapping. */
+  .nseg-head:not(.fneed-head):has(> .nseg-btns > .nseg-tbtn){column-gap:5px;}
+  .nseg-head:not(.fneed-head):has(> .nseg-btns > .nseg-tbtn) .need-order-title{max-width:calc(100% - 4px);}
+  .nseg-head:not(.fneed-head) > .nseg-btns:has(> .nseg-tbtn){
+    flex:1 0 auto;flex-basis:calc-size(max-content, size - 6.5px);min-width:0;justify-content:flex-end;
+  }
+  .nseg-head:not(.fneed-head) :is(.nseg-tbtn,.nseg-sbtn){min-width:0;flex-shrink:1;display:inline-flex;align-items:center;justify-content:center;}
   .need-font-btn:disabled{opacity:.35;cursor:default;}
   .fneed-head{margin-bottom:0;}
   .f-need3 .fneed-head .fneed-t{flex:1;min-width:48px;width:0;}
@@ -3552,7 +3559,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AF";
+const APP_VERSION = "2026.12.14AG";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
