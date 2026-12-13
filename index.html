@@ -3292,17 +3292,19 @@ function create(fetcher,core,uuid){
     if(files.some(f=>!f.name.startsWith(PREFIX)))throw new Error("雲端含有此版本無法讀取的同步檔，請先更新客戶總覽");
     return files;
   }
-  async function pull(ignoreIds=[]){
+  async function pull(ignoreIds=[],onDownload){
     for(let attempt=0;attempt<3;attempt++){
       try{
         const files=(await checkpointFiles()).filter(f=>!ignoreIds.includes(f.id));
         let state=null;const loaded=[];
         for(const f of files){
+          if(!memo.has(f.id))onDownload?.();
           const s=memo.get(f.id)||core.validateState(await read(f.id));
           memo.set(f.id,s);state=state?core.merge(state,s):core.clone(s);loaded.push({file:f,state:s});
         }
         if(!files.length){
           for(const f of (await list("name='customer-sync-main.json'")).filter(f=>!ignoreIds.includes(f.id))){
+            onDownload?.();
             const legacy=core.fromLegacy(await read(f.id));
             state=state?core.merge(state,legacy):legacy;
           }
@@ -3417,7 +3419,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14N";
+const APP_VERSION = "2026.12.14O";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -14247,7 +14249,11 @@ let syncConnected = false, syncEmail = null;
       let repair=null;
       try{const p=JSON.parse(localStorage.getItem("customer_app_repair_v6")||"null");if(p&&p.email===syncEmail&&DataCore.equal(p.epoch,dataState.epoch))repair=p;}catch(e){}
       if(repair){await drive.checkPendingRepair(repair.files);guard();}
-      const pulled=await drive.pull(repair?repair.files.map(f=>f.id):[]);guard();
+      // A metadata check can stay green. An uncached file needs a real read.
+      const pulled=await drive.pull(repair?repair.files.map(f=>f.id):[],()=>{
+        guard();
+        if(quietCheck)showSyncWork();
+      });guard();
       const acknowledged=localCheckpointCurrent();
       if(!acknowledged && !storeCurrentState())throw new Error("本機儲存失敗");
       let merged=pulled.state?DataCore.merge(dataState,pulled.state):DataCore.clone(dataState);/* completion-check:start */const sameLocal=DataCore.equal(DataCore.autoLatest(merged),dataState);if(!sameLocal)showSyncWork();/* completion-check:end */
