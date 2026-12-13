@@ -3548,7 +3548,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AD";
+const APP_VERSION = "2026.12.14AE";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5477,8 +5477,6 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   d.vertical=b.y>a.y+20;
   d.gap=d.vertical?b.y-a.y-a.h:b.x-a.x-a.w;
   d.grabX=d.x0-r.left-own.x;
-  // A long note's grip can be pinned while its first line is far above the pane.
-  d.grabY=d.y0-rect(src.querySelector(".nseg-head")).top-6;
   d.reserved=parseFloat(getComputedStyle(src.querySelector(".nseg-head")).top)||0;
   d.layer=node(document.body,"need-order-layer");
   d.layer.setAttribute("aria-hidden","true");d.layer.inert=true;
@@ -5491,6 +5489,15 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   }
   const cs=getComputedStyle(src.querySelector(".nseg-ed")),ed=d.ghost.querySelector(".nseg-ed");
   Object.assign(ed.style,{fontSize:cs.fontSize,color:cs.color,lineHeight:cs.lineHeight});
+  if(d.vertical){
+   // Anchor the held point of the visible grip, even when the source is sticky.
+   const source=rect(d.btn);
+   Object.assign(d.ghost.style,{height:own.h+12+"px",transformOrigin:"50% 0",transform:"scale(.98)"});
+   const origin=rect(d.ghost).top,grip=rect(d.ghost.querySelector(".need-order-handle"));
+   d.grabY=grip.top-origin+(d.y0-source.top)*grip.height/source.height;
+   // Only the grip and title must stay visible. The layer clips the rest of a long note.
+   d.titleBottom=rect(d.ghost.querySelector(".need-order-title")).bottom-origin;
+  }
   document.body.classList.add("need-order-grab");scope.classList.add("order-dragging");src.classList.add("order-lifted");
   for(const [sg,el] of section)if(sg!==d.sg)el.classList.add("order-shift");
  }
@@ -5532,13 +5539,17 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   }
   const own=d.box.get(d.sg);
   const x=d.vertical?r.left:r.left+d.offset,y=d.vertical?r.top+d.offset:r.top;
-  const h=Math.min(own.h+12,Math.max(74,(bottom-top)*.72));
   d.slot.style.transform="translate("+x+"px,"+y+"px)";
-  d.ghost.style.height=h+"px";
-  const left=d.vertical?r.left:clamp(d.x-d.grabX,r.left-2,r.right-own.w+2);
-  const ty=d.vertical?clamp(d.y-d.grabY,r.top,r.bottom-h+12):r.top-9;
-  const posY=clamp(ty-6,top+1,bottom-h-1);
-  d.ghost.style.transform="translate("+(left-8)+"px,"+posY+"px) scale(.98)";
+  if(d.vertical){
+   const posY=clamp(d.y-d.grabY,top+1,bottom-d.titleBottom-1);
+   d.ghost.style.translate=(r.left-8)+"px "+posY+"px";
+  }else{
+   const h=Math.min(own.h+12,Math.max(74,(bottom-top)*.72));
+   d.ghost.style.height=h+"px";
+   const left=clamp(d.x-d.grabX,r.left-2,r.right-own.w+2);
+   const posY=clamp(r.top-15,top+1,bottom-h-1);
+   d.ghost.style.transform="translate("+(left-8)+"px,"+posY+"px) scale(.98)";
+  }
   d.layer.style.clipPath="inset("+top+"px 0 "+Math.max(0,innerHeight-bottom)+"px 0)";
   return scrolled;
  }
