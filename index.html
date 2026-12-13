@@ -1255,6 +1255,38 @@
   .ptable tbody tr.exp-open.exp-editing td{background:var(--surface-3) !important;border-bottom:none;}
   .ptable tbody tr.exp-open.exp-editing td:first-child{box-shadow:inset 3px 0 0 var(--border-2);}
   tr.needexp.editing > td{background:var(--surface-3) !important;border-bottom-color:var(--line) !important;box-shadow:inset 3px 0 0 var(--border-2), 0 18px 26px -12px rgba(22,34,42,.1) !important;}
+/* Keep the real customer row on the same horizontal scroll surface as the header. */
+#tableWrap .tbody-wrap:has(tr.needexp){overflow-anchor:none;}
+#tableWrap tr.exp-open{position:relative;z-index:6;}
+#tableWrap .needexp-wrap{--pin-bg:var(--accent-tint);}
+#tableWrap .editing .needexp-wrap{--pin-bg:var(--surface-3);}
+@media(max-width:860px){
+  #tableWrap .tbody-wrap tr.exp-open .tneedcell{
+    position:sticky;right:0;z-index:2;box-shadow:-1px 0 var(--line);
+  }
+  /* The delete control is the final 40px column while editing. Put its
+     existing hit area just before the fold button only on the open row. */
+  #tableWrap .tbody-wrap tr.exp-open .tneedcell:has(+ .tdel){
+    right:40px;transform:translateX(40px);
+  }
+  #tableWrap .tbody-wrap tr.exp-open .tneedcell + .tdel{
+    position:relative;right:var(--fold-cell-width,36px);
+  }
+  #tableWrap .tbody-wrap tr.exp-open .tneed-close{
+    width:min(100%,52px);left:auto;
+  }
+}
+@media(width>860px){
+  /* Share header height if a custom title wraps its controls. */
+  #tableWrap .nseg-grid{row-gap:0;}
+  #tableWrap .nseg-grid>.nseg{display:grid;grid-row:span 2;grid-template-rows:subgrid;min-width:0;}
+  #tableWrap .nseg-grid .nseg-ed{align-self:start;}
+  #tableWrap tr.needexp .nseg-head{
+    position:sticky;top:calc(var(--touch-head-height,32px) + var(--row-height));
+    z-index:2;background:var(--pin-bg);padding-block:6px 8px;margin:-6px 0 0;
+  }
+}
+
   .needexp-wrap{position:sticky;left:var(--mark-gutter-width);box-sizing:border-box;padding:13px 16px 15px;}
   /* 展開聚焦模式:有展開列時,其他列淡化,視線集中在展開區塊 */
   /* opacity on <tr> is ignored by Chromium table layout — fade cells instead */
@@ -3419,7 +3451,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14Q";
+const APP_VERSION = "2026.12.14R";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4581,6 +4613,7 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
   if (!fields.length){
     tableMarkupCache.remember(null);
     tableLayoutObserver?.disconnect();
+    clearNeedPin();
     tableWrap.innerHTML = '<p class="discreet-empty">表格欄位已全部隱藏</p>';
     return;
   }
@@ -4627,6 +4660,7 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
     `<table class="ptable body-table ${cls}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><tbody></tbody></table></div></div>`;
   tableMarkupCache.remember(null);
   tableLayoutObserver?.disconnect();
+  clearNeedPin();
   tableWrap.innerHTML = markup;
   const bodyWrap = tableWrap.querySelector(".tbody-wrap");
   bodyWrap.prepend(tableMarkGutter);
@@ -5548,6 +5582,59 @@ function commitAllSegs(ex){
   ex.querySelectorAll('.nseg-t[data-titleedit][contenteditable="true"]').forEach(t => {if(!commitNeedTitleEditor(t).ok)ok=false;});
   return ok;
 }
+// Use the actual expansion (not the translated row) as the scroll reference.
+// Both the row and its gutter mark follow the native scroll timeline and stop
+// at the end of this customer's notes. No per-frame measurements are needed.
+let needPin=null;
+function clearNeedPin(){
+  if(!needPin)return;
+  needPin.stop();
+  needPin=null;
+}
+function syncNeedPin(){
+  const detail=tableWrap.querySelector("tr.needexp"), row=detail?.previousElementSibling;
+  if(!row?.matches("tr.exp-open")){clearNeedPin();return;}
+  const pane=row.closest(".tbody-wrap"), gutter=pane.querySelector("#mark-outside");
+  const mark=gutter && !gutter.hidden ? gutter.querySelector('[data-mark-id="'+CSS.escape(row.dataset.id)+'"]') : null;
+  const span=detail.getBoundingClientRect(), head=pane.querySelector(".thead-wrap").getBoundingClientRect();
+  const fold=row.querySelector(".tneedcell");
+  if(fold?.nextElementSibling?.matches(".tdel")){
+    const width=fold.getBoundingClientRect().width+"px";
+    if(row.style.getPropertyValue("--fold-cell-width")!==width)row.style.setProperty("--fold-cell-width",width);
+  }
+  const start=Math.max(0,pane.scrollTop+span.top-row.getBoundingClientRect().height-head.bottom);
+  const limit=pane.scrollHeight-pane.clientHeight, distance=Math.min(span.height,limit-start);
+  if(needPin?.row===row && needPin.mark===mark && needPin.limit===limit &&
+     Math.abs(needPin.start-start)<.01 && Math.abs(needPin.distance-distance)<.01)return;
+  clearNeedPin();
+  if(distance<=0 || !head.height)return;
+  const nodes=mark?[row,mark]:[row];
+  const pin=needPin={row,mark,start,limit,distance};
+  if(window.ScrollTimeline){
+    // Hold the original position up to the header, then translate by one
+    // pixel per pixel of scroll. Clamp early for short tables and last rows.
+    const timeline=new ScrollTimeline({source:pane,axis:"block"});
+    const a=start/limit,b=Math.min(1,(start+distance)/limit);
+    const frames=[{offset:0,transform:"translateY(0)"},{offset:a,transform:"translateY(0)"},
+      {offset:b,transform:"translateY("+distance+"px)"},{offset:1,transform:"translateY("+distance+"px)"}];
+    const animations=nodes.map(node=>node.animate(frames,{timeline,fill:"both",duration:"auto"}));
+    pin.stop=()=>animations.forEach(animation=>animation.cancel());
+  }else{
+    // Older browsers lack scroll timelines. Read only the vertical offset.
+    let last=-1;
+    function update(){
+      const dy=Math.max(0,Math.min(pane.scrollTop-start,distance));
+      if(dy===last)return;
+      last=dy;
+      nodes.forEach(node=>node.style.transform="translateY("+dy+"px)");
+    }
+    pane.addEventListener("scroll",update,{passive:true});
+    update();
+    pin.stop=()=>{pane.removeEventListener("scroll",update);nodes.forEach(node=>node.style.removeProperty("transform"));};
+  }
+}
+
+
 let openNeedId = null;
 // 表格批次選取的狀態供列繪製及選取操作共用。
 let tselMode = false;
@@ -5559,6 +5646,11 @@ function openNeedExp(tr, doFocus){
   const id = tr.dataset.id;
   // Keep focus dimming and the scroll anchor when changing editors on the same row.
   const existing = tr.nextElementSibling?.matches("tr.needexp") && tr.nextElementSibling.dataset.for === id ? tr.nextElementSibling : null;
+  // When replacing another customer's notes above the target, keep the
+  // tapped row at its screen coordinate. Repaints restore their own scroll.
+  const pane=tr.closest(".tbody-wrap");
+  const anchor=pane && !existing && !tr.classList.contains("exp-open") ? tr.getBoundingClientRect().top : null;
+  if(!existing)clearNeedPin();
   tableWrap.querySelectorAll(".needexp").forEach(ex => {
     if (ex === existing) return;
     commitAllSegs(ex);
@@ -5618,8 +5710,13 @@ function openNeedExp(tr, doFocus){
         else toggleNeedStrike(exp);
       });
     });
-    if (doFocus){ const f = exp.querySelector(`.nseg-ed[data-seg="${needSummaryInfo(it).sg}"]`); if (f) f.focus(); }
+    if (doFocus){ const f = exp.querySelector(`.nseg-ed[data-seg="${needSummaryInfo(it).sg}"]`); if (f) f.focus({preventScroll:true}); }
   }
+  if(anchor!==null){
+    const shift=tr.getBoundingClientRect().top-anchor;
+    if(Math.abs(shift)>.5)pane.scrollTop+=shift;
+  }
+  syncNeedPin();
   if (window.refreshLed) window.refreshLed();
 }
 // 把目前選取的文字加上/取消刪除線。
@@ -6463,12 +6560,20 @@ function closeNeedExp(){
   if(!commitOpenNeedEditors())return false;
   closeNeedOrderUI();
   const ex = tableWrap.querySelector("tr.needexp");
+  const pane=ex?.closest(".tbody-wrap");
+  // Preserve the visible row on collapse, including when a long section
+  // above the viewport has already scrolled out of view.
+  const y=ex?.previousElementSibling?.getBoundingClientRect().top;
+  clearNeedPin();
   if (!ex){ openNeedId = null; return; }
   const tr = tableWrap.querySelector(`tr[data-id="${ex.dataset.for}"]`);
   ex.remove();
   const it = items.find(x => x.id === ex.dataset.for);
   if (it) refreshNeedSummary(it);
-  if (tr) tr.classList.remove("exp-open", "exp-editing");
+  if (tr){
+    tr.classList.remove("exp-open", "exp-editing");
+    if(pane && y!=null)pane.scrollTop+=tr.getBoundingClientRect().top-y;
+  }
   openNeedId = null;
   if (window.refreshLed) window.refreshLed();
 }
@@ -13107,6 +13212,7 @@ function travelCustomerHistory(move,skipId){
     }
     writeCustomerHistoryState(base,next,event,log);
     // Detach the old, already committed editors before repaint. A stale blur must never write them back.
+    clearNeedPin();
     tableWrap.querySelector("tr.needexp")?.remove();
     openNeedId=expanded;
     paintDataState(next,true);
@@ -15911,7 +16017,9 @@ function layout(){
  const visible=new Map();
  for(const row of rows){
    const box=row.getBoundingClientRect();
-   visible.set(row.dataset.id,{y:box.top-origin,height:box.height});
+   const baseTop=row.classList.contains('exp-open') && row.nextElementSibling?.matches('.needexp')
+      ? row.nextElementSibling.getBoundingClientRect().top-box.height : box.top;
+    visible.set(row.dataset.id,{y:baseTop-origin,height:box.height});
  }
  for(const [id,box] of visible){
   let b=controls.get(id);
@@ -15920,6 +16028,7 @@ function layout(){
   paintValue(b,records.get(id)?.priorityMark||'');
  }
  for(const [id,b] of controls)if(!visible.has(id)){b.remove();controls.delete(id)}
+  if(openNeedId)syncNeedPin();
 }
 const observe=new MutationObserver(changes=>{
  if(changes.every(change=>gutter.contains(change.target)))return;
