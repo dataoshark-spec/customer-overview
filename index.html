@@ -1282,14 +1282,6 @@
     transition:none;transform:none;-webkit-touch-callout:none;user-select:none;touch-action:manipulation;
     -webkit-tap-highlight-color:transparent;
   }
-  /* Press feedback is distinct from the solid colour that confirms a privacy change. */
-  #app .ctrl-right>:is(#discreetBtn,#viewBtn)[data-tool-press]{
-    background:color-mix(in srgb,var(--accent) 17%,var(--card));
-    border-color:var(--accent);color:var(--accent);
-  }
-  #app .ctrl-right>#discreetBtn.on[data-tool-press]{
-    background:color-mix(in srgb,var(--accent) 78%,#000);color:white;
-  }
   .visibility-dialog{position:fixed;inset:0;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(380px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 16px 50px rgba(22,34,42,.24);}
   .visibility-dialog::backdrop{background:rgba(12,20,18,.45);}
   .visibility-dialog h2{margin:0;font-size:1.1rem;}
@@ -3417,7 +3409,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14E";
+const APP_VERSION = "2026.12.14F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8825,30 +8817,6 @@ function restoreSwitchCardPosition(previousTop){
 // Only claim a short, stationary tap on these list controls while scrolling.
 (() => {
   const controls = ["viewBtn","discreetBtn","statusHideBtn"].map(id => document.getElementById(id));
-  // Acknowledge contact without toggling, unhiding sensitive values or delaying the normal click.
-  let feedback=null;
-  function clearFeedback(){
-    if(!feedback)return;
-    feedback.button.removeAttribute("data-tool-press");
-    feedback=null;
-  }
-  for(const button of controls){
-    // Hidden status uses only the confirmed on/off colour, including on long press.
-    if(button.id==="statusHideBtn")continue;
-    button.addEventListener("pointerdown",e=>{
-      clearFeedback();
-      if(!e.isPrimary||e.button!==0)return;
-      feedback={button,id:e.pointerId,x:e.clientX,y:e.clientY};
-      button.setAttribute("data-tool-press","");
-    });
-    button.addEventListener("pointermove",e=>{
-      if(feedback?.id===e.pointerId && Math.hypot(e.clientX-feedback.x,e.clientY-feedback.y)>9)clearFeedback();
-    });
-    button.addEventListener("pointerleave",clearFeedback);
-    button.addEventListener("contextmenu",clearFeedback);
-  }
-  for(const type of ["pointerup","pointercancel"])window.addEventListener(type,clearFeedback,true);
-  window.addEventListener("blur",clearFeedback);
   let lastScroll = -Infinity, press = null;
   document.addEventListener("scroll", e => {
     if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
@@ -8856,7 +8824,6 @@ function restoreSwitchCardPosition(previousTop){
   const cancel = () => { press = null; };
   document.addEventListener("touchstart", e => {
     // A second finger may land anywhere, including outside this button.
-    if(e.touches.length!==1)clearFeedback();
     cancel();
     const now = performance.now();
     if(e.touches.length !== 1 || now - lastScroll >= 140)return;
@@ -8950,7 +8917,6 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
     hold = null;
   }
   function showChoices(){
-    button.removeAttribute("data-tool-press");
     stopHold();
     suppressTap = true;
     suppressDialogClick = true;
