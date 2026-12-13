@@ -3409,7 +3409,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.13F";
+const APP_VERSION = "2026.12.13G";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11395,6 +11395,7 @@ tableWrap.addEventListener("click", e => {
 // 垃圾桶長按偵測 + 按鈕上的進度描邊
 let _tdelLp = { t: null, btn: null, x: 0, y: 0 };
 function _tdelLpCancel(){
+  if (!_tdelLp.btn) return;
   clearTimeout(_tdelLp.t); _tdelLp.t = null; _tdelLp.btn = null;
   // 統一清掉所有進行中的描邊(含多指觸控時被覆蓋、沒人負責的那些;否則會卡住變成一圈綠框)
   tableWrap.querySelectorAll('button[data-act="del"].lp-run').forEach(b => {
@@ -12453,13 +12454,19 @@ catListEl.addEventListener("keydown",e=>{
   let sx = 0, sy = 0, st = 0, track = false, skip = false, detailWasOpen = false;
   let picker = null, finger = null, horizontal = false;
 
+  // Native dialogs can also be added after startup; this collection stays live.
+  const dialogs = document.getElementsByTagName("dialog");
+  const openDialog = () => Array.prototype.find.call(dialogs, dialog => dialog.open);
   function mobilePicker(target){
     if (!matchMedia("(max-width:819px)").matches) return null;
-    const dialog = target?.closest("dialog[open]") || document.querySelector("dialog[open]");
+    const dialog = target?.closest("dialog[open]") || openDialog();
     if (dialog) return dialog;
     if(catBg.classList.contains("open") && target?.closest("#catBg > .modal") &&
        !document.querySelector("#confirmBg.open,#dataSafetyPanel,#cpick.show,#catInkMenu:not([hidden])"))return catBg;
-    return document.querySelector("#tint-panel.table-tint") || document.querySelector("#catmenu.show,#toptmenu.show");
+    const tint = document.getElementById("tint-panel");
+    if (tint?.classList.contains("table-tint")) return tint;
+    if (catmenu.classList.contains("show")) return catmenu;
+    return toptmenu.classList.contains("show") ? toptmenu : null;
   }
   function dismissPicker(layer){
     const expanded=layer.matches("#optionDeleteDialog") && layer.querySelector('[aria-expanded="true"]');
@@ -12526,7 +12533,10 @@ catListEl.addEventListener("keydown",e=>{
       picker.addEventListener("touchmove",trackPickerMove,{passive:false});
       return;
     }
-    if(document.querySelector("dialog[open],#dataSafetyPanel,#confirmBg.open")){track=false;return;}
+    if (tableWrap.contains(e.target) || document.getElementById("dataSafetyPanel") || confirmBg.classList.contains("open")){
+      track = false;
+      return;
+    }
     if(e.target.closest("#tint-panel")){track=false;return;}
     if(e.target.closest(".need-order-handle,.need-order-menu")||needOrderBusy){track=false;return;}
     if (e.touches.length !== 1){ track = false; return; }
@@ -12573,7 +12583,7 @@ catListEl.addEventListener("keydown",e=>{
     }
     if (!track){ return; }
     track = false;
-    if (skip || document.querySelector("dialog[open],#dataSafetyPanel,#confirmBg.open")) return;
+    if (skip || openDialog() || document.getElementById("dataSafetyPanel") || confirmBg.classList.contains("open")) return;
     if (e.changedTouches.length !== 1) return;
     const t = e.changedTouches[0];
     const dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
@@ -15161,6 +15171,13 @@ const mountCustomerColorPalette = (() => {
 /* Keep wheel-driven header and row movement on the same compositor scroll. */
 #app #tableWrap[inert]{position:fixed;top:0;right:100%;margin:0;width:var(--saved-table-width);height:var(--saved-table-height);visibility:hidden;pointer-events:none;content-visibility:hidden;}
 @media(hover:hover){#app #tableWrap>.tbody-wrap{will-change:scroll-position;}}
+/* Limit touch hit testing to the row under the finger. Focused editors and
+   expanded rows can extend beyond their normal row bounds. */
+@media (hover:none){
+  .body-table tr[data-id]:not(:focus-within):not(.exp-open){
+    position:relative;z-index:0;clip-path:inset(0);
+  }
+}
 @media(hover:none){#mark-outside .mark-action[aria-pressed=false]:not(:focus-visible){opacity:0}}
 #mark-color-dialog{width:min(340px,calc(100vw - 24px));box-sizing:border-box;border:1px solid var(--line);border-radius:15px;padding:16px;background:var(--card);color:var(--ink);box-shadow:0 10px 35px #13283130}
 #mark-color-dialog::backdrop{background:#21323a33}
