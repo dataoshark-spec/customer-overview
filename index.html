@@ -740,9 +740,9 @@
   /* CRUD: card actions, new-item button, data tools, modal */
   .cards{padding-bottom:32px;}
   @media screen{
-    .cards.cmode-view:not(.selecting) > .card{content-visibility:auto;contain-intrinsic-block-size:auto 274px;}
-    .cards.cmode-view:not(.selecting) > .card[data-switch-layout]{content-visibility:visible;}
-    .cards.cmode-view:not(.selecting) > .compact-card{contain-intrinsic-block-size:auto 85px;}
+    .cards > .card{content-visibility:auto;contain-intrinsic-block-size:auto 274px;}
+    .cards > .card[data-switch-layout]{content-visibility:visible;}
+    .cards > .compact-card{contain-intrinsic-block-size:auto 85px;}
   }
   .card-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:13px;padding-top:13px;border-top:1px solid var(--line);}
   .card-actions button{font-family:inherit;font-size:.82rem;font-weight:700;cursor:pointer;border-radius:9px;
@@ -1251,11 +1251,8 @@
   .ptable tbody tr.exp-open td:first-child{box-shadow:inset 3px 0 0 var(--accent);}
   tr.needexp > td{padding:0;height:auto;background:var(--accent-tint) !important;border-bottom:1px solid var(--accent-tint-bd);border-right:none;border-radius:0 0 13px 13px;box-shadow:inset 3px 0 0 var(--accent), 0 18px 26px -12px rgba(22,34,42,.24);}
   /* 編輯模式:展開區(父列+展開列)背景改灰、左側邊線改中性色,與正常(唯讀)淺藍一眼可辨 */
-  .table-wrap.edit-mode .ptable tbody tr.exp-open td,
   .ptable tbody tr.exp-open.exp-editing td{background:var(--surface-3) !important;border-bottom:none;}
-  .table-wrap.edit-mode .ptable tbody tr.exp-open td:first-child,
   .ptable tbody tr.exp-open.exp-editing td:first-child{box-shadow:inset 3px 0 0 var(--border-2);}
-  .table-wrap.edit-mode tr.needexp > td,
   tr.needexp.editing > td{background:var(--surface-3) !important;border-bottom-color:var(--line) !important;box-shadow:inset 3px 0 0 var(--border-2), 0 18px 26px -12px rgba(22,34,42,.1) !important;}
   .needexp-wrap{position:sticky;left:var(--mark-gutter-width);box-sizing:border-box;padding:13px 16px 15px;}
   /* 展開聚焦模式:有展開列時,其他列淡化,視線集中在展開區塊 */
@@ -1977,9 +1974,9 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 <style>
 .history-tools{display:flex;align-items:center;margin:0 auto 0 0;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card);flex-shrink:0}
 .history-tools button{font:600 13px/1.25 system-ui;color:var(--accent-deep);background:transparent;border:0;cursor:pointer}
-.history-tools button{width:77px;min-height:36px;padding:0 6px;display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
-#app:not(.table-mode) .history-tools button{width:36px;padding:0}
-#app:not(.table-mode) .history-tools button span{display:none}
+.history-tools button{width:var(--history-width,77px);min-height:36px;padding:var(--history-padding,0 6px);display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+#app:not(.table-mode) .history-tools{--history-width:36px;--history-padding:0;--history-label:none}
+.history-tools button span{display:var(--history-label,inline)}
 .history-tools button+button{border-left:1px solid var(--line)}
 .history-tools svg{width:17px;height:17px;flex:none}#tryRedo svg{transform:scaleX(-1)}
 .history-tools button:disabled{color:var(--ink-soft);background:var(--surface-2);cursor:default}
@@ -2145,11 +2142,11 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 <style>
 #tablePickerShade,.mobile-picker-head,#tint-panel [data-close-tint]{display:none}
 @media(max-width:819px){
-  body:has(:is(#catmenu,#toptmenu).show) #tablePickerShade{display:block;position:fixed;inset:0;background:#10192366;z-index:209;touch-action:none}
+  #tablePickerShade:has(~ :is(#catmenu,#toptmenu).show){display:block;position:fixed;inset:0;background:#10192366;z-index:209;touch-action:none}
   :is(#catmenu,#toptmenu,#tint-panel.table-tint,#optionDeleteDialog,#optionRenameDialog,#tint-palette-dialog,.visibility-dialog){touch-action:pan-y pinch-zoom;overscroll-behavior-x:contain}
   :is(#catmenu,#toptmenu,.cselect-menu)>.opt-rename-row{--option-row-gap:3px;column-gap:5px}
-  body:has(#tint-panel.table-tint) #tablePickerShade{z-index:449}
-  body:has(#tint-panel.table-tint) #toptmenu.show{visibility:hidden}
+  #tablePickerShade:has(~ #tint-panel.table-tint){z-index:449}
+  #toptmenu.show:has(~ #tint-panel.table-tint){visibility:hidden}
   :is(#catmenu,#toptmenu).show,#tint-panel.table-tint{
     transform:translate(-50%,-50%);width:var(--picker-width);min-width:0;max-width:calc(100vw - 24px);box-sizing:border-box;
     overscroll-behavior:contain;border-radius:16px;scrollbar-width:thin;scroll-padding-block:66px 102px
@@ -2212,7 +2209,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #modalBg .opt-menu > .topt-empty:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #modalBg .cselect > .choice-hints{position:absolute}
 #modalBg .cselect:not(.open) > .choice-hints{display:none}
-body:has(#tint-panel.table-tint) #toptmenu + .choice-hints{visibility:hidden;}
+#toptmenu:has(~ #tint-panel.table-tint) + .choice-hints{visibility:hidden;}
 .choice-hints{position:fixed;overflow:hidden;pointer-events:none;}
 .choices-frame{position:relative;display:flex;flex-direction:column;min-height:0}
 .choices-frame > .choice-hints{position:absolute;inset:0;z-index:1}
@@ -3409,7 +3406,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.13G";
+const APP_VERSION = "2026.12.13H";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4101,7 +4098,10 @@ function syncToggleUI(){
   const vb = document.getElementById("viewBtn");
   if (vb){
     const toTable = (viewMode !== "table");
-    vb.innerHTML = toTable ? VT_ICON_TABLE : VT_ICON_CARD;
+    if(vb.dataset.targetView!==String(toTable)){
+      vb.innerHTML = toTable ? VT_ICON_TABLE : VT_ICON_CARD;
+      vb.dataset.targetView=String(toTable);
+    }
     vb.title = toTable ? "切換為表格檢視" : "切換為卡片檢視";
     vb.setAttribute("aria-label", vb.title);
   }
@@ -8720,6 +8720,42 @@ function restoreSwitchCardPosition(previousTop){
   }));
 }
 
+// view-switch-touch:start
+// Chrome can consume a tap to stop inertial scrolling without dispatching click.
+// Only claim a short, stationary tap on the view switch while the list is moving.
+(() => {
+  const button = document.getElementById("viewBtn");
+  let lastScroll = -Infinity, press = null;
+  document.addEventListener("scroll", e => {
+    if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
+  }, {capture:true, passive:true});
+  button.addEventListener("touchstart", e => {
+    const touch = e.touches[0], now = performance.now();
+    press = e.touches.length === 1 && now - lastScroll < 140
+      ? {id:touch.identifier, x:touch.clientX, y:touch.clientY, time:now} : null;
+  }, {passive:true});
+  const cancel = () => { press = null; };
+  // A second finger may land outside the button and lift before the first.
+  document.addEventListener("touchstart", e => {
+    if(press && e.touches.length !== 1)cancel();
+  }, {capture:true, passive:true});
+  button.addEventListener("touchcancel", cancel, {passive:true});
+  button.addEventListener("pointercancel", cancel);
+  button.addEventListener("touchmove", e => {
+    const t = e.touches[0];
+    if(press && (e.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > 9)) cancel();
+  }, {passive:true});
+  button.addEventListener("touchend", e => {
+    const start = press, t = e.changedTouches[0];
+    cancel();
+    if(!start || !e.cancelable || e.defaultPrevented || e.touches.length || t.identifier !== start.id ||
+        performance.now() - start.time > 450 || Math.hypot(t.clientX - start.x, t.clientY - start.y) > 9 ||
+        !button.contains(document.elementFromPoint(t.clientX,t.clientY))) return;
+    e.preventDefault();
+    button.click();
+  }, {passive:false});
+})();
+// view-switch-touch:end
 document.getElementById("viewBtn").addEventListener("click", () => {
   if(!commitOpenNeedEditors())return;
   const previousTop=window.scrollY;
@@ -8728,7 +8764,10 @@ document.getElementById("viewBtn").addEventListener("click", () => {
     const box=tableWrap.getBoundingClientRect();
     tableWrap.style.setProperty("--saved-table-width",box.width+"px");
     tableWrap.style.setProperty("--saved-table-height",box.height+"px");
-    tableWrap.inert=true;
+    // content-visibility skips layout, focus and hit testing for the parked rows.
+    // Toggling native inert as well would invalidate styles on every cell.
+    tableWrap.setAttribute("aria-hidden","true");
+    if(!CSS.supports("content-visibility","hidden"))tableWrap.inert=true;
   }
   const vm = (viewMode === "table") ? "card" : "table";   // 一顆按鈕:在卡片/表格之間切換
   editMode = false; saveEditMode();     // 切換檢視一律恢復正常模式
@@ -8751,7 +8790,18 @@ function applyExpFocus(){
   const b = document.getElementById("expFocusBtn");
   if (b){ b.classList.toggle("on", expFocus); b.setAttribute("aria-pressed", expFocus ? "true" : "false"); }
 }
-(function(){ const b = document.getElementById("expFocusBtn"); if (b) b.addEventListener("click", () => { expFocus = !expFocus; saveExpFocus(); applyExpFocus(); onLocalChange("settings"); toast(expFocus ? "展開聚焦：開" : "展開聚焦：關"); }); applyExpFocus(); })();
+(function(){
+  const button=document.getElementById("expFocusBtn");
+  if(button)button.addEventListener("click",()=>{
+    const next=!expFocus;
+    if(!persistListPreference("expfocus",next)){toast("展開聚焦未儲存，請再試一次");return;}
+    expFocus=next;
+    saveExpFocus();applyExpFocus();
+    window.touchSettings();window.scheduleSync();
+    toast(expFocus ? "展開聚焦：開" : "展開聚焦：關");
+  });
+  applyExpFocus();
+})();
 
 // Local presentation preference. Customer records, filter criteria and synced preferences are independent.
 function bindVisibilityButton(button,dialog,openDialog,toggle){
@@ -9329,11 +9379,12 @@ function applyFilter(options){
   titleEl.title=titleEl.textContent;
   updateActiveCategoryTab();
   if (viewMode === "table"){
-    tableWrap.inert=false;
+    tableWrap.removeAttribute("aria-hidden");
+    if(tableWrap.inert)tableWrap.inert=false;
     cardsEl.style.display = "none"; tableWrap.style.display = "";
     renderTable(list,reuseView,options?.modeChange===true);
   } else {
-    tableWrap.style.display = tableWrap.inert ? "" : "none"; cardsEl.style.display = "";
+    tableWrap.style.display = tableWrap.hasAttribute("aria-hidden") ? "" : "none"; cardsEl.style.display = "";
     // A switch may reuse the hidden cards only if both their inputs and their DOM match.
     const cardKey=statusColorsReady ? JSON.stringify([list,items.length===0,density,
       [...selected],customOpts,optOrder,optionAliases,statusColors,statusColorDraft,
@@ -9688,7 +9739,7 @@ function reorderVisibleCustomers(){
 function setSort(key){
   key=normalizeSort(key);
   if(key===currentSort)return;
-  if(!persistSort(key)){toast("排序未儲存，請再試一次");return;}
+  if(!persistListPreference("sort",key)){toast("排序未儲存，請再試一次");return;}
   currentSort = key;
   updateSortLabel();
   updateSortSelection();
@@ -9797,7 +9848,7 @@ function isTabStop(el){
   if (!el || el.disabled) return false;
   if (el.tabIndex < 0) return false;
   if (el.getAttribute("aria-hidden") === "true") return false;
-  if (el.closest("[inert]")) return false;
+  if (el.closest('[inert],#tableWrap[aria-hidden="true"]')) return false;
   if (el.closest(".need-link, .need-link-chip")) return false;   // 「連結」只滑鼠點,不進 TAB
   const bg = el.closest(".modal-bg");
   if (bg && !bg.classList.contains("open")) return false;
@@ -11257,7 +11308,14 @@ cardsEl.addEventListener("pointerdown", e => {
     if (selectMode) return;
     longPressed = true;
     if (navigator.vibrate){ try { navigator.vibrate(editMode ? 20 : 15); } catch (err){} }
-    if (editMode){ enterSelectMode(); toggleSelect(pressId); _cselDragStart(card); }   // 編輯模式:長按進刪除多選,並選取這張;不放手可直接拖曳連選
+    if (editMode){
+      // The selection controls can wrap names above the pressed card on narrow screens.
+      const top=card.getBoundingClientRect().top;
+      enterSelectMode();
+      toggleSelect(pressId);
+      if(card.isConnected)alignCardAfterLayout(card,top);
+      _cselDragStart(card);
+    }   // 編輯模式:長按進刪除多選,並選取這張;不放手可直接拖曳連選
     else { toggleDensity(pressId,pressY); }                      // 正常模式:長按切換 正常↔緊湊
   }, holdMs);
 });
@@ -11592,7 +11650,12 @@ cardsEl.addEventListener("click", e => {
   }
 });
 
-selCancel.addEventListener("click", exitSelectMode);
+function cancelCardSelection(){
+  const anchor=selectMode ? visibleCardAnchor() : null;
+  exitSelectMode();
+  if(anchor)alignCardAfterLayout(anchor.card,anchor.top);
+}
+selCancel.addEventListener("click", cancelCardSelection);
 // ---- 底部「已選 N 筆/刪除」工具列:跟著「視覺視窗」走 ----
 // 手機雙指放大後,position:fixed 貼的是「版面視窗」而不是你看到的那塊,工具列會被推到畫面外,
 // 看起來就變成「卡片選起來了、卻沒有刪除列」。這裡用 visualViewport 把它拉回可視範圍底部,
@@ -11701,7 +11764,7 @@ document.addEventListener("keydown", e => {
   else if (document.querySelector(".opt-sel.open")){ document.querySelectorAll(".opt-sel.open").forEach(x => x.classList.remove("open")); }   // 再關表單下拉
   else if (modalBg.classList.contains("open")) closeForm();
   else if (tselMode){ exitTselMode(); }                                                         // 桌面 ESC:退出表格批次選取
-  else if (selectMode){ exitSelectMode(); }                                                     // 桌面 ESC:退出卡片多選
+  else if (selectMode){ cancelCardSelection(); }                                                     // 桌面 ESC:退出卡片多選
   else if (openNeedId && viewMode === "table" && listView.classList.contains("active")) closeNeedExp();   // 桌面按 ESC 收合展開(僅表格檢視中;連結面板已在上方優先處理)
   else if (typeof settingsView !== "undefined" && settingsView && settingsView.classList.contains("active")){ closeSettings(); }   // 設定頁 Esc→關設定
   else if (document.activeElement && document.activeElement.isContentEditable){ try { document.activeElement.blur(); } catch(err){} }   // 表格格編輯中:只失焦
@@ -12975,23 +13038,26 @@ function persistCategories(nextCats){
     toast(error.name==="QuotaExceededError"?"本機儲存空間不足，類別未儲存":"類別未儲存："+error.message);return false;
   }
 }
-function persistSort(sort){
+// Only primitive list settings. Keep the same full-merge fallback as sorting.
+function persistListPreference(name,value){
+  const key="setting:"+name;
+  const mergeAndSave=()=>storeCurrentState(null,{[name]:value});
   try{
     // A stale snapshot, restore, or pending merge needs the normal preference transaction.
     const raw=localStorage.getItem(DATA_V6_KEY);
     if(!storageOK || window._storageCorrupt || window._saveError || window._pendingMerge ||
        needsDataPaint || autoApplyBusy || DataCore.epochCmp(dataState.epoch,savedViewState.epoch)!==0 ||
        raw!==JSON.stringify(dataState)){
-      return storeCurrentState(null,{sort});
+      return mergeAndSave();
     }
-    const next=DataCore.captureSort(dataState,sort,editActor);
+    const next=DataCore.capturePreference(dataState,key,value,editActor);
     const encoded=JSON.stringify(next);
-    if(localStorage.getItem(DATA_V6_KEY)!==raw)return storeCurrentState(null,{sort});
+    if(localStorage.getItem(DATA_V6_KEY)!==raw)return mergeAndSave();
     localStorage.setItem(DATA_V6_KEY,encoded);
     dataState=next;
-    savedViewState={...savedViewState,prefs:{...savedViewState.prefs,"setting:sort":next.prefs["setting:sort"]}};
-    savedPreferenceView={...savedPreferenceView,settings:{...savedPreferenceView.settings,sort}};
-    savedDataView={...savedDataView,settings:{...savedDataView.settings,sort}};
+    savedViewState={...savedViewState,prefs:{...savedViewState.prefs,[key]:next.prefs[key]}};
+    savedPreferenceView={...savedPreferenceView,settings:{...savedPreferenceView.settings,[name]:value}};
+    savedDataView={...savedDataView,settings:{...savedDataView.settings,[name]:value}};
     return true;
   }catch(e){
     window._saveError=true;updateDataNotice();return false;
@@ -15169,7 +15235,13 @@ const mountCustomerColorPalette = (() => {
   }
 }
 /* Keep wheel-driven header and row movement on the same compositor scroll. */
-#app #tableWrap[inert]{position:fixed;top:0;right:100%;margin:0;width:var(--saved-table-width);height:var(--saved-table-height);visibility:hidden;pointer-events:none;content-visibility:hidden;}
+/* Parking dimensions belong to the wrapper only. Inheriting them would invalidate every cell on the first return. */
+@property --saved-table-width{syntax:"<length>";inherits:false;initial-value:0px}
+@property --saved-table-height{syntax:"<length>";inherits:false;initial-value:0px}
+#app #tableWrap[aria-hidden="true"]{position:fixed;top:0;right:100%;margin:0;width:var(--saved-table-width);height:var(--saved-table-height);opacity:0;content-visibility:hidden;}
+@supports not (content-visibility:hidden){
+  #app #tableWrap[aria-hidden="true"]{visibility:hidden;pointer-events:none;}
+}
 @media(hover:hover){#app #tableWrap>.tbody-wrap{will-change:scroll-position;}}
 /* Limit touch hit testing to the row under the finger. Focused editors and
    expanded rows can extend beyond their normal row bounds. */
