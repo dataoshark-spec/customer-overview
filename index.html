@@ -475,8 +475,9 @@
   [data-theme="dark"] #listCount{--count-ink:#72D1AF;}
   #list .topbar .ttl{max-width:200px;}
   #listCount button:focus-visible{box-shadow:var(--focus-ring-inset);}
-  .list-gear{appearance:none;display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink-soft);cursor:pointer;}
-  .list-gear svg{width:19px;height:19px;}
+  .list-gear{appearance:none;position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink-soft);cursor:pointer;}
+  .list-gear svg{width:20px;height:20px;}
+  @media(pointer:coarse){#listGear::after{content:"";position:absolute;inset:-4px;border-radius:50%;}}
   .list-gear:hover{background:var(--surface-2);border-color:var(--border-2);color:var(--ink);}
 
   .search{display:flex;align-items:center;gap:10px;padding:12px var(--list-toolbar-inset) 0;}
@@ -3413,7 +3414,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14K";
+const APP_VERSION = "2026.12.14L";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
