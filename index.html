@@ -545,7 +545,6 @@
   .sortsel .sort-suffix{margin-left:6px;font-size:.75rem;font-weight:400;color:var(--ink-soft);}
   .sortsel .sort-menu-caption{padding:3px 11px 5px;font-size:.75rem;font-weight:400;color:var(--ink-soft);}
   @media(max-width:360px){
-    .sortsel .cselect-btn{padding-inline:5px;gap:2px;}
     .sortsel{--sort-title-size:1rem;}
     .sortsel .sort-suffix{margin-left:4px;font-size:.6875rem;}
   }
@@ -2003,8 +2002,6 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
   .list-header{--list-toolbar-inset:clamp(4px,calc(15vw - 44px),18px)}
   #app #list .controls{--tool-gap:4px;display:flex;flex-wrap:nowrap;row-gap:6px}
   #list .controls .sortsel{min-width:0}
-  #sortBtn{max-width:100%}
-  #sortTxt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .history-tools{margin:0}
   .history-tools button{width:36px;padding:0}
   #app .controls>.history-tools{margin:0;flex:none;--history-button-width:36px;}
@@ -2015,7 +2012,6 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 }
 @media(max-width:380px){
   #app #list .controls{row-gap:4px}
-  #sortBtn{gap:3px;padding-inline:6px}
 }
 
 [data-theme="dark"] tr.history-highlight{--restored-row-bg:#30444f;}
@@ -2023,18 +2019,26 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #app #list .controls{flex-wrap:wrap;justify-content:flex-start}
 #list .controls .sortsel{flex:none}
 .controls>.ctrl-right{margin-inline-start:auto}
-/* Stack every possible title in one grid cell so a selection never resizes the toolbar. */
-#sortBtn #sortTxt{display:inline-grid;flex:none;white-space:nowrap}
-#sortTxt .sort-title[data-key="priority"] .sort-suffix{font-size:var(--sort-title-size);line-height:1.2}
-#sortTxt .sort-title{grid-area:1 / 1;justify-self:start;display:flex;align-items:baseline}
-#sortTxt .sort-title[aria-hidden="true"]{visibility:hidden}
+#sortBtn{width:120px;height:38px;box-sizing:border-box;justify-content:center;gap:4px;padding:0 2px}
+#sortBtn #sortTxt{display:flex;flex:none;white-space:nowrap;overflow:visible}
+#sortTxt .sort-title{display:flex;align-items:center}
+#sortTxt .sort-title[aria-hidden="true"]{display:none}
+#sortTxt .sort-title[data-key="priority"] .sort-suffix{font-size:var(--sort-title-size)}
+#sortTxt :is(.sort-main,.sort-suffix){line-height:1}
+#sortBtn .cselect-chev{width:5px;height:4px;font-size:0;background:currentColor;clip-path:polygon(0 0,100% 0,50% 100%)}
 @media(max-width:430px){
-  #sortBtn{gap:2px;padding-inline:12px}
+  #sortBtn{width:calc(112px + (100vw - 412px) * 4 / 9);gap:3px}
 }
-@media(max-width:380px){
-  #sortBtn{padding-inline:clamp(3px,calc(8vw - 22.6px),8px)}
+@media(max-width:412px){
+  #sortBtn{width:calc(100px + (100vw - 390px) * 6 / 11)}
 }
-@media(min-width:320px) and (max-width:819px){
+@media(max-width:390px){
+  #sortBtn{width:calc(92px + (100vw - 360px) * 4 / 15)}
+}
+@media(max-width:360px){
+  #sortBtn{width:max(86px,calc(86px + (100vw - 320px) * .15))}
+}
+@media(max-width:819px){
   /* Keep history beside sort. The optional clear-filter action uses the
      remaining room on the right without shifting the leading controls. */
   #app #list .controls{
@@ -2051,6 +2055,9 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
     display:inline-flex;width:34px;height:34px;padding:0;
     visibility:hidden;order:-1;transition:none;
   }
+}
+@media(max-width:319px){
+  #app .ctrl-right>button{min-width:20px}
 }
 @media(max-width:540px){
   #app .controls>.history-tools{--history-button-width:32px;}
@@ -3402,7 +3409,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.13B";
+const APP_VERSION = "2026.12.13C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
