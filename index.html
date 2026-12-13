@@ -1277,7 +1277,18 @@
   @media(prefers-reduced-motion:reduce){
     .ptable [data-discreet-revealed]{animation:none;box-shadow:var(--reveal-shadow);}
   }
-  #app .ctrl-right>:is(#discreetBtn,#statusHideBtn){transition:none;-webkit-touch-callout:none;user-select:none;touch-action:manipulation;}
+  #app .ctrl-right>:is(#discreetBtn,#statusHideBtn,#viewBtn){
+    transition:none;transform:none;-webkit-touch-callout:none;user-select:none;touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+  }
+  /* Press feedback is distinct from the solid colour that confirms a privacy change. */
+  #app .ctrl-right>:is(#discreetBtn,#statusHideBtn,#viewBtn)[data-tool-press]{
+    background:color-mix(in srgb,var(--accent) 17%,var(--card));
+    border-color:var(--accent);color:var(--accent);
+  }
+  #app .ctrl-right>:is(#discreetBtn,#statusHideBtn).on[data-tool-press]{
+    background:color-mix(in srgb,var(--accent) 78%,#000);color:white;
+  }
   .visibility-dialog{position:fixed;inset:0;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(380px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 16px 50px rgba(22,34,42,.24);}
   .visibility-dialog::backdrop{background:rgba(12,20,18,.45);}
   .visibility-dialog h2{margin:0;font-size:1.1rem;}
@@ -3406,7 +3417,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.13I";
+const APP_VERSION = "2026.12.14A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4375,7 +4386,7 @@ function trowHTML(d, fields = visibleTableFields()){
   const ce = "false";
   const tTab = editMode ? ' tabindex="0"' : "";
   const hint = f => 'data-hover-heading="'+esc(T_COLS[T_FIELDS.indexOf(f)])+'"';
-  const catCell = `<td class="tcat" ${hint("cat")}>${tableCategoryContent(d)}</td>`;
+  const catCell = () => `<td class="tcat" ${hint("cat")}>${tableCategoryContent(d)}</td>`;
   const delCell = editMode
     ? `<td class="tdel"><button data-act="del" title="刪除此列">${ICON_TRASH}</button></td>`
     : "";
@@ -4390,18 +4401,20 @@ function trowHTML(d, fields = visibleTableFields()){
     const attrs=editMode?'aria-keyshortcuts="F2"':'tabindex="-1"';
     return `<td ${hint(f)}><button type="button" class="topt-trigger" ${attrs} data-field="${f}" data-optkey="${optKey}"${multiAttr}><span class="topt-label">${m.html}</span></button></td>`;
   };
-  const dateAttrs = `data-full-date="${esc(d.date)}" title="${esc(d.date)}" aria-label="建檔日 ${esc(d.date)}"`;
-  const dateLabel = tableDateLabelHTML(d.date);
-  const dateInner = editMode                                   // 編輯模式:建檔日改為日曆選擇(與卡片檢視同一個日曆)
-    ? `<button type="button" aria-keyshortcuts="F2" class="topt-trigger" data-field="date" data-cal="1" ${dateAttrs}><span class="topt-label">${dateLabel}</span></button>`
-    : `<button type="button" class="topt-trigger" tabindex="-1" data-cal="1" data-field="date" ${dateAttrs}><span class="topt-label">${dateLabel}</span></button>`;
-  const dateCell = `<td class="datewrap" ${hint("date")}><span class="gen-edge"></span><button type="button" class="gen-btn" tabindex="-1" data-gen="1" title="生成買方名稱並複製" aria-label="生成買方名稱並複製">${GEN_ICON}<span class="gen-label">生成</span></button>${dateInner}</td>`;
+  const dateCell = () => {
+    const dateAttrs = `data-full-date="${esc(d.date)}" title="${esc(d.date)}" aria-label="建檔日 ${esc(d.date)}"`;
+    const dateLabel = tableDateLabelHTML(d.date);
+    const dateInner = editMode                                   // 編輯模式:建檔日改為日曆選擇(與卡片檢視同一個日曆)
+      ? `<button type="button" aria-keyshortcuts="F2" class="topt-trigger" data-field="date" data-cal="1" ${dateAttrs}><span class="topt-label">${dateLabel}</span></button>`
+      : `<button type="button" class="topt-trigger" tabindex="-1" data-cal="1" data-field="date" ${dateAttrs}><span class="topt-label">${dateLabel}</span></button>`;
+    return `<td class="datewrap" ${hint("date")}><span class="gen-edge"></span><button type="button" class="gen-btn" tabindex="-1" data-gen="1" title="生成買方名稱並複製" aria-label="生成買方名稱並複製">${GEN_ICON}<span class="gen-label">生成</span></button>${dateInner}</td>`;
+  };
   // 重繪時直接帶上列狀態:展開列(首次排版即為淡化樣式,聚焦轉場不會重播)+ 批次選取列(同步重繪不掉選取)
   const _trCls = ((openNeedId === d.id) ? ("exp-open" + (editMode ? " exp-editing" : "") + " ") : "") + (historyHighlightIds.has(d.id) ? "history-highlight " : "") + ((tselMode && selected.has(d.id)) ? "tsel-row" : "");
   const rowCells = fields.map(f => {
     switch(f){
-      case "date": return dateCell;
-      case "cat": return catCell;
+      case "date": return dateCell();
+      case "cat": return catCell();
       case "cust": return segCell(f,"tname");
       case "ask": return segCell(f);
       case "need": return `<td class="tneedcell" ${hint("need")}><div class="tcell tneed" data-need="1" tabindex="0" role="button" aria-expanded="false">${needSummaryHTML(d)}</div><button type="button" class="tneed-close" aria-expanded="true" aria-label="收合客戶需求" title="收合"></button></td>`;
@@ -4411,7 +4424,7 @@ function trowHTML(d, fields = visibleTableFields()){
   }).join("");
   return `<tr data-id="${esc(d.id)}"${statusColorRowAttrs(d,true)}${_trCls.trim() ? ` class="${_trCls.trim()}"` : ""}>${rowCells}${delCell}</tr>`;
 }
-// Compare the complete intended markup. If an editor or another feature touched
+// Compare complete rendering inputs. If an editor or another feature touched
 // the rendered contents, rebuild normally even when the saved values match.
 function viewMarkupCache(host){
   let previous=null;
@@ -4445,7 +4458,8 @@ const tableMarkGutter=document.createElement("div");
 let renderedModeSignature=null;
 function tableModeSignature(list,fields){
   if(!statusColorsReady)return null;
-  return JSON.stringify([fields,list,cats,customOpts,optOrder,optionAliases,statusColors,document.documentElement.dataset.theme]);
+  return JSON.stringify([fields,list,cats,customOpts,optOrder,optionAliases,statusColors,statusColorDraft,
+    document.documentElement.dataset.theme]);
 }
 // A pure mode toggle keeps the scroller, data rows, and option labels alive.
 // Changed records, an open detail, or a temporary editor use the full rendering path.
@@ -4513,7 +4527,7 @@ function reconcileVisibleRows(host,rows,list,html){
   // A simultaneous change in sort order is not a simple subset.
   while(before){const next=before.nextElementSibling;before.remove();before=next;}
 }
-function updateVisibleTable(list,fields,head,cols,markup){
+function updateVisibleTable(list,fields,head,cols){
   if(!list.length || !renderedModeSignature || openNeedId || tselMode || !tableMarkupCache.intact())return false;
   const scroll=tableWrap.querySelector(".tbody-wrap"), body=scroll?.querySelector("tbody");
   if(!body || scroll.querySelector('tr.needexp,[data-quick-edit],[contenteditable=true]') ||
@@ -4526,10 +4540,12 @@ function updateVisibleTable(list,fields,head,cols,markup){
   if(!sameColumns && (rows.length!==list.length || prior.some((d,i)=>d!==list[i])))return false;
   tableMarkupCache.remember(null);
   if(sameColumns){
-    reconcileVisibleRows(body,rows,list,(_,i)=>markup[i]);
+    reconcileVisibleRows(body,rows,list,d=>trowHTML(d,fields));
     if(editMode)for(const btn of body.querySelectorAll('button[data-act="del"]'))
       btn.addEventListener("touchmove",preventHeldDeleteScroll,{passive:false});
   }else{
+    // Measure the unchanged needs header before editing rows, not after forcing a full table layout.
+    const measured=fields.includes("need")&&!oldFields.includes("need")?null:colSumMinWidth(fields)+"px";
     const removed=oldFields.map((f,i)=>fields.includes(f)?-1:i).filter(i=>i>=0).reverse();
     const added=fields.filter(f=>!oldFields.includes(f));
     const indices=added.map(f=>fields.indexOf(f));
@@ -4542,7 +4558,12 @@ function updateVisibleTable(list,fields,head,cols,markup){
     });
     for(const group of scroll.querySelectorAll("colgroup"))group.innerHTML=cols;
     header.innerHTML=head;
-    syncTableChrome();
+    if(measured){
+      syncRowColumns();
+      for(const table of scroll.querySelectorAll(".ptable,.table-sheets")){
+        if(table.style.minWidth!==measured)table.style.minWidth=measured;
+      }
+    }else syncTableChrome();
   }
   return true;
 }
@@ -4573,20 +4594,22 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
     ? `<col data-field="need">`
     : `<col data-field="${f}" style="width:${colW[f] || DEFAULT_COLW[f]}px">`
   ).join("") + (editMode ? `<col data-field="_del" style="width:${DEL_W}px">` : "");
-  const rowMarkup=list.map(d=>trowHTML(d,fields));
-  const rows = list.length ? rowMarkup.join("")
-    : `<tr><td colspan="${fields.length+(editMode ? 1 : 0)}" class="tempty">${items.length ? "找不到符合的需求" : "還沒有需求，點右上「＋ 新增客戶」開始建立。"}</td></tr>`;
-  const contentKey=cols+head+rows;
-  const patched=visibilityChange && signature!==null && updateVisibleTable(list,fields,head,cols,rowMarkup);
+  // Compare input values and the live DOM before building any cell strings.
+  // The selection, hint, edit state and empty message are not part of the record data.
+  const contentKey=signature===null||openNeedId||tselMode?null:
+    JSON.stringify([signature,cols,head,editMode,items.length===0,[...historyHighlightIds]]);
+  const patched=visibilityChange && signature!==null && updateVisibleTable(list,fields,head,cols);
   renderedModeSignature=signature;
   if(patched){
     tableMarkupCache.remember(contentKey);
     return;
   }
-  if(reuseView && !editMode && !openNeedId && tableMarkupCache.matches(contentKey)){
+  if(reuseView && contentKey!==null && !editMode && tableMarkupCache.matches(contentKey)){
     requestAnimationFrame(syncTableChrome);
     return;
   }
+  const rows = list.length ? list.map(d=>trowHTML(d,fields)).join("")
+    : `<tr><td colspan="${fields.length+(editMode ? 1 : 0)}" class="tempty">${items.length ? "找不到符合的需求" : "還沒有需求，點右上「＋ 新增客戶」開始建立。"}</td></tr>`;
   const oldScroll = tableWrap.querySelector(".tbody-wrap");
   const sTop = oldScroll ? oldScroll.scrollTop : 0, sLeft = oldScroll ? oldScroll.scrollLeft : 0;
   const mw = colSumMinWidth(fields);
@@ -4626,8 +4649,22 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
   tableMarkupCache.remember(openNeedId ? null : contentKey);
   requestAnimationFrame(syncTableChrome);
 }
+
+function syncRowColumns(){
+  const body=tableWrap.querySelector(".body-table");
+  if(!body || !matchMedia("(hover:none)").matches)return;
+  const fields=visibleTableFields();
+  // Keep native tables for small lists and for large sets where watching
+  // hundreds of lazy rows would slow down a fling. Filtering must not flip modes.
+  const lazy=items.length>32 && items.length<=96 && fields.at(-1)==="need";
+  body.classList.toggle("lazy-rows",lazy);
+  if(!lazy)return;
+  const columns=fields.map(f=>f==="need"?"minmax(0,1fr)":(colW[f]||DEFAULT_COLW[f])+"px").join(" ");
+  if(body.style.getPropertyValue("--row-columns")!==columns)body.style.setProperty("--row-columns",columns);
+}
 function syncTableChrome(){
   if(viewMode!=="table")return;
+  syncRowColumns();
   const bw = tableWrap.querySelector(".tbody-wrap");
   if (!bw) return;
   // Measure the final column after its header is laid out, including hidden-column changes.
@@ -7249,6 +7286,7 @@ function autoFitColumn(field){
   const w = Math.max(hMin, Math.min(COLW_MAX, Math.ceil(maxW) + 8)); // +邊框/緩衝
   colW[field] = w;
   tableWrap.querySelectorAll(`col[data-field="${field}"]`).forEach(c => c.style.width = w + "px");
+  syncRowColumns();
   const _mw = colSumMinWidth() + "px";
   tableWrap.querySelectorAll(".ptable,.table-sheets").forEach(t => t.style.minWidth = _mw);
   saveColW();
@@ -7284,6 +7322,7 @@ function applyResizeWidth(){
   const w = _rz.width;
   if (colW[_rz.field] === w) return;
   colW[_rz.field] = w;
+  syncRowColumns();
   _rz.columns.forEach(c => c.style.width = w + "px");
   _rz.sheets.forEach(t => t.style.minWidth = (_rz.otherWidth + w) + "px");
 }
@@ -8786,6 +8825,28 @@ function restoreSwitchCardPosition(previousTop){
 // Only claim a short, stationary tap on these list controls while scrolling.
 (() => {
   const controls = ["viewBtn","discreetBtn","statusHideBtn"].map(id => document.getElementById(id));
+  // Acknowledge contact without toggling, unhiding sensitive values or delaying the normal click.
+  let feedback=null;
+  function clearFeedback(){
+    if(!feedback)return;
+    feedback.button.removeAttribute("data-tool-press");
+    feedback=null;
+  }
+  for(const button of controls){
+    button.addEventListener("pointerdown",e=>{
+      clearFeedback();
+      if(!e.isPrimary||e.button!==0)return;
+      feedback={button,id:e.pointerId,x:e.clientX,y:e.clientY};
+      button.setAttribute("data-tool-press","");
+    });
+    button.addEventListener("pointermove",e=>{
+      if(feedback?.id===e.pointerId && Math.hypot(e.clientX-feedback.x,e.clientY-feedback.y)>9)clearFeedback();
+    });
+    button.addEventListener("pointerleave",clearFeedback);
+    button.addEventListener("contextmenu",clearFeedback);
+  }
+  for(const type of ["pointerup","pointercancel"])window.addEventListener(type,clearFeedback,true);
+  window.addEventListener("blur",clearFeedback);
   let lastScroll = -Infinity, press = null;
   document.addEventListener("scroll", e => {
     if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
@@ -8793,6 +8854,7 @@ function restoreSwitchCardPosition(previousTop){
   const cancel = () => { press = null; };
   document.addEventListener("touchstart", e => {
     // A second finger may land anywhere, including outside this button.
+    if(e.touches.length!==1)clearFeedback();
     cancel();
     const now = performance.now();
     if(e.touches.length !== 1 || now - lastScroll >= 140)return;
@@ -8886,6 +8948,7 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
     hold = null;
   }
   function showChoices(){
+    button.removeAttribute("data-tool-press");
     stopHold();
     suppressTap = true;
     suppressDialogClick = true;
@@ -8939,27 +9002,40 @@ const discreetDialog = document.getElementById("discreetDialog");
     button.classList.toggle("on",discreet.on);
     button.setAttribute("aria-pressed",String(discreet.on));
   }
+  let revealTimer,highlighted=[];
+  function resetReveal(){
+    clearTimeout(revealTimer);
+    for(const cell of highlighted)cell.removeAttribute("data-discreet-revealed");
+    highlighted=[];
+  }
   function highlightRestoredColumns(restored){
     const head=tableWrap.querySelector(".thead-wrap"), body=tableWrap.querySelector(".tbody-wrap");
     if(!head||!body||!restored.length)return;
-    const rows=body.querySelectorAll("tr[data-id]");
-    for(const field of restored){
-      const header=head.querySelector('th[data-field="'+field+'"]');
-      if(!header)continue;
-      if(field===restored[0]){
-        const box=body.getBoundingClientRect(), column=header.getBoundingClientRect();
-        if(column.right>box.right||column.left<box.left){
-          body.scrollLeft+=column.left-box.left-Math.max(0,(box.width-column.width)/2);
-          head.scrollLeft=body.scrollLeft;
-        }
-      }
-      header.setAttribute("data-discreet-revealed","");
-      const index=header.cellIndex;
-      for(const row of rows)row.cells[index]?.setAttribute("data-discreet-revealed","");
+    const headers=restored.map(field=>head.querySelector('th[data-field="'+field+'"]')).filter(Boolean);
+    if(!headers.length)return;
+    const box=body.getBoundingClientRect(), column=headers[0].getBoundingClientRect();
+    if(column.right>box.right||column.left<box.left){
+      body.scrollLeft+=column.left-box.left-Math.max(0,(box.width-column.width)/2);
     }
-    const highlighted=tableWrap.querySelectorAll("[data-discreet-revealed]");
-    const duration=matchMedia("(prefers-reduced-motion:reduce)").matches?650:1050;
-    setTimeout(()=>highlighted.forEach(cell=>cell.removeAttribute("data-discreet-revealed")),duration);
+    // Only visible rows need the brief restore animation. Finish all geometry reads first.
+    const rows=body.querySelector("tbody").rows, top=head.getBoundingClientRect().bottom;
+    let lo=0,hi=rows.length;
+    while(lo<hi){
+      const mi=(lo+hi)>>>1;
+      if(rows[mi].getBoundingClientRect().bottom<=top)lo=mi+1;else hi=mi;
+    }
+    for(const header of headers){
+      const r=header.getBoundingClientRect();
+      if(r.right<=box.left||r.left>=box.right)continue;
+      highlighted.push(header);
+      for(let i=lo;i<rows.length;i++){
+        const row=rows[i];
+        if(row.getBoundingClientRect().top>=box.bottom)break;
+        if(row.dataset.id&&row.cells[header.cellIndex])highlighted.push(row.cells[header.cellIndex]);
+      }
+    }
+    for(const cell of highlighted)cell.setAttribute("data-discreet-revealed","");
+    revealTimer=setTimeout(resetReveal,matchMedia("(prefers-reduced-motion:reduce)").matches?650:1050);
   }
   function setDiscreet(on,fields){
     const redraw = on || discreet.on;
@@ -8971,6 +9047,7 @@ const discreetDialog = document.getElementById("discreetDialog");
       hideNeedHover(); hideMultiHover();
       if (on && fields.length === T_FIELDS.length && tselMode) exitTselMode();
     }
+    resetReveal();
     const restored=discreet.on?discreet.fields.filter(field=>!on||!fields.includes(field)):[];
     const toggled = discreet.on !== on;
     discreet = {on,fields};
@@ -15344,6 +15421,29 @@ const mountCustomerColorPalette = (() => {
   #app #tableWrap[aria-hidden="true"]{visibility:hidden;pointer-events:none;}
 }
 @media(hover:hover){#app #tableWrap>.tbody-wrap{will-change:scroll-position;}}
+
+/* Fixed column widths and the flexible final need column are known before
+   layout. Use one lazy box per row on touch screens. Keep the native table
+   for spanning rows, inline editors and configurations without that column. */
+@media screen and (hover:none){
+ @supports (content-visibility:auto) and selector(:has(*)) and selector(&){
+  .body-table.lazy-rows:not(:has(tbody>tr:not([data-id]),[data-quick-edit],.exp-open)){
+    display:block;
+    & > colgroup {display:none;}
+    & > tbody {display:block;overflow-anchor:none;}
+    & > tbody > tr[data-id] {
+      display:grid;grid-template-columns:var(--row-columns);
+    }
+    &:not(.ro) > tbody > tr[data-id] {grid-template-columns:var(--row-columns) 40px;}
+    /* Avoid recalculating adjacent row heights as new cells enter the scrollport. */
+    & > tbody > tr[data-id]:not(:focus-within) {
+      content-visibility:auto;contain:strict;height:var(--row-height);
+    }
+    & > tbody > tr[data-id] > td {min-width:0;display:block;}
+    & > tbody > tr[data-id] > :is(td.tcat,td.tdel) {display:flex;align-items:center;justify-content:center;}
+  }
+ }
+}
 /* Limit touch hit testing to the row under the finger. Focused editors and
    expanded rows can extend beyond their normal row bounds. */
 @media (hover:none){
