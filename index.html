@@ -1264,20 +1264,20 @@
   @media (max-width:819px){#app:not(.table-mode) #discreetBtn{display:none;}}
   .exp-focus-btn svg{width:18px;height:18px;}
   .exp-focus-btn.on,#statusHideBtn.on{background:var(--accent);border-color:var(--accent);color:#fff;}
-  .ptable .discreet-revealed{
+  .ptable [data-discreet-revealed]{
     --reveal-tint:rgba(255,217,122,.50);
     --reveal-shadow:inset 2px 0 #c48b24,inset -2px 0 #c48b24,inset 0 0 0 100px var(--reveal-tint);
     animation:discreet-reveal 1050ms ease-out;
   }
-  .ptable th.discreet-revealed{--reveal-tint:rgba(255,210,106,.24);}
+  .ptable th[data-discreet-revealed]{--reveal-tint:rgba(255,210,106,.24);}
   @keyframes discreet-reveal{
     0%,26%{box-shadow:var(--reveal-shadow);}
     100%{box-shadow:inset 2px 0 transparent,inset -2px 0 transparent,inset 0 0 0 100px transparent;}
   }
   @media(prefers-reduced-motion:reduce){
-    .ptable .discreet-revealed{animation:none;box-shadow:var(--reveal-shadow);}
+    .ptable [data-discreet-revealed]{animation:none;box-shadow:var(--reveal-shadow);}
   }
-  :is(#discreetBtn,#statusHideBtn){-webkit-touch-callout:none;user-select:none;touch-action:manipulation;}
+  #app .ctrl-right>:is(#discreetBtn,#statusHideBtn){transition:none;-webkit-touch-callout:none;user-select:none;touch-action:manipulation;}
   .visibility-dialog{position:fixed;inset:0;margin:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(380px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:18px;box-shadow:0 16px 50px rgba(22,34,42,.24);}
   .visibility-dialog::backdrop{background:rgba(12,20,18,.45);}
   .visibility-dialog h2{margin:0;font-size:1.1rem;}
@@ -3406,7 +3406,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.13H";
+const APP_VERSION = "2026.12.13I";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4418,6 +4418,8 @@ function viewMarkupCache(host){
   const invalidate=changes=>{
     if(changes.some(m=>{
       if(m.target===host && m.type==="attributes")return false;
+      // The temporary reveal hint does not change cell content or its column.
+      if(m.attributeName==="data-discreet-revealed")return false;
       // Measuring a card to restore its scroll position does not change its contents.
       if(m.attributeName==="data-switch-layout" && m.target.parentElement===cardsEl)return false;
       if(m.target.closest?.("#mark-outside"))return false;
@@ -4431,6 +4433,7 @@ function viewMarkupCache(host){
   const observer=new MutationObserver(invalidate);
   return {
     matches(markup){invalidate(observer.takeRecords());return previous===markup;},
+    intact(){invalidate(observer.takeRecords());return previous!==null;},
     remember(markup){
       observer.disconnect();previous=markup;
       if(markup!==null)observer.observe(host,{subtree:true,childList:true,characterData:true,attributes:true});
@@ -4489,9 +4492,61 @@ function changeTableControls(list,fields,signature){
     }else row.lastElementChild.remove();
   }
   syncTableChrome();
+  tableMarkupCache.remember(Symbol());
   return true;
 }
-function renderTable(list,reuseView=false,modeChange=false){
+// A visibility change only removes and inserts rows or columns. Do not leave
+// hidden data in the live DOM, or reuse cells across edits or data changes.
+function recordsForRows(rows){
+  const byId=new Map(items.map(item=>[String(item.id),item]));
+  return rows.map(row=>byId.get(row.dataset.id));
+}
+function reconcileVisibleRows(host,rows,list,html){
+  const remaining=new Set(list.map(d=>String(d.id)));
+  for(const row of rows)if(!remaining.has(row.dataset.id))row.remove();
+  let before=host.firstElementChild;
+  for(let i=0;i<list.length;i++){
+    if(before?.dataset.id===String(list[i].id))before=before.nextElementSibling;
+    else if(before)before.insertAdjacentHTML("beforebegin",html(list[i],i));
+    else host.insertAdjacentHTML("beforeend",html(list[i],i));
+  }
+  // A simultaneous change in sort order is not a simple subset.
+  while(before){const next=before.nextElementSibling;before.remove();before=next;}
+}
+function updateVisibleTable(list,fields,head,cols,markup){
+  if(!list.length || !renderedModeSignature || openNeedId || tselMode || !tableMarkupCache.intact())return false;
+  const scroll=tableWrap.querySelector(".tbody-wrap"), body=scroll?.querySelector("tbody");
+  if(!body || scroll.querySelector('tr.needexp,[data-quick-edit],[contenteditable=true]') ||
+     body.closest("table").classList.contains("ro")===editMode)return false;
+  const header=scroll.querySelector("thead tr");
+  const oldFields=Array.from(header.querySelectorAll("th[data-field]"),th=>th.dataset.field);
+  const rows=Array.from(body.rows), prior=recordsForRows(rows);
+  if(!rows.length || prior.some(d=>!d) || renderedModeSignature!==tableModeSignature(prior,oldFields))return false;
+  const sameColumns=fields.join()===oldFields.join();
+  if(!sameColumns && (rows.length!==list.length || prior.some((d,i)=>d!==list[i])))return false;
+  tableMarkupCache.remember(null);
+  if(sameColumns){
+    reconcileVisibleRows(body,rows,list,(_,i)=>markup[i]);
+    if(editMode)for(const btn of body.querySelectorAll('button[data-act="del"]'))
+      btn.addEventListener("touchmove",preventHeldDeleteScroll,{passive:false});
+  }else{
+    const removed=oldFields.map((f,i)=>fields.includes(f)?-1:i).filter(i=>i>=0).reverse();
+    const added=fields.filter(f=>!oldFields.includes(f));
+    const indices=added.map(f=>fields.indexOf(f));
+    const fragment=document.createElement("tbody");
+    if(added.length)fragment.innerHTML=list.map(d=>trowHTML(d,added)).join("");
+    const additions=Array.from(fragment.rows);
+    rows.forEach((row,i)=>{
+      for(const index of removed)row.deleteCell(index);
+      for(const index of indices)row.insertBefore(additions[i].firstElementChild,row.cells[index]||null);
+    });
+    for(const group of scroll.querySelectorAll("colgroup"))group.innerHTML=cols;
+    header.innerHTML=head;
+    syncTableChrome();
+  }
+  return true;
+}
+function renderTable(list,reuseView=false,modeChange=false,visibilityChange=false){
   if(!commitOpenNeedEditors())return false;
   closeNeedOrderUI();
   const fields = visibleTableFields();
@@ -4504,7 +4559,6 @@ function renderTable(list,reuseView=false,modeChange=false){
   }
   const signature=tableModeSignature(list,fields);
   if(modeChange && signature!==null && changeTableControls(list,fields,signature))return;
-  renderedModeSignature=signature;
   const FILTERABLE = {area:1, cat:1, budget:1, rooms:1, pType:1, pNum:1, status:1, line:1, source:1, shared:1};
   const head = fields.map(f => {
     const h = T_COLS[T_FIELDS.indexOf(f)];
@@ -4519,9 +4573,16 @@ function renderTable(list,reuseView=false,modeChange=false){
     ? `<col data-field="need">`
     : `<col data-field="${f}" style="width:${colW[f] || DEFAULT_COLW[f]}px">`
   ).join("") + (editMode ? `<col data-field="_del" style="width:${DEL_W}px">` : "");
-  const rows = list.length ? list.map(d => trowHTML(d,fields)).join("")
+  const rowMarkup=list.map(d=>trowHTML(d,fields));
+  const rows = list.length ? rowMarkup.join("")
     : `<tr><td colspan="${fields.length+(editMode ? 1 : 0)}" class="tempty">${items.length ? "找不到符合的需求" : "還沒有需求，點右上「＋ 新增客戶」開始建立。"}</td></tr>`;
   const contentKey=cols+head+rows;
+  const patched=visibilityChange && signature!==null && updateVisibleTable(list,fields,head,cols,rowMarkup);
+  renderedModeSignature=signature;
+  if(patched){
+    tableMarkupCache.remember(contentKey);
+    return;
+  }
   if(reuseView && !editMode && !openNeedId && tableMarkupCache.matches(contentKey)){
     requestAnimationFrame(syncTableChrome);
     return;
@@ -4562,7 +4623,7 @@ function renderTable(list,reuseView=false,modeChange=false){
     syncTableChrome();
     bodyWrap.scrollTo({top:sTop,left:sLeft,behavior:"instant"});
   }
-  tableMarkupCache.remember(editMode || openNeedId ? null : contentKey);
+  tableMarkupCache.remember(openNeedId ? null : contentKey);
   requestAnimationFrame(syncTableChrome);
 }
 function syncTableChrome(){
@@ -8722,38 +8783,42 @@ function restoreSwitchCardPosition(previousTop){
 
 // view-switch-touch:start
 // Chrome can consume a tap to stop inertial scrolling without dispatching click.
-// Only claim a short, stationary tap on the view switch while the list is moving.
+// Only claim a short, stationary tap on these list controls while scrolling.
 (() => {
-  const button = document.getElementById("viewBtn");
+  const controls = ["viewBtn","discreetBtn","statusHideBtn"].map(id => document.getElementById(id));
   let lastScroll = -Infinity, press = null;
   document.addEventListener("scroll", e => {
     if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
   }, {capture:true, passive:true});
-  button.addEventListener("touchstart", e => {
-    const touch = e.touches[0], now = performance.now();
-    press = e.touches.length === 1 && now - lastScroll < 140
-      ? {id:touch.identifier, x:touch.clientX, y:touch.clientY, time:now} : null;
-  }, {passive:true});
   const cancel = () => { press = null; };
-  // A second finger may land outside the button and lift before the first.
   document.addEventListener("touchstart", e => {
-    if(press && e.touches.length !== 1)cancel();
-  }, {capture:true, passive:true});
-  button.addEventListener("touchcancel", cancel, {passive:true});
-  button.addEventListener("pointercancel", cancel);
-  button.addEventListener("touchmove", e => {
-    const t = e.touches[0];
-    if(press && (e.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > 9)) cancel();
-  }, {passive:true});
-  button.addEventListener("touchend", e => {
-    const start = press, t = e.changedTouches[0];
+    // A second finger may land anywhere, including outside this button.
     cancel();
-    if(!start || !e.cancelable || e.defaultPrevented || e.touches.length || t.identifier !== start.id ||
-        performance.now() - start.time > 450 || Math.hypot(t.clientX - start.x, t.clientY - start.y) > 9 ||
-        !button.contains(document.elementFromPoint(t.clientX,t.clientY))) return;
-    e.preventDefault();
-    button.click();
-  }, {passive:false});
+    const now = performance.now();
+    if(e.touches.length !== 1 || now - lastScroll >= 140)return;
+    const button = controls.find(b => b.contains(e.target));
+    if(!button)return;
+    const t = e.touches[0];
+    press = {button, id:t.identifier, x:t.clientX, y:t.clientY, time:e.timeStamp};
+  }, {capture:true, passive:true});
+  for(const button of controls){
+    button.addEventListener("touchcancel", cancel, {passive:true});
+    button.addEventListener("pointercancel", cancel);
+    button.addEventListener("touchmove", e => {
+      const t = e.touches[0];
+      if(press && (e.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > 9)) cancel();
+    }, {passive:true});
+    button.addEventListener("touchend", e => {
+      const start = press, t = e.changedTouches[0];
+      cancel();
+      if(!start || start.button !== button || !e.cancelable || e.defaultPrevented || e.touches.length ||
+          !t || t.identifier !== start.id || e.timeStamp - start.time > 450 ||
+          Math.hypot(t.clientX - start.x, t.clientY - start.y) > 9 ||
+          !button.contains(document.elementFromPoint(t.clientX,t.clientY))) return;
+      e.preventDefault();
+      button.click();
+    }, {passive:false});
+  }
 })();
 // view-switch-touch:end
 document.getElementById("viewBtn").addEventListener("click", () => {
@@ -8820,18 +8885,31 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
     if (hold) clearTimeout(hold.timer);
     hold = null;
   }
+  function showChoices(){
+    stopHold();
+    suppressTap = true;
+    suppressDialogClick = true;
+    openDialog();
+  }
+  document.addEventListener("touchstart", e => {
+    if (hold && e.touches.length > 1){ suppressTap = true; stopHold(); }
+  }, {capture:true,passive:true});
   button.addEventListener("pointerdown", e => {
     if (!e.isPrimary || e.button !== 0){ stopHold(); return; }
     stopHold(); suppressTap = false;
-    hold = {id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(() => {
-      suppressTap = true; suppressDialogClick = true; openDialog();
-    },550)};
+    hold = {id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp,timer:setTimeout(showChoices,550)};
     button.setPointerCapture(e.pointerId);
   });
   button.addEventListener("pointermove", e => {
     if (hold && e.pointerId === hold.id && Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10){ suppressTap = true; stopHold(); }
   });
-  button.addEventListener("pointerup",stopHold);
+  button.addEventListener("pointerup", e => {
+    // Chrome may defer the long-press timer during momentum scrolling.
+    if (hold && e.pointerId === hold.id && e.pointerType === "touch" &&
+        e.timeStamp - hold.time >= 550 && Math.hypot(e.clientX-hold.x,e.clientY-hold.y) <= 10 &&
+        button.contains(document.elementFromPoint(e.clientX,e.clientY))) showChoices();
+    else stopHold();
+  });
   button.addEventListener("pointercancel",() => { suppressTap = true; stopHold(); });
   button.addEventListener("lostpointercapture",stopHold);
   window.addEventListener("blur",stopHold);
@@ -8875,13 +8953,13 @@ const discreetDialog = document.getElementById("discreetDialog");
           head.scrollLeft=body.scrollLeft;
         }
       }
-      header.classList.add("discreet-revealed");
+      header.setAttribute("data-discreet-revealed","");
       const index=header.cellIndex;
-      for(const row of rows)row.cells[index]?.classList.add("discreet-revealed");
+      for(const row of rows)row.cells[index]?.setAttribute("data-discreet-revealed","");
     }
-    const highlighted=tableWrap.querySelectorAll(".discreet-revealed");
+    const highlighted=tableWrap.querySelectorAll("[data-discreet-revealed]");
     const duration=matchMedia("(prefers-reduced-motion:reduce)").matches?650:1050;
-    setTimeout(()=>highlighted.forEach(cell=>cell.classList.remove("discreet-revealed")),duration);
+    setTimeout(()=>highlighted.forEach(cell=>cell.removeAttribute("data-discreet-revealed")),duration);
   }
   function setDiscreet(on,fields){
     const redraw = on || discreet.on;
@@ -8897,8 +8975,8 @@ const discreetDialog = document.getElementById("discreetDialog");
     const toggled = discreet.on !== on;
     discreet = {on,fields};
     syncButton();
-    if (redraw){
-      applyFilter();
+    if (redraw && viewMode==="table"){
+      applyFilter({visibilityChange:true});
       if(restored.length)highlightRestoredColumns(restored);
     }
     const message = toggled ? (on ? "低調模式：開" : "低調模式：關") : "";
@@ -8937,9 +9015,21 @@ const statusHideDialog=document.getElementById("statusHideDialog");
   }
   function apply(on,values){
     if(!commitOpenNeedEditors()||window._saveError)return false;
+    const anchor=viewMode==="card" ? visibleCardAnchor() : null;
     exitSelectMode();
     hiddenStatus={on:on&&values.size>0,values};
-    refresh();applyFilter();
+    refresh();applyFilter({visibilityChange:true});
+    if(anchor){
+      // Keep the card being read in place if it survives the status filter.
+      const card=anchor.card.isConnected ? anchor.card :
+        cardsEl.querySelector('article[data-id="'+CSS.escape(anchor.card.dataset.id)+'"]');
+      if(card){
+        // Avoid a second correction from Chrome while lazy card heights settle.
+        cardsEl.style.overflowAnchor="none";
+        alignCardAfterLayout(card,anchor.top);
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{cardsEl.style.overflowAnchor="";}));
+      }
+    }
     let message=hiddenStatus.on?"隱藏狀態：開":"隱藏狀態：關";
     try{localStorage.setItem(HIDDEN_STATUS_KEY,JSON.stringify({on:hiddenStatus.on,values:[...values]}));}
     catch{message+="。設定只套用於這次使用";}
@@ -9382,13 +9472,24 @@ function applyFilter(options){
     tableWrap.removeAttribute("aria-hidden");
     if(tableWrap.inert)tableWrap.inert=false;
     cardsEl.style.display = "none"; tableWrap.style.display = "";
-    renderTable(list,reuseView,options?.modeChange===true);
+    renderTable(list,reuseView,options?.modeChange===true,options?.visibilityChange===true);
   } else {
     tableWrap.style.display = tableWrap.hasAttribute("aria-hidden") ? "" : "none"; cardsEl.style.display = "";
     // A switch may reuse the hidden cards only if both their inputs and their DOM match.
-    const cardKey=statusColorsReady ? JSON.stringify([list,items.length===0,density,
+    const cardSignature=records=>statusColorsReady ? JSON.stringify([records,items.length===0,density,
       [...selected],customOpts,optOrder,optionAliases,statusColors,statusColorDraft,
       document.documentElement.dataset.theme]) : null;
+    const cardKey=cardSignature(list);
+    if(options?.visibilityChange && cardKey!==null && list.length && cardMarkupCache.intact()){
+      const rows=Array.from(cardsEl.children),prior=recordsForRows(rows);
+      if(rows.length && prior.every(Boolean) && cardMarkupCache.matches(cardSignature(prior))){
+        clearDensityEdge?.();
+        reconcileVisibleRows(cardsEl,rows,list,cardHTML);
+        cardMarkupCache.remember(cardKey);
+        syncTableMode();
+        return;
+      }
+    }
     if (!reuseView || cardKey===null || !cardMarkupCache.matches(cardKey)){
       const markup = list.length
         ? list.map(cardHTML).join("")
