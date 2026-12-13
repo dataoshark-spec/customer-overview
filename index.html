@@ -19,6 +19,16 @@
       navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).catch(function () {});
     });
   }
+  // Only suppress the cover for a saved list. Always release it on parse completion,
+  // even if storage becomes unavailable or a later script fails to initialise.
+  const NAV_KEY = "customer_app_lastview_v1";
+  try {
+    if (JSON.parse(localStorage.getItem(NAV_KEY))?.screen === "list") {
+      document.documentElement.setAttribute("data-resume-list", "");
+      document.addEventListener("DOMContentLoaded", () => document.documentElement.removeAttribute("data-resume-list"), {once:true});
+    }
+  } catch (e) {}
+
   /* 開頁前先套用主題(預設淺色),避免閃一下 */
   try { var _t = localStorage.getItem("customer_app_theme_v1"); document.documentElement.setAttribute("data-theme", _t === "dark" ? "dark" : "light"); } catch (e) {}
 
@@ -232,6 +242,7 @@
   #app{max-width:480px;margin:0 auto;min-height:100%;position:relative;background:var(--paper);
     box-shadow:0 0 60px rgba(0,0,0,.06);}
 
+  html[data-resume-list] #app{visibility:hidden;}
   /* ---------- COVER (View 1) ---------- */
   .cover{
     height:100dvh;
@@ -3525,7 +3536,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14Y";
+const APP_VERSION = "2026.12.14Z";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4177,7 +4188,6 @@ const listCounter=(()=>{
 // ---- 記住上次畫面(封面或列表+分類) ----
 // PWA 切到背景太久、或切去 Chrome 開連結時,系統可能把 App 回收;回來時整頁重新載入,預設會落在封面。
 // 這裡記住「上次在哪」,重載後自動回去,體感上就像沒被中斷。
-const NAV_KEY = "customer_app_lastview_v1";
 function saveNav(screen, cat){ if (storageOK){ try { localStorage.setItem(NAV_KEY, JSON.stringify({ screen: screen, cat: cat || "" })); } catch(e){} } }
 
 document.getElementById("storeNote").textContent = storageOK
@@ -13418,8 +13428,8 @@ function legacyPreferenceView(){
 }
 let dataState = window._bootState || DataCore.fromView(legacyPreferenceView());
 if(window._bootState && !window._storageCorrupt)applySettings({...defaultPreferenceView().settings,...DataCore.project(dataState).settings},false);
-// Render the saved list once its data, filters and display settings are ready.
-restoreInitialList();
+// The history controls, column styles and mark gutter are installed later in this document.
+document.addEventListener("DOMContentLoaded", restoreInitialList, {once:true});
 let savedPreferenceView=DataCore.clone({cats,settings:collectSettings()});
 function dataView(){return {items,cats,deleted,settings:collectSettings()};}
 let savedDataView=DataCore.clone(dataView()),savedViewState=DataCore.clone(dataState),needsDataPaint=false,pendingLocalBackup=null;
@@ -16427,7 +16437,11 @@ const resize=new ResizeObserver(schedule);resize.observe(table);
 new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['class']});
 window.addEventListener('resize',schedule);
 document.addEventListener('focusin',schedule);
-schedule();
+// Run in the same event as the initial list restore, before its first paint.
+document.addEventListener('DOMContentLoaded',()=>{
+ if(frame)cancelAnimationFrame(frame);
+ layout();
+},{once:true});
 
 window.addEventListener('pageshow',schedule);
 gutter.addEventListener('click',e=>{
