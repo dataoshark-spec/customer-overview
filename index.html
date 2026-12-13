@@ -1509,6 +1509,18 @@
   #modalBg .f-need3 .fneed-head{
     background:linear-gradient(var(--card) calc(100% - 4px),transparent 0);
   }
+  /* Mask only the 3px halo outside each edge of the pinned editing toolbar. */
+  #tableWrap tr.needexp.editing .nseg-head{container:table-note / scroll-state;}
+  #tableWrap tr.needexp.editing .nseg-head::before,
+  #modalBg .f-need3 .fneed-head::before{
+    position:absolute;inset:0 -3px;pointer-events:none;border-inline:3px solid var(--card);
+  }
+  #tableWrap tr.needexp.editing .nseg-head::before{
+    content:"";border-inline-color:var(--pin-bg);
+  }
+  @container table-note not scroll-state(stuck:top){
+    #tableWrap tr.needexp.editing .nseg-head::before{content:none;}
+  }
   /* The divider paints outside the pinned toolbar without changing its height. */
   #detailBody .dtl-notes .dtl-need-head,
   #modalBg .f-need3 .fneed-head{container:card-note / scroll-state;}
@@ -1521,9 +1533,9 @@
     background:var(--card);clip-path:inset(calc(100% - 4px) 0 -10px);
   }
   @container card-note scroll-state(stuck:top){
-    .dtl-need-head::after,.fneed-head::after{content:"";}
+    .dtl-need-head::after,.fneed-head::before,.fneed-head::after{content:"";}
   }
-  .dtl-need-head.note-at-top::after,.fneed-head.note-at-top::after{content:"";}
+  .dtl-need-head.note-at-top::after,.fneed-head.note-at-top::before,.fneed-head.note-at-top::after{content:"";}
   #modalTitle{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   #modalTitle .edit-context-name{color:var(--ink-soft);font-weight:400;}
 
@@ -3536,7 +3548,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AA";
+const APP_VERSION = "2026.12.14AB";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
