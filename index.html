@@ -1906,6 +1906,11 @@
 .nseg-grid .need-order-handle:focus-visible,.need-order-mini button:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
 .order-dragging,.order-dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important;}
 .nseg-grid.order-dragging{overflow-anchor:none;}
+@media (prefers-reduced-motion:no-preference){
+ :is(.nseg-grid,.order-compact).order-mouse .order-shift{transition:transform .12s cubic-bezier(.2,.7,.3,1);}
+}
+.need-order-float.order-mouse:not(.order-compact){padding-top:5px;}
+.need-order-float.order-mouse:not(.order-compact) .nseg-ed{min-height:calc(1lh + 18px);}
 .nseg-grid .order-lifted{opacity:0;}
 .nseg-grid .order-shift,.need-order-mini .mini-shift{transition:transform .18s cubic-bezier(.2,.7,.3,1);}
 .need-order-layer{position:fixed;inset:0;z-index:20000;pointer-events:none;overflow:clip;}
@@ -3626,7 +3631,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AL";
+const APP_VERSION = "2026.12.14AM";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5429,10 +5434,10 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   }
   if(keyboard)btn.focus({preventScroll:true});
  }
- let drag=null,dialog=null,events=null,blocked=false;
+ let drag=null,dialog=null,events=null,blocked=false,cancelMiniLift=null;
  function stop(){
   if(!events)return;
-  events.abort();events=null;
+  events.abort();events=null;cancelMiniLift=null;
   const active=drag;drag=null;
   if(active){
    cancelAnimationFrame(active.frame);
@@ -5440,7 +5445,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    if(active.btn.hasPointerCapture(active.id))active.btn.releasePointerCapture(active.id);
    if(active.layer){
     active.layer.remove();
-    scope.classList.remove("order-dragging","order-compact");
+    scope.classList.remove("order-dragging","order-compact","order-mouse");
     for(const el of segments){
      el.classList.remove("order-lifted","order-shift");
      el.style.removeProperty("transform");
@@ -5469,7 +5474,9 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   const options={capture:true,signal:events.signal};
   window.addEventListener("keydown",e=>{
    if(e.key!=="Escape")return;
-   e.preventDefault();e.stopImmediatePropagation();blocked=!!drag;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(cancelMiniLift?.())return;
+   blocked=!!drag;
    stop();btn.focus({preventScroll:true});
   },options);
   window.addEventListener("blur",e=>{if(drag && e.target!==drag.releasing)stop();},options);
@@ -5501,6 +5508,11 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    if(handle.hasPointerCapture(id))handle.releasePointerCapture(id);
    settle(order);
   }
+  cancelMiniLift=()=>{
+   if(!lift)return false;
+   const row=rows.get(active);abortRow();
+   row.querySelector(".mini-grip").focus({preventScroll:true});return true;
+  };
   window.addEventListener("blur",abortRow,{signal:events.signal});
   window.addEventListener("pointerdown",e=>{
    if(lift && e.pointerId!==lift.id)abortRow();
@@ -5533,10 +5545,13 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   }
   function finish(e,commit){
    if(lift?.id!==e.pointerId)return;
-   const b=rect(list);
-   const inside=commit && e.clientX>=b.left && e.clientX<=b.right && e.clientY>=b.top && e.clientY<=b.bottom;
+   const inside=commit && inList(e);
    const next=inside && (lift.moving || Math.abs(e.clientY-lift.start)>=5)?miniTarget(e.clientY-lift.start+lift.offset):order;
    lift=null;settle(next);
+  }
+  function inList(e){
+   const b=rect(list);
+   return e.clientX>=b.left && e.clientX<b.right && e.clientY>=b.top && e.clientY<b.bottom;
   }
   function miniTarget(dy){
    const i=order.indexOf(active);
@@ -5573,6 +5588,13 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    };
    row.onpointermove=e=>{
     if(lift?.id!==e.pointerId)return;
+    if(!inList(e)){
+     if(!lift.outside){
+      layout();lift.outside=true;lift.moving=false;lift.next=order;
+     }
+     return;
+    }
+    lift.outside=false;
     const i=order.indexOf(key),step=lift.step,dy=e.clientY-lift.start+lift.offset;
     if(!lift.moving){
      lift.moving=true;
@@ -5591,7 +5613,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   }
   node(footer,"cancel","button","取消").onclick=cancel;
   node(footer,"done","button","完成").onclick=e=>{if(!lift){stop();apply(order,btn,!e.detail);}};
-  box.oncancel=e=>{e.preventDefault();cancel();};
+  box.oncancel=e=>{e.preventDefault();if(!cancelMiniLift())cancel();};
   shade.onclick=e=>{if(e.target===shade)cancel(e);};
   const blockBackground=e=>{if(e.target===shade)e.preventDefault();};
   shade.addEventListener("wheel",blockBackground,{passive:false});
@@ -5630,6 +5652,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   if(drag!==d)return;
   d.order=sequence();d.box=new Map();
   d.vertical=!!cardMenu || matchMedia("(max-width:860px)").matches;
+  d.desktop=d.mouse && matchMedia("(width>860px)").matches;
   d.reserved=cardMenu?0:parseFloat(getComputedStyle(src.querySelector(".nseg-head")).top)||0;
   if(d.vertical){
    const start=rect(scope);
@@ -5669,7 +5692,10 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   const a=d.box.get(d.order[0]),b=d.box.get(d.order[1]),own=d.box.get(d.sg);
   d.gap=d.vertical?b.y-a.y-a.h:b.x-a.x-a.w;
   d.grabX=d.x0-r.left-own.x;
-  d.layer=node(document.body,"need-order-layer");
+  // Read the source before adding the preview to the page.
+  const cs=getComputedStyle(src.querySelector(editor));
+  const textStyle={fontSize:cs.fontSize,color:cs.color,lineHeight:cs.lineHeight};
+  d.layer=document.createElement("div");d.layer.className="need-order-layer";
   d.layer.setAttribute("aria-hidden","true");d.layer.inert=true;
   d.slot=node(d.layer,"need-order-slot");d.ghost=node(d.layer,"need-order-float");
   d.slot.style.width=own.w+"px";d.slot.style.height=own.h+"px";
@@ -5678,25 +5704,52 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   for(const n of d.ghost.querySelectorAll("[contenteditable],[id],[tabindex]")){
    n.removeAttribute("contenteditable");n.removeAttribute("id");n.removeAttribute("tabindex");
   }
-  const cs=getComputedStyle(src.querySelector(editor)),ed=d.ghost.querySelector(editor);
-  Object.assign(ed.style,{fontSize:cs.fontSize,color:cs.color,lineHeight:cs.lineHeight});
+  Object.assign(d.ghost.querySelector(editor).style,textStyle);
+  if(d.desktop)d.ghost.classList.add("order-mouse");
   if(d.vertical){
    d.ghost.classList.add("order-compact");
    d.ghost.style.setProperty("--order-lines",d.lines);
    if(src.classList.contains("fneed-seg"))d.ghost.classList.add("f-need3");
    d.ghost.style.height=own.h+"px";
-   const origin=rect(d.ghost).top,grip=rect(d.ghost.querySelector(".need-order-handle"));
-   d.grabY=grip.top-origin+(d.y0-source.top)*grip.height/source.height;
-   d.titleBottom=rect(d.ghost.querySelector(".need-order-title")).bottom-origin;
   }
+  document.body.append(d.layer);
+  if(d.vertical||d.desktop){
+   const origin=rect(d.ghost),grip=rect(d.ghost.querySelector(".need-order-handle"));
+   d.grabY=grip.top-origin.top+(d.y0-source.top)*grip.height/source.height;
+   d.titleBottom=rect(d.ghost.querySelector(".need-order-title")).bottom-origin.top;
+   if(d.desktop){
+    // The table scales the preview. Scale about the pointer, never the centre of a long note.
+    d.offsetX=source.left-r.left-own.x-(grip.left-origin.left);
+    if(!d.vertical){
+     d.ghost.style.transformOrigin=(d.grabX-d.offsetX)+"px "+d.grabY+"px";
+     d.gripOffset=d.y0-source.top;
+     d.wrap=scope.closest(".needexp-wrap");
+    }
+   }
+  }
+  if(d.desktop)scope.classList.add("order-mouse");
   scope.classList.add("order-dragging");src.classList.add("order-lifted");
   for(const [sg,el] of section)if(sg!==d.sg)el.classList.add("order-shift");
  }
  // Use the untouched grid coordinates, never the moving boxes, to decide the drop.
  function draw(d,scroll){
   if(!scope.isConnected){stop();return;}
-  const p=rect(pane),top=p.top+d.reserved,bottom=p.top+pane.clientHeight,r=rect(scope);
-  const inside=d.x>=Math.max(p.left,r.left-12)&&d.x<=Math.min(p.right,r.right+12)&&d.y>=top&&d.y<=bottom;
+  // A mouse drag only moves the preview and neighbouring sections. Reuse geometry until
+  // scrolling or the final hit test. The pinned heading and scrollbar are never drop zones.
+  if(!d.geometry){
+   const p=rect(pane),r=rect(scope),bounds=d.wrap?rect(d.wrap):null;
+   const top=p.top+d.reserved,bottom=p.top+pane.clientHeight;
+   if(bounds && (bounds.bottom<=top || bounds.top>=bottom)){
+    blocked=true;stop();return;
+   }
+   d.geometry={p,r,top,bottom,bounds,right:p.left+pane.clientWidth,gripTop:bounds?rect(d.btn).top:0};
+  }
+  const {p,r:area,top,bottom,bounds,right}=d.geometry;
+  const r=d.vertical?DOMRect.fromRect(area):area;
+  if(!d.desktop)d.geometry=null;
+  const inside=bounds ? d.x>=Math.max(p.left,bounds.left) && d.x<Math.min(right,bounds.right) &&
+       d.y>=Math.max(top,bounds.top) && d.y<Math.min(bottom,bounds.bottom) :
+       d.x>=Math.max(p.left,r.left-12)&&d.x<=Math.min(p.right,r.right+12)&&d.y>=top&&d.y<=bottom;
   if(d.vertical){r.y+=d.inset;r.height=d.total;}
   let scrolled=false;
   if(scroll&&inside&&d.vertical){
@@ -5707,11 +5760,12 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     const before=pane.scrollTop;
     if(delta)pane.scrollTop=before+delta;
     scrolled=pane.scrollTop!==before;
+    if(scrolled)d.geometry=null;
     r.y-=pane.scrollTop-before;
    }
   }
   let target=-1,best=Infinity;
-  if(inside && (d.vertical || (d.y>=r.top-12 && d.y<=r.bottom+12))){
+  if(inside && (d.vertical || bounds || (d.y>=r.top-12 && d.y<=r.bottom+12))){
    const position=d.vertical?d.y-r.top:d.x-r.left;
    d.order.forEach((key,i)=>{
     const b=d.box.get(key),start=d.vertical?b.y:b.x,length=d.vertical?b.h:b.w;
@@ -5720,7 +5774,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    });
   }
   if(d.target!==target){
-   if(d.vertical)d.slot.hidden=target<0;
+   if(d.vertical||d.desktop)d.slot.hidden=target<0;
    d.target=target;d.next=move(d.order,d.sg,target);
    let cursor=0;
    for(const key of d.next){
@@ -5735,7 +5789,13 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   d.slot.style.transform="translate("+x+"px,"+y+"px)";
   if(d.vertical){
    const posY=clamp(d.y-d.grabY,top+1,bottom-d.titleBottom-1);
-   d.ghost.style.translate=r.left+"px "+posY+"px";
+   d.ghost.style.translate=(r.left+(d.offsetX||0))+"px "+posY+"px";
+  }else if(d.desktop){
+   const left=clamp(d.x-d.grabX,r.left-2,r.right-own.w+2);
+   const posY=clamp(d.geometry.gripTop+d.gripOffset-d.grabY,top,bottom-d.titleBottom-1);
+   // The grid row stretches to its tallest column. The floating copy sizes to its own text.
+   d.ghost.style.maxHeight=Math.max(0,Math.min(Math.max(74,(bottom-top)*.72),bottom-posY))+"px";
+   d.ghost.style.transform="translate("+(left+d.offsetX)+"px,"+posY+"px) scale(.98)";
   }else{
    const h=Math.min(own.h+12,Math.max(74,(bottom-top)*.72));
    d.ghost.style.height=h+"px";
@@ -5777,9 +5837,9 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    blocked=!!cardMenu && btn.getAttribute("aria-expanded")==="true";
    begin(btn);
    if(cardMenu||matchMedia("(max-width:860px)").matches)btn.classList.add("order-pressed");
-   drag={id:e.pointerId,btn,sg,x0:e.clientX,y0:e.clientY,frame:0,touch:e.pointerType==="touch"};
+   drag={id:e.pointerId,btn,sg,x0:e.clientX,y0:e.clientY,frame:0,touch:e.pointerType==="touch",mouse:e.pointerType==="mouse"};
    btn.setPointerCapture(e.pointerId);
-   pane.addEventListener("scroll",schedule,{passive:true,signal:events.signal});
+   pane.addEventListener("scroll",()=>{if(drag)drag.geometry=null;schedule();},{passive:true,signal:events.signal});
    btn.addEventListener("touchmove",ev=>{
     if(ev.touches.length>1){blocked=true;stop();}
     else if(drag?.layer && ev.cancelable)ev.preventDefault();
@@ -5792,12 +5852,16 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     if(Math.hypot(drag.x0-drag.x,drag.y0-drag.y)<5)return;
     liftSection(drag);
    }
-   e.preventDefault();schedule();
+   e.preventDefault();
+   if(drag?.desktop){
+    draw(drag,false);
+    if(drag?.vertical && drag.geometry && edgeVelocity(drag.y,drag.geometry.top,drag.geometry.bottom))schedule();
+   }else schedule();
   };
   btn.onpointerup=e=>{
    if(drag?.id!==e.pointerId)return;
    const d=drag;blocked=blocked||!!d.layer;
-   if(d.layer){d.x=e.clientX;d.y=e.clientY;draw(d,false);}
+   if(d.layer){d.geometry=null;d.x=e.clientX;d.y=e.clientY;draw(d,false);if(drag!==d)return;}
    stop();
    if(d.layer&&d.target>=0){
     apply(d.next,btn,false);
@@ -5889,7 +5953,12 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   document.body.appendChild(menu);btn.setAttribute("aria-expanded","true");
   const r=btn.getBoundingClientRect(),mr=menu.getBoundingClientRect();
   menu.style.left=Math.max(8,Math.min(r.left,window.innerWidth-mr.width-8))+"px";
-  menu.style.top=Math.max(8,Math.min(r.bottom+4,window.innerHeight-mr.height-8))+"px";
+  // Leave the trigger reachable for a second click, even with long custom labels.
+  const below=innerHeight-r.bottom-14,above=r.top-14;
+  const flip=mr.height>below && above>below;
+  const room=Math.max(0,flip?above:below);
+  if(mr.height>room)menu.style.maxHeight=room+"px";
+  menu.style.top=(flip?r.top-6-Math.min(mr.height,room):r.bottom+6)+"px";
   disposeMenuHints=bindChoiceHints(menu);
   outsideHandler=e=>{if(menu&&!menu.contains(e.target)&&e.target!==btn&&!btn.contains(e.target))cleanup();};
   document.addEventListener("pointerdown",outsideHandler,true);
