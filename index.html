@@ -1897,12 +1897,14 @@
 .need-order-handle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:26px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--text-faint);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .need-order-handle:hover,.need-order-handle:focus-visible{color:var(--accent-deep);background:var(--surface-2);outline:2px solid var(--accent);outline-offset:1px}
 .need-order-handle:active{cursor:grabbing}
+.need-order-handle,.need-order-mini .mini-grip{-webkit-tap-highlight-color:transparent;touch-action:none;}
+.need-order-handle:not(:focus-visible),.need-order-mini .mini-grip:not(:focus-visible){outline:none;box-shadow:none;background:transparent;}
 /* In the expanded table only, leave a quiet slot and lift the whole section. */
 .nseg-grid .need-order-handle{position:relative;outline:none;box-shadow:none;color:var(--ink-soft);-webkit-tap-highlight-color:transparent;}
 .nseg-grid .need-order-handle::after{content:"";position:absolute;inset:-5px -2px;}
 .nseg-grid .need-order-handle:hover{background:color-mix(in srgb,var(--accent) 7%,transparent);color:var(--accent-deep);}
 .nseg-grid .need-order-handle:focus-visible,.need-order-mini button:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
-body.need-order-grab,body.need-order-grab *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important;}
+.order-dragging,.order-dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important;}
 .nseg-grid.order-dragging{overflow-anchor:none;}
 .nseg-grid .order-lifted{opacity:0;}
 .nseg-grid .order-shift,.need-order-mini .mini-shift{transition:transform .18s cubic-bezier(.2,.7,.3,1);}
@@ -1915,7 +1917,8 @@ body.need-order-grab,body.need-order-grab *{cursor:grabbing!important;user-selec
 .need-order-float .need-order-handle{color:var(--accent);outline:0;background:none;}
 .need-order-float .nseg-ed{min-height:0;padding:9px 10px;background:var(--surface-1);border:0;box-shadow:none;white-space:pre-wrap;font-weight:400;}
 .need-order-mini{position:fixed;inset:0;margin:auto;padding:16px;box-sizing:border-box;width:min(352px,100vw - 24px);max-width:none;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;border-radius:19px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 18px 45px #10203230;font:500 14px/1.45 "Noto Sans TC","Microsoft JhengHei",sans-serif;}
-.need-order-mini::backdrop{background:#091a2e38;}
+.need-order-shade{position:fixed;inset:0;z-index:20000;background:#091a2e38;overscroll-behavior:contain;overflow:hidden;}
+.need-order-shade>.need-order-mini{z-index:1;}
 .need-order-mini h3{margin:0;font-size:17px;font-weight:700;}
 .need-order-mini p{font-size:13px;color:var(--ink-soft);margin:5px 0 13px;}
 .need-order-mini button{margin:0;appearance:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font:inherit;background:transparent;border:0;color:inherit;border-radius:9px;width:32px;height:36px;flex:none;padding:0;touch-action:manipulation;}
@@ -3321,6 +3324,14 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
     at=nextEditTime(state,at);
     return {...row,priorityMark:write(row.priorityMark,value,actor,at),$alive:write(row.$alive,true,actor,at)};
   }
+  function captureNeedOrder(state,id,value,actor,at,seen){
+    // Compare clocks after the same legacy conversion as the full merge.
+    const normalize=record=>normalizeLegacy({records:{[id]:record},prefs:{}}).records[id];
+    const row=normalize(state.records[id]);
+    if(!seen||!equal(row,normalize(seen)))return null;
+    at=nextEditTime(state,at);
+    return {...row,needOrder:write(row.needOrder,value,actor,at),$alive:write(row.$alive,true,actor,at)};
+  }
   function capturePreference(state,key,value,actor){
     const prior=state.prefs[key];
     if(prior&&preferenceEqual(key,chosen(prior),value))return state;
@@ -3438,7 +3449,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
     return s;
   }
   const newId=()=>globalThis.crypto?.randomUUID?.() || ("id-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));
-  return {newId,clone,flat,stable,equal,needsSourceCheckpoint,preferenceEqual,needOrder,normalizeBackup,record,categories,settings,empty,fromView,fromLegacy,merge,project,capture,captureMark,captureSort,capturePreference,autoLatest,conflicts,resolve,restore,importMerge,validateState,epochCmp,optionAliasKey};
+  return {newId,clone,flat,stable,equal,needsSourceCheckpoint,preferenceEqual,needOrder,normalizeBackup,record,categories,settings,empty,fromView,fromLegacy,merge,project,capture,captureMark,captureNeedOrder,captureSort,capturePreference,autoLatest,conflicts,resolve,restore,importMerge,validateState,epochCmp,optionAliasKey};
 });
 
 </script>
@@ -3615,7 +3626,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AK";
+const APP_VERSION = "2026.12.14AL";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -3875,8 +3886,11 @@ function loadItems(){
 
 let _saveFailAt = 0;
 function saveItems(){
+  return saveCustomerItems(window._persistData);
+}
+function saveCustomerItems(persist){
   if (window._storageCorrupt) return false;
-  if (window._persistData && !window._persistData()) return false;
+  if (persist && !persist()) return false;
   if (!storageOK) return false;
   try { localStorage.setItem(STORE_KEY, JSON.stringify(items)); return true; }
   catch (e) {
@@ -5381,12 +5395,13 @@ function commitNeedOrder(id,order){
  if(JSON.stringify(needOrder(it))===JSON.stringify(next))return true;
  const previous=it.needOrder,previousTime=it.updatedAt;
  it.needOrder=next;it.updatedAt=Date.now();
- if(saveItems()===false){
+ if(saveCustomerItems(()=>persistNeedOrder(it,previous))===false){
+  toast("排序未儲存，請稍後再試");
   if(previous===undefined)delete it.needOrder;else it.needOrder=previous;
   if(previousTime===undefined)delete it.updatedAt;else it.updatedAt=previousTime;
   return false;
  }
- onLocalChange("data");refreshNeedSummary(it, true);return true;
+ window.scheduleSync?.();refreshNeedSummary(it, true);return true;
 }
 // Both views insert a lifted section at the drop point. Keep each view's tap menu.
 function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu){
@@ -5406,13 +5421,13 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   if(tag==="button")el.type="button";
   parent.append(el);return el;
  }
- function apply(order,btn){
+ function apply(order,btn,keyboard=true){
   if(!scope.isConnected)return;
   if(order && order.join()!==sequence().join()){
    const saved=writeOrder(order);refresh();
    if(saved===false)return;
   }
-  btn.focus({preventScroll:true});
+  if(keyboard)btn.focus({preventScroll:true});
  }
  let drag=null,dialog=null,events=null,blocked=false;
  function stop(){
@@ -5424,7 +5439,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    active.btn.classList.remove("order-pressed");
    if(active.btn.hasPointerCapture(active.id))active.btn.releasePointerCapture(active.id);
    if(active.layer){
-    active.layer.remove();document.body.classList.remove("need-order-grab");
+    active.layer.remove();
     scope.classList.remove("order-dragging","order-compact");
     for(const el of segments){
      el.classList.remove("order-lifted","order-shift");
@@ -5443,7 +5458,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     }
    }
   }
-  if(dialog){dialog.close();dialog.remove();dialog=null;}
+  if(dialog){const shade=dialog.closest(".need-order-shade");dialog.close();shade?.remove();dialog=null;}
   for(const btn of handles.values())btn.setAttribute("aria-expanded","false");
   needOrderBusy=false;
   if(closeNeedOrderUI===stop)closeNeedOrderUI=()=>{};
@@ -5466,7 +5481,9 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
  }
  function openMini(sg,btn){
   begin(btn);btn.setAttribute("aria-expanded","true");
-  const box=dialog=node(document.body,"need-order-mini","dialog");
+  const shade=node(document.body,"need-order-shade");
+  const box=dialog=node(shade,"need-order-mini","dialog");
+  box.setAttribute("aria-modal","true");
   box.setAttribute("aria-label","調整順序");
   node(box,"","h3","調整順序");
   node(box,"","p","拖曳整列或按箭頭，調整三段的顯示順序。");
@@ -5476,7 +5493,18 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   list.addEventListener("touchmove",e=>{
    if(lift && e.touches.length===1 && e.cancelable)e.preventDefault();
   },{passive:false});
-  const cancel=()=>{stop();btn.focus({preventScroll:true});};
+  const cancel=e=>{stop();if(!e?.detail)btn.focus({preventScroll:true});};
+  function abortRow(){
+   if(!lift)return;
+   const handle=rows.get(active),id=lift.id;
+   lift=null;
+   if(handle.hasPointerCapture(id))handle.releasePointerCapture(id);
+   settle(order);
+  }
+  window.addEventListener("blur",abortRow,{signal:events.signal});
+  window.addEventListener("pointerdown",e=>{
+   if(lift && e.pointerId!==lift.id)abortRow();
+  },{capture:true,signal:events.signal});
   function layout(){
    for(const [i,key] of order.entries()){
     const row=rows.get(key);
@@ -5487,16 +5515,32 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     if(list.children[i]!==row)list.insertBefore(row,list.children[i]||null);
    }
   }
+  // Animate from the positions actually on screen, even after reversing mid-drag.
+  function settle(next){
+   const animate=!matchMedia("(prefers-reduced-motion:reduce)").matches;
+   const prior=animate ? [...rows.values()].map(row=>[row,rect(row).top]) : [];
+   order=next;layout();
+   if(!animate)return;
+   for(const [row] of prior)row.getAnimations().forEach(a=>a.cancel());
+   const shifts=prior.map(([row,y])=>[row,y-rect(row).top]);
+   for(const [row,dy] of shifts)if(Math.abs(dy)>.25)
+    row.animate([{transform:"translateY("+dy+"px)"},{transform:"none"}],{duration:125,easing:"ease-out"});
+  }
   function change(key,delta,focus){
    if(lift)return;
-   active=key;order=move(order,key,order.indexOf(key)+delta);layout();
+   active=key;settle(move(order,key,clamp(order.indexOf(key)+delta,0,2)));
    (focus.disabled?rows.get(key).querySelector(".mini-grip"):focus).focus({preventScroll:true});
   }
   function finish(e,commit){
    if(lift?.id!==e.pointerId)return;
    const b=rect(list);
-   if(commit && e.clientX>=b.left && e.clientX<=b.right && e.clientY>=b.top && e.clientY<=b.bottom)order=lift.next;
-   lift=null;layout();
+   const inside=commit && e.clientX>=b.left && e.clientX<=b.right && e.clientY>=b.top && e.clientY<=b.bottom;
+   const next=inside && (lift.moving || Math.abs(e.clientY-lift.start)>=5)?miniTarget(e.clientY-lift.start+lift.offset):order;
+   lift=null;settle(next);
+  }
+  function miniTarget(dy){
+   const i=order.indexOf(active);
+   return move(order,active,clamp(i+Math.sign(dy)*Math.round(Math.abs(dy)/lift.step),0,order.length-1));
   }
   for(const key of order){
    const seg=section.get(key),title=seg.querySelector(".nseg-t").textContent.trim()||needDefTitle(key);
@@ -5518,42 +5562,56 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    };
    row.onpointerdown=e=>{
     if(!e.isPrimary||e.button!==0||lift||e.target.closest(".up,.down"))return;
-    e.preventDefault();active=key;layout();
-    lift={id:e.pointerId,start:e.clientY,step:rect(list.children[1]).top-rect(list.children[0]).top,next:order};
+    e.preventDefault();
+    const origin=rect(row).top;
+    for(const item of rows.values())item.getAnimations().forEach(a=>a.cancel());
+    active=key;layout();
+    const offset=origin-rect(row).top;
+    lift={id:e.pointerId,start:e.clientY,offset,step:rect(list.children[1]).top-rect(list.children[0]).top,next:order};
+    if(offset)row.style.transform="translateY("+offset+"px)";
     row.setPointerCapture(e.pointerId);
    };
    row.onpointermove=e=>{
     if(lift?.id!==e.pointerId)return;
-    const i=order.indexOf(key),step=lift.step,dy=e.clientY-lift.start;
-    lift.next=move(order,key,clamp(i+Math.round(dy/step),0,order.length-1));
+    const i=order.indexOf(key),step=lift.step,dy=e.clientY-lift.start+lift.offset;
+    if(!lift.moving){
+     lift.moving=true;
+     for(const [k,el] of rows)el.classList.add(k===key?"dragging":"mini-shift");
+    }
+    row.style.transform="translateY("+clamp(dy,-i*step-8,(2-i)*step+8)+"px)";
+    const next=miniTarget(dy);
+    if(next.indexOf(key)===lift.next.indexOf(key))return;
+    lift.next=next;
     order.forEach((k,j)=>{
-     const el=rows.get(k);
-     el.classList.add(k===key?"dragging":"mini-shift");
-     el.style.transform="translateY("+(k===key?clamp(dy,-i*step-8,(2-i)*step+8):(lift.next.indexOf(k)-j)*step)+"px)";
+     if(k!==key)rows.get(k).style.transform="translateY("+(next.indexOf(k)-j)*step+"px)";
     });
    };
    row.onpointerup=e=>finish(e,true);
    row.onpointercancel=row.onlostpointercapture=e=>finish(e,false);
   }
   node(footer,"cancel","button","取消").onclick=cancel;
-  node(footer,"done","button","完成").onclick=()=>{if(!lift){stop();apply(order,btn);}};
+  node(footer,"done","button","完成").onclick=e=>{if(!lift){stop();apply(order,btn,!e.detail);}};
   box.oncancel=e=>{e.preventDefault();cancel();};
-  box.onclick=e=>{
-   if(e.target!==box)return;
-   const b=rect(box);
-   if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)cancel();
-  };
+  shade.onclick=e=>{if(e.target===shade)cancel(e);};
+  const blockBackground=e=>{if(e.target===shade)e.preventDefault();};
+  shade.addEventListener("wheel",blockBackground,{passive:false});
+  shade.addEventListener("touchmove",blockBackground,{passive:false});
+  // Contain focus without toggling inert on the entire customer table.
+  document.addEventListener("focusin",e=>{
+   if(dialog===box && !box.contains(e.target))rows.get(active).querySelector(".mini-grip").focus({preventScroll:true});
+  },{capture:true,signal:events.signal});
   box.onkeydown=e=>{
    if(e.key!=="Tab")return;
    const set=Array.from(box.querySelectorAll("button:enabled")),i=set.indexOf(document.activeElement);
    e.preventDefault();set[(i+(e.shiftKey?-1:1)+set.length)%set.length].focus();
   };
-  layout();box.showModal();rows.get(sg).querySelector(".mini-grip").focus({preventScroll:true});
+  layout();rows.get(sg).querySelector(".mini-grip").autofocus=true;
+  box.show();
  }
- function releaseFormEditor(d){
-  if(!scope.matches(".f-need3"))return;
+ function releaseNoteEditor(d){
+  if(!scope.matches(".f-need3,.nseg-grid"))return;
   const field=document.activeElement;
-  if(scope.contains(field) && field.matches(".fneed-t,.fneed-ed")){
+  if(scope.contains(field) && field.matches(".fneed-t,.fneed-ed,.nseg-ed[contenteditable=true],.nseg-t[contenteditable=true]")){
    // Finish native composition before collapsing any selection. Only ignore this field's blur.
    if(d.touch)d.keyboardWidth=innerWidth;
    d.releasing=field;
@@ -5568,7 +5626,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
  function liftSection(d){
   const src=section.get(d.sg),source=rect(d.btn),editor=".needexp-ed,.fneed-ed";
   // Capture the grip before committing an IME can scroll the form. Measure the preview after blur.
-  releaseFormEditor(d);
+  releaseNoteEditor(d);
   if(drag!==d)return;
   d.order=sequence();d.box=new Map();
   d.vertical=!!cardMenu || matchMedia("(max-width:860px)").matches;
@@ -5631,7 +5689,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    d.grabY=grip.top-origin+(d.y0-source.top)*grip.height/source.height;
    d.titleBottom=rect(d.ghost.querySelector(".need-order-title")).bottom-origin;
   }
-  document.body.classList.add("need-order-grab");scope.classList.add("order-dragging");src.classList.add("order-lifted");
+  scope.classList.add("order-dragging");src.classList.add("order-lifted");
   for(const [sg,el] of section)if(sg!==d.sg)el.classList.add("order-shift");
  }
  // Use the untouched grid coordinates, never the moving boxes, to decide the drop.
@@ -5703,6 +5761,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   btn.onclick=e=>{
    e.stopPropagation();
    if(blocked&&e.detail){blocked=false;return;}
+   if(cardMenu && btn.getAttribute("aria-expanded")==="true"){closeNeedOrderUI();return;}
    if(cardMenu)cardMenu(sg,btn);else openMini(sg,btn);
   };
   btn.onkeydown=e=>{
@@ -5712,7 +5771,11 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   };
   btn.onpointerdown=e=>{
    if(!e.isPrimary||e.button!==0||drag)return;
-   e.preventDefault();e.stopPropagation();blocked=false;begin(btn);
+   e.preventDefault();e.stopPropagation();
+   // Keep real keyboard navigation visible, never restore a pointer's focus ring.
+   if(scope.contains(document.activeElement) && document.activeElement.matches(".need-order-handle"))document.activeElement.blur();
+   blocked=!!cardMenu && btn.getAttribute("aria-expanded")==="true";
+   begin(btn);
    if(cardMenu||matchMedia("(max-width:860px)").matches)btn.classList.add("order-pressed");
    drag={id:e.pointerId,btn,sg,x0:e.clientX,y0:e.clientY,frame:0,touch:e.pointerType==="touch"};
    btn.setPointerCapture(e.pointerId);
@@ -5733,11 +5796,11 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   };
   btn.onpointerup=e=>{
    if(drag?.id!==e.pointerId)return;
-   const d=drag;blocked=!!d.layer;
+   const d=drag;blocked=blocked||!!d.layer;
    if(d.layer){d.x=e.clientX;d.y=e.clientY;draw(d,false);}
    stop();
    if(d.layer&&d.target>=0){
-    apply(d.next,btn);
+    apply(d.next,btn,false);
     // Restore the full notes before positioning the moved section. No scroll on cancel.
     if(d.vertical && scope.isConnected && sequence().join()!==d.order.join()){
      const p=rect(pane),top=p.top+d.reserved+6;
@@ -5762,7 +5825,10 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   const order=needOrder(it);
   if(segments.some((seg,i)=>+scope.children[i].dataset.needFontSeg!==order[i])){
    const positions=[];for(let node=scope.parentElement;node;node=node.parentElement)positions.push([node,node.scrollTop,node.scrollLeft]);
-   for(const sg of order)scope.appendChild(segments.find(el=>+el.dataset.needFontSeg===sg));
+   for(const [i,sg] of order.entries()){
+    const el=segments.find(node=>+node.dataset.needFontSeg===sg);
+    if(scope.children[i]!==el)scope.insertBefore(el,scope.children[i]);
+   }
    for(const [node,top,left] of positions){node.scrollTop=top;node.scrollLeft=left;}
   }
   for(const [sg,btn] of handles){
@@ -5771,7 +5837,10 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   }
  }
  function cleanup(){
-  if(menu){disposeMenuHints?.();disposeMenuHints=null;menu.remove();menu=null;}
+  if(menu){
+   scope.closest(".modal-body")?.removeEventListener("scroll",cleanup);
+   window.removeEventListener("resize",cleanup);
+   disposeMenuHints?.();disposeMenuHints=null;menu.remove();menu=null;}
   for(const btn of handles.values())btn.setAttribute("aria-expanded","false");
   if(escapeHandler)document.removeEventListener("keydown",escapeHandler,true);
   if(outsideHandler)document.removeEventListener("pointerdown",outsideHandler,true);
@@ -5785,12 +5854,12 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   };
   document.addEventListener("keydown",escapeHandler,true);
  }
- function swap(source,target){
+ function swap(source,target,keyboard){
   const it=readRecord();if(!it||source===target)return;
   const next=swappedNeedOrder(needOrder(it),source,target);
   const saved=writeOrder(next);refresh();
   if(saved===false)return;
-  handles.get(source).focus({preventScroll:true});
+  if(keyboard)handles.get(source).focus({preventScroll:true});
  }
  function openMenu(sg,btn){
   if(menu){cleanup();return;}
@@ -5808,7 +5877,7 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
    titleText.textContent=targetTitle;
    title.append("「",titleText,"」");
    option.append("與 ",position," ",title," 交換");
-   option.onclick=e=>{e.stopPropagation();cleanup();swap(sg,target);};
+   option.onclick=e=>{e.stopPropagation();cleanup();swap(sg,target,!e.detail);};
    option.onkeydown=e=>{
     if(e.key==="ArrowDown"||e.key==="ArrowUp"){
      e.preventDefault();const choices=Array.from(menu.children),i=choices.indexOf(option);
@@ -5825,6 +5894,8 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   outsideHandler=e=>{if(menu&&!menu.contains(e.target)&&e.target!==btn&&!btn.contains(e.target))cleanup();};
   document.addEventListener("pointerdown",outsideHandler,true);
   menu.firstElementChild.focus({preventScroll:true});
+  scope.closest(".modal-body")?.addEventListener("scroll",cleanup,{passive:true});
+  window.addEventListener("resize",cleanup);
  }
  for(const seg of segments){
   const sg=+seg.dataset.needFontSeg,head=seg.querySelector(".nseg-head,.dtl-need-head");
@@ -13796,6 +13867,35 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nex
   }
 }
 // A tap changes one field. Remote changes, restores and retries still use the full merge.
+function persistNeedOrder(item,previousOrder){
+  const fallback=()=>storeCurrentState();
+  if(applyingDataState||!storageOK||window._storageCorrupt||window._saveError||
+     window._pendingMerge||needsDataPaint||autoApplyBusy)return fallback();
+  try{
+    const id=item.id,raw=localStorage.getItem(DATA_V6_KEY),rec=dataState.records[id];
+    const previous=savedDataView.items.find(row=>row.id===id);
+    if(!previous||!rec||raw!==JSON.stringify(dataState)||
+       !DataCore.equal(dataState.epoch,savedViewState.epoch)||
+       rec.$alive.choices.some(c=>c.value!==true)||rec.needOrder?.choices.length>1||
+       !DataCore.equal(needOrder(previous),DataCore.needOrder(previousOrder))||
+       fieldsChanged(historyFields(previous),historyFields(item)).some(k=>k!=="needOrder"))return fallback();
+    const updated=DataCore.captureNeedOrder(dataState,id,item.needOrder,editActor,item.updatedAt,savedViewState.records[id]);
+    if(!updated)return fallback();
+    const next={...dataState,records:{...dataState.records,[id]:updated}};
+    const row={...previous,needOrder:item.needOrder.slice(),updatedAt:item.updatedAt};
+    const scope=record=>({...dataState,records:{[id]:record},prefs:{}});
+    const event=customerHistoryChange({items:[previous]},{items:[row]},scope(rec),scope(updated));
+    if(localStorage.getItem(DATA_V6_KEY)!==raw)return fallback();
+    writeCustomerHistoryState(dataState,next,event);
+    dataState=next;
+    savedViewState={...savedViewState,records:{...savedViewState.records,[id]:updated}};
+    savedDataView={...savedDataView,items:savedDataView.items.map(saved=>saved.id===id?row:saved)};
+    if(event)queueMicrotask(()=>window.customerHistoryUI?.refresh(dataState));
+    return true;
+  }catch(error){
+    window._saveError=true;updateDataNotice();return false;
+  }
+}
 function persistMarkToggle(edit,guard){
   const mergeAndSave=()=>storeCurrentState(null,{},edit,guard);
   if(applyingDataState||!storageOK||window._storageCorrupt||window._saveError||
