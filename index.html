@@ -1938,8 +1938,61 @@ body.need-order-grab,body.need-order-grab *{cursor:grabbing!important;user-selec
  .need-order-mini .mini-footer button{flex:1;}
 }
 @media(prefers-reduced-motion:reduce){.nseg-grid .order-shift,.need-order-mini .mini-shift{transition:none;}}
-.need-order-source{opacity:.62}
-.need-order-target{outline:2px dashed var(--accent);outline-offset:4px;border-radius:10px}
+/* Keep three actual lines inside the border, including at a custom font size. */
+@media(max-width:860px){
+ #tableWrap .nseg-grid .nseg-ed{min-height:max(104px,calc(3lh + 26px));}
+}
+.dtl-notes .needexp-ed{min-height:calc(3lh + 26px);}
+.f-need3 .fneed-ed{min-height:calc(3lh + 22px);}
+
+/* The list, empty slot and floating section use the very same two-line layout. */
+:is(.f-need3,.dtl-notes,.nseg-grid).order-compact{
+ min-height:var(--order-height);padding-top:var(--order-offset,0px);gap:7px;
+ align-content:start;justify-content:start;overflow-anchor:none;
+}
+.order-compact>[data-need-font-seg],.need-order-float.order-compact{
+ display:flex;flex-direction:column;gap:5px;min-width:0;flex:none;padding:6px 5px;
+}
+.order-compact .order-lifted{opacity:0;}
+.order-compact .order-shift{transition:transform .16s ease-out;}
+@media(prefers-reduced-motion:reduce){.order-compact .order-shift{transition:none;}}
+.need-order-float.order-compact{border:0;box-shadow:0 10px 26px #162f4f29,0 3px 7px #172c4514,0 0 0 1px #3c646d19;}
+#tableWrap tr.needexp .nseg-grid.order-compact .nseg-head,
+:is(#detailBody,#modalBg) .order-compact :is(.nseg-head,.dtl-need-head),
+.need-order-float.order-compact :is(.nseg-head,.dtl-need-head){
+ position:static;top:auto;padding:0;margin:0;background:none;flex-wrap:nowrap;min-width:0;
+}
+.order-compact :is(.nseg-head,.dtl-need-head)::before,
+.order-compact :is(.nseg-head,.dtl-need-head)::after{display:none;}
+.order-compact .need-order-title{min-width:0;}
+.order-compact .need-order-handle:focus-visible{box-shadow:none;outline:none;background:none;}
+.order-compact .dtl-h{min-width:0;white-space:nowrap;overflow:hidden;}
+.order-compact .fneed-head .fneed-t{min-width:0;flex:1;width:0;}
+.order-compact .nseg-btns{pointer-events:none;}
+.order-compact .nseg-head:has(> .nseg-btns > .nseg-tbtn)>.nseg-btns{flex:none;}
+@media(max-width:360px){.order-compact .nseg-hbtn{padding-inline:5px;}}
+/* The source content stays in its editor. Clamping never modifies the saved markup. */
+:is(#tableWrap,#detailBody,#modalBg,body) .order-compact :is(.needexp-ed,.fneed-ed){
+ flex:none;min-height:0;height:calc(2lh + 14px);padding:6px 10px;line-height:1.62;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
+ overflow:clip;overflow-clip-margin:content-box;text-overflow:ellipsis;border:1px solid var(--line);outline:none;box-shadow:none;
+ caret-color:transparent;pointer-events:none;
+}
+.order-compact :is(.needexp-ed,.fneed-ed) :is(.nh,.need-h){font-size:1em;}
+.need-order-float.order-compact :is(.needexp-ed,.fneed-ed){background:var(--surface-1);}
+@media(max-height:655px){
+ :is(#tableWrap,#detailBody,#modalBg,body) .order-compact :is(.needexp-ed,.fneed-ed){line-height:1.36;}
+}
+/* Keep the grab point visible without drawing a pointer focus ring. */
+:is(.f-need3,.dtl-notes,.order-compact) .need-order-handle:not(:focus-visible),
+.order-compact .need-order-handle,.need-order-handle.order-pressed{
+ outline:none;box-shadow:none;border:none;background:transparent;
+}
+:is(.f-need3,.dtl-notes) .need-order-handle{position:relative;}
+:is(.f-need3,.dtl-notes) .need-order-handle::after{content:"";position:absolute;inset:-5px -2px;}
+@media(max-width:860px){
+ .nseg-grid .need-order-handle:not(:focus-visible),.nseg-grid .need-order-handle.order-pressed{outline:none;box-shadow:none;background:transparent;}
+}
 .need-order-menu{position:fixed;z-index:20000;min-width:172px;max-width:calc(100vw - 16px);padding:5px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #0002}
 .need-order-menu button{display:block;width:100%;border:0;background:transparent;color:inherit;text-align:left;font:inherit;font-size:.85rem;line-height:1.5;padding:10px 12px;border-radius:6px;cursor:pointer}
 .need-order-menu button:hover,.need-order-menu button:focus-visible{background:var(--surface-2);outline:2px solid var(--accent)}
@@ -3559,7 +3612,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AG";
+const APP_VERSION = "2026.12.14AH";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5332,9 +5385,9 @@ function commitNeedOrder(id,order){
  }
  onLocalChange("data");refreshNeedSummary(it, true);return true;
 }
-// Table sections use insertion. The card editor and its swap menu keep their own behavior.
-function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh){
- const pane=scope.closest(".tbody-wrap");
+// Both views insert a lifted section at the drop point. Keep each view's tap menu.
+function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu){
+ const pane=scope.closest(".tbody-wrap,.modal-body");
  const section=new Map(segments.map(el=>[+el.dataset.needFontSeg,el]));
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const rect=el=>el.getBoundingClientRect();
@@ -5365,13 +5418,20 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   const active=drag;drag=null;
   if(active){
    cancelAnimationFrame(active.frame);
+   active.btn.classList.remove("order-pressed");
    if(active.btn.hasPointerCapture(active.id))active.btn.releasePointerCapture(active.id);
    if(active.layer){
     active.layer.remove();document.body.classList.remove("need-order-grab");
-    scope.classList.remove("order-dragging");
+    scope.classList.remove("order-dragging","order-compact");
     for(const el of segments){
      el.classList.remove("order-lifted","order-shift");
      el.style.removeProperty("transform");
+    }
+    if(active.vertical){
+     scope.style.removeProperty("--order-height");
+     scope.style.removeProperty("--order-offset");
+     pane.scrollLeft=active.scrollX;pane.scrollTop=active.scroll;
+     pane.style.overflowAnchor=active.anchor;
     }
    }
   }
@@ -5479,34 +5539,53 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   layout();box.showModal();rows.get(sg).querySelector(".mini-grip").focus({preventScroll:true});
  }
  function liftSection(d){
-  const r=rect(scope),src=section.get(d.sg);
+  const src=section.get(d.sg),source=rect(d.btn);
   d.order=sequence();d.box=new Map();
+  d.vertical=!!cardMenu || matchMedia("(max-width:860px)").matches;
+  d.reserved=cardMenu?0:parseFloat(getComputedStyle(src.querySelector(".nseg-head")).top)||0;
+  if(d.vertical){
+   const start=rect(scope);
+   d.scroll=pane.scrollTop;d.scrollX=pane.scrollLeft;d.anchor=pane.style.overflowAnchor;
+   // Keep the surrounding records and the dialog at their original height.
+   pane.style.overflowAnchor="none";
+   scope.style.setProperty("--order-height",start.height+"px");
+   scope.classList.add("order-compact");
+   const p=rect(pane),first=rect(scope.firstElementChild),top=p.top+d.reserved+1,bottom=p.top+pane.clientHeight;
+   d.total=rect(scope.lastElementChild).bottom-first.top;
+   const anchor=source.top-(rect(d.btn).top-first.top);
+   const desired=clamp(anchor,top,bottom-d.total);
+   const offset=clamp(desired-first.top,0,start.height-d.total);
+   scope.style.setProperty("--order-offset",offset+"px");
+   pane.scrollTop+=rect(scope.firstElementChild).top-desired;
+  }
+  const r=rect(scope);
+  if(d.vertical){
+   d.inset=rect(scope.firstElementChild).top-r.top;
+   r.y+=d.inset;
+  }
   for(const [sg,el] of section){
    const b=rect(el);d.box.set(sg,{x:b.left-r.left,y:b.top-r.top,w:b.width,h:b.height});
   }
   const a=d.box.get(d.order[0]),b=d.box.get(d.order[1]),own=d.box.get(d.sg);
-  d.vertical=b.y>a.y+20;
   d.gap=d.vertical?b.y-a.y-a.h:b.x-a.x-a.w;
   d.grabX=d.x0-r.left-own.x;
-  d.reserved=parseFloat(getComputedStyle(src.querySelector(".nseg-head")).top)||0;
   d.layer=node(document.body,"need-order-layer");
   d.layer.setAttribute("aria-hidden","true");d.layer.inert=true;
   d.slot=node(d.layer,"need-order-slot");d.ghost=node(d.layer,"need-order-float");
   d.slot.style.width=own.w+"px";d.slot.style.height=own.h+"px";
-  d.ghost.style.width=own.w+16+"px";
+  d.ghost.style.width=own.w+(d.vertical?0:16)+"px";
   for(const child of src.children)d.ghost.append(child.cloneNode(true));
   for(const n of d.ghost.querySelectorAll("[contenteditable],[id],[tabindex]")){
    n.removeAttribute("contenteditable");n.removeAttribute("id");n.removeAttribute("tabindex");
   }
-  const cs=getComputedStyle(src.querySelector(".nseg-ed")),ed=d.ghost.querySelector(".nseg-ed");
+  const editor=".needexp-ed,.fneed-ed",cs=getComputedStyle(src.querySelector(editor)),ed=d.ghost.querySelector(editor);
   Object.assign(ed.style,{fontSize:cs.fontSize,color:cs.color,lineHeight:cs.lineHeight});
   if(d.vertical){
-   // Anchor the held point of the visible grip, even when the source is sticky.
-   const source=rect(d.btn);
-   Object.assign(d.ghost.style,{height:own.h+12+"px",transformOrigin:"50% 0",transform:"scale(.98)"});
+   d.ghost.classList.add("order-compact");
+   if(src.classList.contains("fneed-seg"))d.ghost.classList.add("f-need3");
+   d.ghost.style.height=own.h+"px";
    const origin=rect(d.ghost).top,grip=rect(d.ghost.querySelector(".need-order-handle"));
    d.grabY=grip.top-origin+(d.y0-source.top)*grip.height/source.height;
-   // Only the grip and title must stay visible. The layer clips the rest of a long note.
    d.titleBottom=rect(d.ghost.querySelector(".need-order-title")).bottom-origin;
   }
   document.body.classList.add("need-order-grab");scope.classList.add("order-dragging");src.classList.add("order-lifted");
@@ -5517,6 +5596,7 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   if(!scope.isConnected){stop();return;}
   const p=rect(pane),top=p.top+d.reserved,bottom=p.top+pane.clientHeight,r=rect(scope);
   const inside=d.x>=Math.max(p.left,r.left-12)&&d.x<=Math.min(p.right,r.right+12)&&d.y>=top&&d.y<=bottom;
+  if(d.vertical){r.y+=d.inset;r.height=d.total;}
   let scrolled=false;
   if(scroll&&inside&&d.vertical){
    const v=edgeVelocity(d.y,top,bottom);
@@ -5530,7 +5610,7 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
    }
   }
   let target=-1,best=Infinity;
-  if(inside && d.y>=r.top-12 && d.y<=r.bottom+12){
+  if(inside && (d.vertical || (d.y>=r.top-12 && d.y<=r.bottom+12))){
    const position=d.vertical?d.y-r.top:d.x-r.left;
    d.order.forEach((key,i)=>{
     const b=d.box.get(key),start=d.vertical?b.y:b.x,length=d.vertical?b.h:b.w;
@@ -5539,6 +5619,7 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
    });
   }
   if(d.target!==target){
+   if(d.vertical)d.slot.hidden=target<0;
    d.target=target;d.next=move(d.order,d.sg,target);
    let cursor=0;
    for(const key of d.next){
@@ -5553,7 +5634,7 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   d.slot.style.transform="translate("+x+"px,"+y+"px)";
   if(d.vertical){
    const posY=clamp(d.y-d.grabY,top+1,bottom-d.titleBottom-1);
-   d.ghost.style.translate=(r.left-8)+"px "+posY+"px";
+   d.ghost.style.translate=r.left+"px "+posY+"px";
   }else{
    const h=Math.min(own.h+12,Math.max(74,(bottom-top)*.72));
    d.ghost.style.height=h+"px";
@@ -5575,11 +5656,11 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
  }
  function schedule(){if(drag?.layer&&!drag.frame)drag.frame=requestAnimationFrame(redraw);}
  for(const [sg,btn] of handles){
-  btn.setAttribute("aria-haspopup","dialog");
+  btn.setAttribute("aria-haspopup",cardMenu?"menu":"dialog");
   btn.onclick=e=>{
    e.stopPropagation();
    if(blocked&&e.detail){blocked=false;return;}
-   openMini(sg,btn);
+   if(cardMenu)cardMenu(sg,btn);else openMini(sg,btn);
   };
   btn.onkeydown=e=>{
    if(!vector[e.key])return;
@@ -5589,6 +5670,7 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
   btn.onpointerdown=e=>{
    if(!e.isPrimary||e.button!==0||drag)return;
    e.preventDefault();e.stopPropagation();blocked=false;begin(btn);
+   if(cardMenu||matchMedia("(max-width:860px)").matches)btn.classList.add("order-pressed");
    drag={id:e.pointerId,btn,sg,x0:e.clientX,y0:e.clientY,frame:0};
    btn.setPointerCapture(e.pointerId);
    pane.addEventListener("scroll",schedule,{passive:true,signal:events.signal});
@@ -5611,7 +5693,15 @@ function initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh
    const d=drag;blocked=!!d.layer;
    if(d.layer){d.x=e.clientX;d.y=e.clientY;draw(d,false);}
    stop();
-   if(d.layer&&d.target>=0)apply(d.next,btn);
+   if(d.layer&&d.target>=0){
+    apply(d.next,btn);
+    // Restore the full notes before positioning the moved section. No scroll on cancel.
+    if(d.vertical && scope.isConnected && sequence().join()!==d.order.join()){
+     const p=rect(pane),top=p.top+d.reserved+6;
+     const dest=clamp(d.y-d.grabY,top,p.top+pane.clientHeight-92);
+     pane.scrollTop+=rect(section.get(sg)).top-dest;pane.scrollLeft=d.scrollX;
+    }
+   }
   };
   btn.onpointercancel=btn.onlostpointercapture=e=>{if(drag?.id===e.pointerId){blocked=true;stop();}};
  }
@@ -5622,8 +5712,8 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
  if(segments.length!==3)return;
  const handles=new Map();
  const tableNotes=scope.matches(".nseg-grid");
- const instruction=tableNotes?"拖曳整段調整順序，點一下開啟排序，或用方向鍵移動":"拖曳到另一欄交換；點一下選擇欄位；方向鍵可交換相鄰欄";
- let drag=null,menu=null,disposeMenuHints=null,suppressClick=false,escapeHandler=null,outsideHandler=null;
+ const instruction=tableNotes?"拖曳整段調整順序，點一下開啟排序，或用方向鍵移動":"拖曳整段調整順序，點一下選擇交換欄位，或用方向鍵移動";
+ let menu=null,disposeMenuHints=null,escapeHandler=null,outsideHandler=null;
  function refresh(){
   const it=readRecord();if(!it)return;
   const order=needOrder(it);
@@ -5637,63 +5727,7 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
    btn.setAttribute("aria-label",label);btn.title=label+"："+instruction;
   }
  }
- /* 拖曳自動捲動:把手是 touch-action:none,拖曳期間瀏覽器不會自己捲,
-    而目標判定又只靠 pointermove 的 elementFromPoint —— 內容一長,要交換的那段落在畫面外就永遠碰不到。
-    指標進入捲動容器上下(左右)EDGE 內就持續捲,越靠邊越快;每一幀重算指標下方的目標,
-    因為手指停在邊緣不動時不會有 pointermove,只靠事件會抓不到滑進來的段落。 */
- const EDGE=52,MAX_V=14;
- let autoRaf=0;
- function scrollerFor(axis){
-  const ov=axis==="y"?"overflowY":"overflowX",
-        size=axis==="y"?"scrollHeight":"scrollWidth",
-        client=axis==="y"?"clientHeight":"clientWidth";
-  for(let n=scope;n;n=n.parentElement){
-   try{ if(/(auto|scroll)/.test(getComputedStyle(n)[ov])&&n[size]-n[client]>1)return n; }catch(e){}
-  }
-  const de=document.scrollingElement||document.documentElement;
-  return de&&de[size]-de[client]>1?de:null;
- }
- function viewRect(el){
-  const de=document.scrollingElement||document.documentElement;
-  if(el===de||el===document.documentElement||el===document.body)
-   return {top:0,left:0,bottom:window.innerHeight,right:window.innerWidth};
-  const r=el.getBoundingClientRect();
-  return {top:r.top,left:r.left,bottom:r.bottom,right:r.right};
- }
- function edgeVelocity(pos,lo,hi){
-  if(pos<lo+EDGE)return -MAX_V*Math.min(1,(lo+EDGE-pos)/EDGE);
-  if(pos>hi-EDGE)return MAX_V*Math.min(1,(pos-(hi-EDGE))/EDGE);
-  return 0;
- }
- function hover(){
-  if(!drag)return;
-  const source=segments.find(el=>+el.dataset.needFontSeg===drag.sg);
-  const hit=document.elementFromPoint?document.elementFromPoint(drag.px,drag.py):null;
-  const target=hit&&hit.closest?hit.closest("[data-need-font-seg]"):null;
-  drag.target=segments.includes(target)&&target!==source?+target.dataset.needFontSeg:null;
-  segments.forEach(el=>el.classList.toggle("need-order-target",+el.dataset.needFontSeg===drag.target));
- }
- function autoTick(){
-  autoRaf=0;
-  if(!drag||!drag.moved)return;
-  for(const axis of ["y","x"]){                 // 垂直與水平各自找最近的捲動容器,不共用
-   const sc=scrollerFor(axis);if(!sc)continue;
-   const r=viewRect(sc);
-   const v=axis==="y"?edgeVelocity(drag.py,r.top,r.bottom):edgeVelocity(drag.px,r.left,r.right);
-   if(!v)continue;
-   const key=axis==="y"?"scrollTop":"scrollLeft",before=sc[key];
-   sc[key]=before+v;
-   if(sc[key]!==before)hover();
-  }
-  autoRaf=requestAnimationFrame(autoTick);
- }
- function startAutoScroll(){ if(!autoRaf)autoRaf=requestAnimationFrame(autoTick); }
- function stopAutoScroll(){ if(autoRaf){cancelAnimationFrame(autoRaf);autoRaf=0;} }
  function cleanup(){
-  stopAutoScroll();
-  const active=drag;drag=null;
-  if(active&&active.btn.hasPointerCapture(active.id))active.btn.releasePointerCapture(active.id);
-  segments.forEach(el=>el.classList.remove("need-order-source","need-order-target"));
   if(menu){disposeMenuHints?.();disposeMenuHints=null;menu.remove();menu=null;}
   for(const btn of handles.values())btn.setAttribute("aria-expanded","false");
   if(escapeHandler)document.removeEventListener("keydown",escapeHandler,true);
@@ -5704,7 +5738,7 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
  function begin(btn){
   closeNeedOrderUI();needOrderBusy=true;closeNeedOrderUI=cleanup;
   escapeHandler=e=>{
-   if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();suppressClick=!!drag;cleanup();btn.focus({preventScroll:true});}
+   if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();cleanup();btn.focus({preventScroll:true});}
   };
   document.addEventListener("keydown",escapeHandler,true);
  }
@@ -5760,38 +5794,8 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   }
   btn.dataset.orderSeg=sg;btn.setAttribute("aria-haspopup","menu");btn.setAttribute("aria-expanded","false");
   handles.set(sg,btn);
-  if(tableNotes)continue;
-  btn.onclick=e=>{e.stopPropagation();if(suppressClick){suppressClick=false;return;}openMenu(sg,btn);};
-  btn.onkeydown=e=>{
-   const delta=({ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1})[e.key];
-   if(!delta)return;
-   e.preventDefault();e.stopPropagation();cleanup();
-   const order=needOrder(readRecord()),target=order[order.indexOf(sg)+delta];
-   if(target)swap(sg,target);
-  };
-  btn.onpointerdown=e=>{
-   if(e.button!==0||!e.isPrimary)return;
-   e.preventDefault();e.stopPropagation();suppressClick=false;begin(btn);
-   drag={id:e.pointerId,btn,sg,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,moved:false,target:null};
-   btn.setPointerCapture(e.pointerId);
-  };
-  btn.onpointermove=e=>{
-   if(!drag||drag.id!==e.pointerId)return;
-   if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
-   drag.moved=true;e.preventDefault();seg.classList.add("need-order-source");
-   drag.px=e.clientX;drag.py=e.clientY;
-   hover();startAutoScroll();
-  };
-  btn.onpointerup=e=>{
-   if(!drag||drag.id!==e.pointerId)return;
-   const {moved,target}=drag;suppressClick=moved;cleanup();
-   if(moved&&target)swap(sg,target);
-   // preventDefault(pointerdown) 不阻止 click；由 click 開啟替代選單。
-  };
-  btn.onpointercancel=()=>{suppressClick=true;cleanup();};
-  btn.onlostpointercapture=()=>{if(drag){suppressClick=true;cleanup();}};
  }
- if(tableNotes)initTableNoteOrder(scope,segments,handles,readRecord,writeOrder,refresh);
+ initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,tableNotes?null:openMenu);
  refresh();
 }
 
