@@ -1090,6 +1090,7 @@
   #calBg.over-modal{background:rgba(255,255,255,.99);}
   [data-theme="dark"] #calBg.over-modal{background:rgba(6,10,13,.99);}
   .cal{background:var(--card);width:100%;max-width:420px;border-radius:26px;padding:20px 22px 22px;box-shadow:0 22px 60px rgba(22,34,42,.32);}
+  #calBg .cal{max-height:100%;overflow-y:auto;overscroll-behavior:contain;}
   .cal-fmt{display:flex;justify-content:flex-end;margin-bottom:2px;}
   .cal-fmt button{border:1px solid var(--line);background:var(--surface-1);color:var(--ink-soft);font-size:.82rem;font-weight:700;padding:8px 14px;border-radius:999px;cursor:pointer;}
   .cal-fmt button:active{background:var(--surface-2);}
@@ -1097,22 +1098,23 @@
   .cal-title{font-weight:800;font-size:1.35rem;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.02em;}
   .cal-nav{width:44px;height:44px;border-radius:14px;border:0;background:transparent;color:var(--ink-soft);font-size:1.5rem;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;}
   .cal-nav:active{background:var(--surface-1);}
-  .cal-week{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:6px;}
+  .cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:6px;}
   .cal-week span{text-align:center;font-size:.9rem;font-weight:600;color:var(--text-faint);padding:4px 0;}
   .cal-week span:first-child,.cal-week span:last-child{color:#C4737B;}
-  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px 4px;}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px 4px;}
+  .cal-grid .cal-day{width:100%;min-width:0;}
   .cal-day{aspect-ratio:1;min-height:44px;border:0;background:transparent;border-radius:50%;font-size:1.12rem;font-weight:600;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;line-height:1;padding:0;box-sizing:border-box;}
-  .cal-day .cal-dnum{display:block;line-height:1;transform:translateY(1.5px);}
+  .cal-day-face{width:100%;aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+  .cal-day .cal-dnum{line-height:1;text-box:trim-both cap alphabetic;}
   .cal-day.wkend{color:#C4737B;}
-  .cal-day.today{background:var(--accent);color:#fff;font-weight:700;}
-  /* 已選=實線內圈+淡底;TAB=虛線內縮(不外擴、不碰鄰格、跟已選好分辨) */
-  .cal-day.sel:not(.today){box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-tint);color:var(--accent-deep);}
-  .cal .cal-day:focus,.cal .cal-day:focus-visible{outline:2px dashed var(--accent-deep);outline-offset:-3px;box-shadow:none;background:var(--surface-2);z-index:2;}
-  .cal .cal-day.sel:not(.today):focus,.cal .cal-day.sel:not(.today):focus-visible{outline:2px dashed var(--accent-deep);outline-offset:-3px;box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-tint);}
-  /* 今天聚焦須覆寫上方 background:surface-2,否則白字疊淺底會「消失」 */
-  .cal .cal-day.today:focus,.cal .cal-day.today:focus-visible{outline:2px dashed #fff;outline-offset:-4px;box-shadow:0 0 0 2px var(--accent-deep);background:var(--accent);color:#fff;filter:brightness(1.08);}
-  .cal-day:active{background:var(--surface-2);}
-  .cal-day.today:active{background:var(--accent-deep);}
+  .cal-day.today .cal-day-face{background:var(--accent);color:#fff;font-weight:700;}
+  /* 選取狀態保留內圈，鍵盤另以內縮實線標示目前焦點。 */
+  .cal-day.sel:not(.today) .cal-day-face{box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-tint);color:var(--accent-deep);}
+  .cal .cal-day:focus{outline:none;box-shadow:none;}
+  .cal .cal-day:focus-visible .cal-day-face{outline:2px solid var(--accent-deep);outline-offset:-5px;}
+  .cal .cal-day.today:focus-visible .cal-day-face{outline-color:#fff;}
+  .cal-day:active .cal-day-face{background:var(--surface-2);}
+  .cal-day.today:active .cal-day-face{background:var(--accent-deep);}
   .cal-day.empty{visibility:hidden;cursor:default;}
   .cal-foot{display:flex;flex-direction:column;gap:10px;margin-top:18px;}
   .cal-fbtn{width:100%;padding:15px;border-radius:16px;font-weight:700;font-size:1.05rem;cursor:pointer;}
@@ -1122,10 +1124,11 @@
   .cal-fbtn.cal-cancel:active{background:var(--surface-1);}
   .cal-fbtn.cal-clear{background:transparent;border:1px solid var(--line);color:var(--ink-soft);}
   .cal-fbtn.cal-clear:active{background:var(--surface-1);}
-  .cal .cal-fbtn:focus,.cal .cal-fbtn:focus-visible{outline:2px dashed var(--accent-deep);outline-offset:3px;box-shadow:none;}
-  /* 藍底鈕:白+深墨雙環才夠對比(勿只用同色藍外框) */
-  .cal .cal-fbtn.cal-today:focus,.cal .cal-fbtn.cal-today:focus-visible{outline:none;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink);filter:brightness(1.08);}
-  .cal .cal-fmt button:focus,.cal .cal-fmt button:focus-visible,.cal .cal-nav:focus,.cal .cal-nav:focus-visible{outline:2px dashed var(--accent);outline-offset:2px;box-shadow:none;}
+  .cal :is(.cal-fbtn,.cal-nav,.cal-fmt button):focus-visible{outline:2px solid var(--accent-deep);outline-offset:-3px;box-shadow:none;}
+  .cal .cal-fbtn.cal-today:focus-visible{outline-color:#fff;}
+  @media(forced-colors:active){
+    .cal button:focus-visible,.cal .cal-day:focus-visible .cal-day-face{outline-color:Highlight;}
+  }
   .cal:focus,.cal:focus-visible{outline:none;}
   .toast{position:fixed;z-index:70;left:50%;bottom:calc(30px + var(--safe-bottom));transform:translate(-50%,16px);
     background:var(--ink);color:#fff;font-size:.9rem;font-weight:600;padding:11px 18px;border-radius:14px;
@@ -3673,7 +3676,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AV";
+const APP_VERSION = "2026.12.14AW";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11130,7 +11133,7 @@ catSelMenu.addEventListener("keydown",e=>{
       if (wd === 0 || wd === 6) c += " wkend";
       if (roc === today) c += " today";
       if (roc === sel) c += " sel";
-      h += '<button type="button" class="' + c + '" data-roc="' + roc + '"><span class="cal-dnum">' + dd + '</span></button>';
+      h += '<button type="button" class="' + c + '" data-roc="' + roc + '"><span class="cal-day-face"><span class="cal-dnum">' + dd + '</span></span></button>';
     }
     for (let i=first+days;i<42;i++) h += '<button type="button" class="cal-day empty" tabindex="-1"></button>';   // 補滿 6 行(42格):各月週數不同也維持同高,切月份時箭頭不移位、可連續點
     calGrid.innerHTML = h;
@@ -11144,6 +11147,7 @@ catSelMenu.addEventListener("keydown",e=>{
     render(); calBg.classList.add("open");
     const panel = calBg.querySelector(".cal");
     if (panel){
+      panel.scrollTop = 0;
       panel.setAttribute("tabindex", "-1");
       try { panel.focus({ preventScroll: true }); } catch (err){ try { panel.focus(); } catch (err2){} }
     }
