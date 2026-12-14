@@ -3707,7 +3707,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15B";
+const APP_VERSION = "2026.12.15C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8712,6 +8712,16 @@ function startTableChoice(panel,trigger,field,key){
   drawTableChoice(it);
   return true;
 }
+function focusTableChoice(panel){
+  if(!matchMedia("(pointer:fine)").matches){
+    panel.querySelector(".status-menu-head button")?.focus({preventScroll:true});
+    return;
+  }
+  const input=panel.querySelector("[data-choice-search]");
+  input.focus({preventScroll:true});
+  const end=input.value.length;
+  input.setSelectionRange(end,end);
+}
 function sizeTableChoice(panel){
   // Keep the search box steady as matches change. Leave space even for the first new option.
   positionTableOptionMenu();
@@ -8987,7 +8997,7 @@ function openCatMenu(trigger){
   if (window.refreshLed) window.refreshLed();
   sizeTableChoice(catmenu);
   catmenu.scrollTop=0;
-  if(matchMedia("(max-width:819px)").matches)catmenu.querySelector(".status-menu-head button")?.focus({preventScroll:true});
+  focusTableChoice(catmenu);
   setTimeout(()=>document.addEventListener("click", catMenuOutside), 0);
 }
 function catMenuOutside(e){ if (eventWithin(e,catmenu) || e.target.closest(".tcat-trigger")) return; closeCatMenu(); }
@@ -9043,7 +9053,7 @@ function openOptMenu(trigger){
   if (window.refreshLed) window.refreshLed();
   sizeTableChoice(toptmenu);
   toptmenu.scrollTop=0;
-  if(matchMedia("(max-width:819px)").matches)toptmenu.querySelector(".status-menu-head button")?.focus({preventScroll:true});
+  focusTableChoice(toptmenu);
   setTimeout(() => document.addEventListener("click", toptOutside), 0);
 }
 function positionTableOptionMenu(){
