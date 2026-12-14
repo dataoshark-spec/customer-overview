@@ -2003,6 +2003,36 @@
  :is(#tableWrap,#detailBody,#modalBg,body) .order-compact :is(.needexp-ed,.fneed-ed){line-height:var(--order-ime-line,1.36);}
 }
 .order-compact .fneed-ed div{min-height:1lh;}
+/* 只框住拖曳中讓位的兩段。框線不參與排版，保留浮動段、空位與握點尺寸。 */
+.order-dragging > .order-shift{
+ --note-frame:#a6b6b6;--note-paper:#f9fbfb;
+}
+[data-theme="dark"] .order-dragging > .order-shift{
+ --note-frame:#73868d;--note-paper:var(--surface-1);
+}
+.order-dragging.order-compact > .order-shift{
+ background:var(--card);border-radius:14px;box-shadow:inset 0 0 0 1px var(--note-frame);
+}
+:is(#tableWrap,#detailBody,#modalBg) .order-dragging > .order-shift > :is(.needexp-ed,.fneed-ed){
+ background:var(--note-paper);border-color:color-mix(in srgb,var(--line) 28%,transparent);
+}
+/* 橫排無內距。外框讓出標題的 6px 負邊距，兩欄之間仍保留 4px。 */
+#tableWrap .nseg-grid.order-dragging:not(.order-compact) > .order-shift{
+ position:relative;isolation:isolate;
+}
+#tableWrap .nseg-grid.order-dragging:not(.order-compact) > .order-shift::before{
+ content:"";position:absolute;inset:-6px -3px -3px;z-index:-1;pointer-events:none;
+ border:1px solid var(--note-frame);border-radius:14px;background:var(--card);
+}
+#tableWrap .nseg-grid.order-dragging:not(.order-compact) > .order-shift > .nseg-head{
+ background:var(--card);border-radius:14px 14px 0 0;
+}
+#tableWrap .nseg-grid.order-dragging:not(.order-compact) > .order-shift > .nseg-head::before{
+ /* 標題置頂後用相同上框遮住兩側直邊。--pin-bg 沿用瀏覽或編輯的展開底色。 */
+ content:"";position:absolute;inset:0 -3px;z-index:-1;pointer-events:none;
+ background:var(--card);border:1px solid var(--note-frame);border-bottom:none;border-radius:14px 14px 0 0;
+ box-shadow:0 0 0 12px var(--pin-bg);clip-path:inset(0 -1px);
+}
 /* Keep the grab point visible without drawing a pointer focus ring. */
 :is(.f-need3,.dtl-notes,.order-compact) .need-order-handle:not(:focus-visible),
 .order-compact .need-order-handle,.need-order-handle.order-pressed{
@@ -3640,7 +3670,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AN";
+const APP_VERSION = "2026.12.14AO";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
