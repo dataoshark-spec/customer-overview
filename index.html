@@ -1480,6 +1480,15 @@
   [data-theme="dark"] :is(.need-link,.need-link-chip):is(:hover,:focus-visible){color:#e3efff;background:var(--accent-tint-bd);}
   .need-link:empty,.need-link-chip:empty{display:none;}   /* 刪線分割時偶發空標籤殼 → 不顯示幽靈泡沫 */
   .need-del{text-decoration:line-through;text-decoration-thickness:1px;}   /* 細刪除線,劃在字的垂直中間 */
+  /* 連結兩側各 6px 內距及 1px 邊框。讓原生刪線多延伸半像素消除取整接縫，不改連結寬度。 */
+  :is(.need-del,s,strike,span[style*="line-through"]) :is(.need-link,.need-link-chip)::before,
+  :is(.need-del,s,strike,span[style*="line-through"]) :is(.need-link,.need-link-chip)::after{
+    content:"連" / "";color:transparent;forced-color-adjust:none;-webkit-text-fill-color:transparent;text-shadow:none;letter-spacing:calc(7.5px - 1em);word-spacing:0;pointer-events:none;
+  }
+  :is(.need-del,s,strike,span[style*="line-through"]) :is(.need-link,.need-link-chip)::before{margin-inline:-7px -.5px;position:relative;inset-inline-start:-.5px;}
+  :is(.need-del,s,strike,span[style*="line-through"]) :is(.need-link,.need-link-chip)::after{margin-inline-end:-7.5px;}
+  /* 收合摘要的 inline-block 連結需要自行畫線。 */
+  :is(.tneed,.ov-need-in) .need-del .need-link{text-decoration:line-through 1px;}
   .needexp-ed s,.needexp-ed strike{text-decoration-thickness:1px;}         /* execCommand 剛套上、尚未正規化前也維持細線 */
   .nseg-btns{display:inline-flex;align-items:center;gap:6px;flex:none;}    /* 刪線+標題群組:.nseg-head 是 space-between,不包起來兩顆會被撐開 */
   .needexp-view{user-select:text;-webkit-user-select:text;cursor:text;}
@@ -3631,7 +3640,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AM";
+const APP_VERSION = "2026.12.14AN";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
