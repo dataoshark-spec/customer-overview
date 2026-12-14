@@ -1973,10 +1973,10 @@ body.need-order-grab,body.need-order-grab *{cursor:grabbing!important;user-selec
 @media(max-width:360px){.order-compact .nseg-hbtn{padding-inline:5px;}}
 /* The source content stays in its editor. Clamping never modifies the saved markup. */
 :is(#tableWrap,#detailBody,#modalBg,body) .order-compact :is(.needexp-ed,.fneed-ed){
- /* A shared outer height with only two lines of each section’s own type visible. */
+ /* Reserve the unused fraction of a line below each preview. */
  flex:none;min-height:0;box-sizing:border-box;height:calc(var(--order-lines,2lh) + 14px);line-height:1.62;
- padding:6px 10px calc(6px + var(--order-lines,2lh) - 2lh);
- display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
+ padding:6px 10px calc(6px + var(--order-lines,2lh) - var(--order-rows,2) * 1lh);
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--order-rows,2);line-clamp:var(--order-rows,2);
  overflow:clip;overflow-clip-margin:content-box;text-overflow:ellipsis;border:1px solid var(--line);outline:none;box-shadow:none;
  caret-color:transparent;pointer-events:none;
 }
@@ -3615,7 +3615,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AI";
+const APP_VERSION = "2026.12.14AJ";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5434,6 +5434,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
      scope.style.removeProperty("--order-height");
      scope.style.removeProperty("--order-offset");
      scope.style.removeProperty("--order-lines");
+     for(const ed of active.editors)ed.style.removeProperty("--order-rows");
      pane.scrollLeft=active.scrollX;pane.scrollTop=active.scroll;
      pane.style.overflowAnchor=active.anchor;
     }
@@ -5555,8 +5556,12 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    scope.style.setProperty("--order-height",start.height+"px");
    scope.classList.add("order-compact");
    // Measure the current compact line heights once per lift, including blank and unsaved fields.
-   const maxLine=Math.max(...segments.map(el=>parseFloat(getComputedStyle(el.querySelector(editor)).lineHeight)));
-   d.lines=Math.ceil(2*maxLine)+"px";
+   d.editors=segments.map(el=>el.querySelector(editor));
+   const lineHeights=d.editors.map(el=>parseFloat(getComputedStyle(el).lineHeight));
+   const available=Math.ceil(2*Math.max(...lineHeights));
+   d.lines=available+"px";
+   // The floating preview clones the editor and inherits its own whole-line count.
+   d.editors.forEach((el,i)=>el.style.setProperty("--order-rows",Math.floor(available/lineHeights[i])));
    scope.style.setProperty("--order-lines",d.lines);
    const p=rect(pane),first=rect(scope.firstElementChild),top=p.top+d.reserved+1,bottom=p.top+pane.clientHeight;
    d.total=rect(scope.lastElementChild).bottom-first.top;
