@@ -854,12 +854,12 @@
   .dtl-empty rect{height:var(--dash-stroke,1px);y:calc((12px - var(--dash-stroke,1px))/2);}
   .dtl-empty-pair{white-space:nowrap;letter-spacing:normal;}
   .dtl-empty-pair .dtl-empty{margin-inline-start:calc(8px - .05em - var(--end-bearing,0px));vertical-align:var(--dash-rise,middle);}
-  /* 詳細檢視標題:客戶狀態小標(非襯線 accent pill)放在名字左邊 */
+  /* 卡片明細依序顯示客戶稱呼、查看與狀態。 */
   /* 明細與客戶表單自行處理左右滑關閉，避免同一手勢觸發瀏覽器上一頁。 */
   html:has(#detailBg.open, #modalBg.open){overscroll-behavior-x:contain;}
   #detailTitle{display:flex;align-items:center;gap:9px;min-width:0;overflow:hidden;}
   #detailBg .modal-head .x{position:relative;z-index:1;}
-  .dtl-status{flex:none;font-family:"Noto Sans TC",-apple-system,sans-serif;font-size:.8rem;font-weight:800;line-height:1.25;color:var(--accent-deep);background:var(--accent-tint);border:1px solid var(--accent-tint-bd);border-radius:7px;padding:2px 8px;}
+  .dtl-status{flex:none;max-width:40%;overflow-wrap:anywhere;font-family:"Noto Sans TC",-apple-system,sans-serif;font-size:.8rem;font-weight:800;line-height:1.25;color:var(--accent-deep);background:var(--accent-tint);border:1px solid var(--accent-tint-bd);border-radius:7px;padding:2px 8px;}
   #detailTitle .dtl-name-line{min-width:0;overflow-wrap:anywhere;}
   #detailTitle .dtl-view-label{color:var(--ink-soft);font:inherit;font-weight:400;white-space:nowrap;user-select:none;-webkit-user-select:none;}
   .dtl-meta{display:none;}
@@ -3672,7 +3672,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AR";
+const APP_VERSION = "2026.12.14AT";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11998,8 +11998,9 @@ document.fonts?.addEventListener("loadingdone",alignDetailDashes);
 function openDetail(id){
   closeNeedOrderUI();
   const d = items.find(x => x.id === id); if (!d) return;
-  const _stPill = d.status ? `<span class="dtl-status">${esc(statusDisplayName(d.status))}</span>` : "";   // 狀態小標放在名字前;無狀態則不顯示
-  document.getElementById("detailTitle").innerHTML = _stPill + `<span class="dtl-name-line"><span class="dtl-name">${esc(d.cust || "（未填稱呼）")}</span> <span class="dtl-view-label">查看</span></span>`;
+  const statusLabel = statusDisplayName(d.status);
+  document.getElementById("detailTitle").innerHTML = `<span class="dtl-name-line"><span class="dtl-name">${esc(d.cust || "（未填稱呼）")}</span> <span class="dtl-view-label">查看</span></span>` +
+    (statusLabel.trim() ? `<span class="dtl-status">${esc(statusLabel)}</span>` : "");
   // 小圖示(區段標題/格內)
   const IC_USER  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.6-3.4 4.3-5 7.5-5s5.9 1.6 7.5 5"/></svg>';
   const IC_HOME  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 12 4l8 7"/><path d="M6.5 10v9h11v-9"/></svg>';
