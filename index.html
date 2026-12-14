@@ -3707,7 +3707,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15A";
+const APP_VERSION = "2026.12.15B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8262,6 +8262,9 @@ tableWrap.addEventListener("keydown", e => {
     if (!e.repeat) picker.click();
     return;
   }
+  if(e.repeat && (e.key==="Enter"||e.key===" ") && e.target.closest(".topt-trigger[data-optkey],.tcat-trigger")){
+    e.preventDefault();return;
+  }
   const otrig = e.target.closest(".topt-trigger");
   if (otrig && (e.key === "Enter" || e.key === " ")){
     if (otrig.dataset.cal){ e.preventDefault(); openTableCal(otrig); return; }
@@ -8783,6 +8786,7 @@ function drawTableChoice(it){
     const v=d.query;
     if(!validateChoiceValue(d,v))return;
     if(!d.rows.has(v)){d.added.add(v);d.addRow(v);}
+    d.picked=v;
     if(!d.multi)d.values=[v];
     else if(!d.values.includes(v))d.values=[...d.values,v];
     d.input.value=d.multi?"":v;
@@ -8846,6 +8850,8 @@ function pickTableChoice(e){
   if(!d||!btn||!d.panel.contains(btn)||d.composing)return;
   if(d.panel.__lp&&e.type==="click"){d.panel.__lp=false;return;}
   const v=btn.dataset.key??btn.dataset.v;
+  if(v ? d.rows.get(v)?.btn!==btn : btn!==d.empty)return;
+  d.picked=v;
   d.cleared=!v;
   if(!v)d.values=[];
   else if(d.multi){
@@ -8858,6 +8864,11 @@ function pickTableChoice(e){
     d.panel.scrollTop=0;
   }
   refreshTableChoice(d);
+  // Only a first, explicit pick of an existing option in a previously empty cell commits.
+  // Clearing an existing cell in this draft must never change its confirmation rule.
+  if(!d.original.length && v && !d.added.has(v) && d.values.length===1 && d.values[0]===v){
+    saveTableChoice(d);
+  }
 }
 function validateChoiceValue(d,v){
   const limit=d.field==="cat"?100:2000;
@@ -8932,13 +8943,17 @@ function tableChoiceKey(e){
   if(!d||!d.panel.classList.contains("show")||document.querySelector("dialog[open],#tint-panel.table-tint")||statusColorDraft)return;
   if(e.isComposing||d.composing||e.keyCode===229){e.stopImmediatePropagation();return;}
   if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();dismissTablePicker();return;}
-  if(e.target===d.input&&e.key==="Enter"){
-    e.preventDefault();e.stopImmediatePropagation();
-    if(!d.multi&&!e.repeat)d.save.click();
-    return;
-  }
   const current=e.target.closest(".catmenu-opt,.cselect-opt");
   const outside=!d.panel.contains(e.target);
+  // Confirm a staged pick without firing its toggle twice. A newly navigated row
+  // still accepts Enter to pick it; Space always retains its original toggle.
+  const picked=d.picked!==undefined;
+  const sameRow=current && picked && (current.dataset.key??current.dataset.v)===d.picked;
+  if(e.key==="Enter" && (e.target===d.input || sameRow || (outside && picked))){
+    e.preventDefault();e.stopImmediatePropagation();
+    if(!e.repeat && (picked||!d.multi))saveTableChoice(d);
+    return;
+  }
   if(e.key==="ArrowDown"||e.key==="ArrowUp"||e.key==="F2"){
     const options=[...d.panel.querySelectorAll(".catmenu-opt,.cselect-opt,[data-use-new]")].filter(o=>o.getClientRects().length);
     if(!options.length)return;
