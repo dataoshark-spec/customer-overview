@@ -1973,7 +1973,9 @@ body.need-order-grab,body.need-order-grab *{cursor:grabbing!important;user-selec
 @media(max-width:360px){.order-compact .nseg-hbtn{padding-inline:5px;}}
 /* The source content stays in its editor. Clamping never modifies the saved markup. */
 :is(#tableWrap,#detailBody,#modalBg,body) .order-compact :is(.needexp-ed,.fneed-ed){
- flex:none;min-height:0;height:calc(2lh + 14px);padding:6px 10px;line-height:1.62;
+ /* A shared outer height with only two lines of each section’s own type visible. */
+ flex:none;min-height:0;box-sizing:border-box;height:calc(var(--order-lines,2lh) + 14px);line-height:1.62;
+ padding:6px 10px calc(6px + var(--order-lines,2lh) - 2lh);
  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
  overflow:clip;overflow-clip-margin:content-box;text-overflow:ellipsis;border:1px solid var(--line);outline:none;box-shadow:none;
  caret-color:transparent;pointer-events:none;
@@ -1982,6 +1984,7 @@ body.need-order-grab,body.need-order-grab *{cursor:grabbing!important;user-selec
 .need-order-float.order-compact :is(.needexp-ed,.fneed-ed){background:var(--surface-1);}
 @media(max-height:655px){
  :is(#tableWrap,#detailBody,#modalBg,body) .order-compact :is(.needexp-ed,.fneed-ed){line-height:1.36;}
+ .order-compact .fneed-ed div{min-height:1lh;}
 }
 /* Keep the grab point visible without drawing a pointer focus ring. */
 :is(.f-need3,.dtl-notes,.order-compact) .need-order-handle:not(:focus-visible),
@@ -3612,7 +3615,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AH";
+const APP_VERSION = "2026.12.14AI";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5430,6 +5433,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     if(active.vertical){
      scope.style.removeProperty("--order-height");
      scope.style.removeProperty("--order-offset");
+     scope.style.removeProperty("--order-lines");
      pane.scrollLeft=active.scrollX;pane.scrollTop=active.scroll;
      pane.style.overflowAnchor=active.anchor;
     }
@@ -5539,7 +5543,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   layout();box.showModal();rows.get(sg).querySelector(".mini-grip").focus({preventScroll:true});
  }
  function liftSection(d){
-  const src=section.get(d.sg),source=rect(d.btn);
+  const src=section.get(d.sg),source=rect(d.btn),editor=".needexp-ed,.fneed-ed";
   d.order=sequence();d.box=new Map();
   d.vertical=!!cardMenu || matchMedia("(max-width:860px)").matches;
   d.reserved=cardMenu?0:parseFloat(getComputedStyle(src.querySelector(".nseg-head")).top)||0;
@@ -5550,6 +5554,10 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    pane.style.overflowAnchor="none";
    scope.style.setProperty("--order-height",start.height+"px");
    scope.classList.add("order-compact");
+   // Measure the current compact line heights once per lift, including blank and unsaved fields.
+   const maxLine=Math.max(...segments.map(el=>parseFloat(getComputedStyle(el.querySelector(editor)).lineHeight)));
+   d.lines=Math.ceil(2*maxLine)+"px";
+   scope.style.setProperty("--order-lines",d.lines);
    const p=rect(pane),first=rect(scope.firstElementChild),top=p.top+d.reserved+1,bottom=p.top+pane.clientHeight;
    d.total=rect(scope.lastElementChild).bottom-first.top;
    const anchor=source.top-(rect(d.btn).top-first.top);
@@ -5578,10 +5586,11 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   for(const n of d.ghost.querySelectorAll("[contenteditable],[id],[tabindex]")){
    n.removeAttribute("contenteditable");n.removeAttribute("id");n.removeAttribute("tabindex");
   }
-  const editor=".needexp-ed,.fneed-ed",cs=getComputedStyle(src.querySelector(editor)),ed=d.ghost.querySelector(editor);
+  const cs=getComputedStyle(src.querySelector(editor)),ed=d.ghost.querySelector(editor);
   Object.assign(ed.style,{fontSize:cs.fontSize,color:cs.color,lineHeight:cs.lineHeight});
   if(d.vertical){
    d.ghost.classList.add("order-compact");
+   d.ghost.style.setProperty("--order-lines",d.lines);
    if(src.classList.contains("fneed-seg"))d.ghost.classList.add("f-need3");
    d.ghost.style.height=own.h+"px";
    const origin=rect(d.ghost).top,grip=rect(d.ghost.querySelector(".need-order-handle"));
