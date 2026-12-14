@@ -1974,7 +1974,7 @@ body.need-order-grab,body.need-order-grab *{cursor:grabbing!important;user-selec
 /* The source content stays in its editor. Clamping never modifies the saved markup. */
 :is(#tableWrap,#detailBody,#modalBg,body) .order-compact :is(.needexp-ed,.fneed-ed){
  /* Reserve the unused fraction of a line below each preview. */
- flex:none;min-height:0;box-sizing:border-box;height:calc(var(--order-lines,2lh) + 14px);line-height:1.62;
+ flex:none;min-height:0;box-sizing:border-box;height:calc(var(--order-lines,2lh) + 14px);line-height:var(--order-ime-line,1.62);
  padding:6px 10px calc(6px + var(--order-lines,2lh) - var(--order-rows,2) * 1lh);
  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--order-rows,2);line-clamp:var(--order-rows,2);
  overflow:clip;overflow-clip-margin:content-box;text-overflow:ellipsis;border:1px solid var(--line);outline:none;box-shadow:none;
@@ -1983,9 +1983,9 @@ body.need-order-grab,body.need-order-grab *{cursor:grabbing!important;user-selec
 .order-compact :is(.needexp-ed,.fneed-ed) :is(.nh,.need-h){font-size:1em;}
 .need-order-float.order-compact :is(.needexp-ed,.fneed-ed){background:var(--surface-1);}
 @media(max-height:655px){
- :is(#tableWrap,#detailBody,#modalBg,body) .order-compact :is(.needexp-ed,.fneed-ed){line-height:1.36;}
- .order-compact .fneed-ed div{min-height:1lh;}
+ :is(#tableWrap,#detailBody,#modalBg,body) .order-compact :is(.needexp-ed,.fneed-ed){line-height:var(--order-ime-line,1.36);}
 }
+.order-compact .fneed-ed div{min-height:1lh;}
 /* Keep the grab point visible without drawing a pointer focus ring. */
 :is(.f-need3,.dtl-notes,.order-compact) .need-order-handle:not(:focus-visible),
 .order-compact .need-order-handle,.need-order-handle.order-pressed{
@@ -3615,7 +3615,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AJ";
+const APP_VERSION = "2026.12.14AK";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5434,7 +5434,10 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
      scope.style.removeProperty("--order-height");
      scope.style.removeProperty("--order-offset");
      scope.style.removeProperty("--order-lines");
-     for(const ed of active.editors)ed.style.removeProperty("--order-rows");
+     for(const ed of active.editors){
+      ed.style.removeProperty("--order-rows");
+      if(active.keyboardWidth)ed.style.removeProperty("--order-ime-line");
+     }
      pane.scrollLeft=active.scrollX;pane.scrollTop=active.scroll;
      pane.style.overflowAnchor=active.anchor;
     }
@@ -5454,8 +5457,12 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    e.preventDefault();e.stopImmediatePropagation();blocked=!!drag;
    stop();btn.focus({preventScroll:true});
   },options);
-  window.addEventListener("blur",()=>{if(drag)stop();},options);
-  window.addEventListener("resize",()=>{if(drag)stop();},options);
+  window.addEventListener("blur",e=>{if(drag && e.target!==drag.releasing)stop();},options);
+  window.addEventListener("resize",()=>{
+   if(!drag)return;
+   if(drag.keyboardWidth===innerWidth){schedule();return;}
+   stop();
+  },options);
  }
  function openMini(sg,btn){
   begin(btn);btn.setAttribute("aria-expanded","true");
@@ -5543,8 +5550,26 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   };
   layout();box.showModal();rows.get(sg).querySelector(".mini-grip").focus({preventScroll:true});
  }
+ function releaseFormEditor(d){
+  if(!scope.matches(".f-need3"))return;
+  const field=document.activeElement;
+  if(scope.contains(field) && field.matches(".fneed-t,.fneed-ed")){
+   // Finish native composition before collapsing any selection. Only ignore this field's blur.
+   if(d.touch)d.keyboardWidth=innerWidth;
+   d.releasing=field;
+   try{field.blur();}finally{d.releasing=null;}
+   if(field.matches(".fneed-t") && field.selectionStart!==field.selectionEnd)
+    field.setSelectionRange(field.selectionEnd,field.selectionEnd);
+  }
+  const selection=window.getSelection();
+  if(selection && (scope.contains(selection.anchorNode)||scope.contains(selection.focusNode)))
+   selection.removeAllRanges();
+ }
  function liftSection(d){
   const src=section.get(d.sg),source=rect(d.btn),editor=".needexp-ed,.fneed-ed";
+  // Capture the grip before committing an IME can scroll the form. Measure the preview after blur.
+  releaseFormEditor(d);
+  if(drag!==d)return;
   d.order=sequence();d.box=new Map();
   d.vertical=!!cardMenu || matchMedia("(max-width:860px)").matches;
   d.reserved=cardMenu?0:parseFloat(getComputedStyle(src.querySelector(".nseg-head")).top)||0;
@@ -5561,7 +5586,11 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    const available=Math.ceil(2*Math.max(...lineHeights));
    d.lines=available+"px";
    // The floating preview clones the editor and inherits its own whole-line count.
-   d.editors.forEach((el,i)=>el.style.setProperty("--order-rows",Math.floor(available/lineHeights[i])));
+   d.editors.forEach((el,i)=>{
+    el.style.setProperty("--order-rows",Math.floor(available/lineHeights[i]));
+    // Keep the same preview when dismissing the keyboard crosses the short-screen breakpoint.
+    if(d.keyboardWidth)el.style.setProperty("--order-ime-line",lineHeights[i]+"px");
+   });
    scope.style.setProperty("--order-lines",d.lines);
    const p=rect(pane),first=rect(scope.firstElementChild),top=p.top+d.reserved+1,bottom=p.top+pane.clientHeight;
    d.total=rect(scope.lastElementChild).bottom-first.top;
@@ -5685,7 +5714,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    if(!e.isPrimary||e.button!==0||drag)return;
    e.preventDefault();e.stopPropagation();blocked=false;begin(btn);
    if(cardMenu||matchMedia("(max-width:860px)").matches)btn.classList.add("order-pressed");
-   drag={id:e.pointerId,btn,sg,x0:e.clientX,y0:e.clientY,frame:0};
+   drag={id:e.pointerId,btn,sg,x0:e.clientX,y0:e.clientY,frame:0,touch:e.pointerType==="touch"};
    btn.setPointerCapture(e.pointerId);
    pane.addEventListener("scroll",schedule,{passive:true,signal:events.signal});
    btn.addEventListener("touchmove",ev=>{
