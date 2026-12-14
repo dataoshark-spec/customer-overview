@@ -1925,6 +1925,7 @@
 .nseg-grid .order-shift,.need-order-mini .mini-shift{transition:transform .18s cubic-bezier(.2,.7,.3,1);}
 .need-order-layer{position:fixed;inset:0;z-index:20000;pointer-events:none;overflow:clip;}
 .need-order-layer *{pointer-events:none!important;}
+.need-order-slot[hidden],.need-order-float[hidden]{display:none!important;}
 .need-order-slot,.need-order-float{position:absolute;top:0;left:0;box-sizing:border-box;}
 .need-order-slot{background:color-mix(in srgb,var(--accent) 7%,transparent);border:1px solid color-mix(in srgb,var(--accent) 17%,transparent);border-radius:13px;}
 .need-order-float{border:1px solid color-mix(in srgb,var(--accent) 26%,transparent);border-radius:15px;background:var(--card);color:var(--ink);padding:8px;overflow:hidden;box-shadow:0 10px 26px #162f4f29,0 3px 7px #172c4514;}
@@ -3672,7 +3673,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AU";
+const APP_VERSION = "2026.12.14AV";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5751,6 +5752,13 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   }
   const a=d.box.get(d.order[0]),b=d.box.get(d.order[1]),own=d.box.get(d.sg);
   d.gap=d.vertical?b.y-a.y-a.h:b.x-a.x-a.w;
+  // The two remaining sections determine the three possible insertion positions.
+  // Compute their midpoints before any neighbour starts to move.
+  const [first,second]=d.order.filter(key=>key!==d.sg).map(key=>{
+   const box=d.box.get(key);
+   return (d.vertical?box.h:box.w)+d.gap;
+  });
+  d.thresholds=[first/2,first+second/2];
   d.grabX=d.x0-r.left-own.x;
   // Read the source before adding the preview to the page.
   const cs=getComputedStyle(src.querySelector(editor));
@@ -5789,8 +5797,8 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   }
   if(d.vertical)maskClippedLinks(d,editor);
   if(d.desktop)scope.classList.add("order-mouse");
-  scope.classList.add("order-dragging");src.classList.add("order-lifted");
-  for(const [sg,el] of section)if(sg!==d.sg)el.classList.add("order-shift");
+  scope.classList.add("order-dragging");
+  d.slot.hidden=d.ghost.hidden=true;
  }
  // Use the untouched grid coordinates, never the moving boxes, to decide the drop.
  function draw(d,scroll){
@@ -5825,17 +5833,23 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     r.y-=pane.scrollTop-before;
    }
   }
-  let target=-1,best=Infinity;
-  if(inside && (d.vertical || bounds || (d.y>=r.top-12 && d.y<=r.bottom+12))){
-   const position=d.vertical?d.y-r.top:d.x-r.left;
-   d.order.forEach((key,i)=>{
-    const b=d.box.get(key),start=d.vertical?b.y:b.x,length=d.vertical?b.h:b.w;
-    const dist=Math.max(0,start-position,position-start-length);
-    if(dist<best){best=dist;target=i;}
-   });
+  const valid=inside && (d.vertical || !!bounds || (d.y>=r.top-12 && d.y<=r.bottom+12));
+  // On exit, return every section immediately. Keep capture and the compact layout
+  // so the same gesture can resume without losing its grab point or scroll position.
+  if(d.target===undefined || valid!==(d.target>=0)){
+   d.slot.hidden=d.ghost.hidden=!valid;
+   for(const [sg,el] of section){
+    el.classList.toggle(sg===d.sg?"order-lifted":"order-shift",valid);
+    if(!valid)el.style.removeProperty("transform");
+   }
   }
+  if(!valid){d.target=-1;return false;}
+  const own=d.box.get(d.sg);
+  // Test the same clamped leading edge used to draw the held section.
+  const leading=d.vertical?clamp(d.y-d.grabY,top+1,bottom-d.titleBottom-1):clamp(d.x-d.grabX,r.left-2,r.right-own.w+2);
+  const position=leading-(d.vertical?r.top:r.left);
+  const target=position<d.thresholds[0]?0:position<d.thresholds[1]?1:2;
   if(d.target!==target){
-   if(d.vertical||d.desktop)d.slot.hidden=target<0;
    d.target=target;d.next=move(d.order,d.sg,target);
    let cursor=0;
    for(const key of d.next){
@@ -5845,24 +5859,20 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     cursor+=(d.vertical?b.h:b.w)+d.gap;
    }
   }
-  const own=d.box.get(d.sg);
   const x=d.vertical?r.left:r.left+d.offset,y=d.vertical?r.top+d.offset:r.top;
   d.slot.style.transform="translate("+x+"px,"+y+"px)";
   if(d.vertical){
-   const posY=clamp(d.y-d.grabY,top+1,bottom-d.titleBottom-1);
-   d.ghost.style.translate=(r.left+(d.offsetX||0))+"px "+posY+"px";
+   d.ghost.style.translate=(r.left+(d.offsetX||0))+"px "+leading+"px";
   }else if(d.desktop){
-   const left=clamp(d.x-d.grabX,r.left-2,r.right-own.w+2);
    const posY=clamp(d.geometry.gripTop+d.gripOffset-d.grabY,top,bottom-d.titleBottom-1);
    // The grid row stretches to its tallest column. The floating copy sizes to its own text.
    d.ghost.style.maxHeight=Math.max(0,Math.min(Math.max(74,(bottom-top)*.72),bottom-posY))+"px";
-   d.ghost.style.transform="translate("+(left+d.offsetX)+"px,"+posY+"px) scale(.98)";
+   d.ghost.style.transform="translate("+(leading+d.offsetX)+"px,"+posY+"px) scale(.98)";
   }else{
    const h=Math.min(own.h+12,Math.max(74,(bottom-top)*.72));
    d.ghost.style.height=h+"px";
-   const left=clamp(d.x-d.grabX,r.left-2,r.right-own.w+2);
    const posY=clamp(r.top-15,top+1,bottom-h-1);
-   d.ghost.style.transform="translate("+(left-8)+"px,"+posY+"px) scale(.98)";
+   d.ghost.style.transform="translate("+(leading-8)+"px,"+posY+"px) scale(.98)";
   }
   d.layer.style.clipPath="inset("+top+"px 0 "+Math.max(0,innerHeight-bottom)+"px 0)";
   return scrolled;
