@@ -2488,6 +2488,32 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 .choice-hints path{transform-origin:center;transform-box:view-box;transform:scale(.7);}
 @media(prefers-reduced-motion:reduce){.choice-hints svg{animation:none;}}
 
+/* Search and actions belong to the card dropdown, not the customer save. */
+#modalBg .opt-menu[data-card-picker]{
+  padding-top:0;box-sizing:border-box;width:min(312px,calc(100vw - 30px));min-width:0;max-width:calc(100vw - 30px);
+  scroll-padding-block:60px 64px;overflow-anchor:none;overscroll-behavior:contain
+}
+#modalBg .card-search{position:sticky;top:0;z-index:3;margin:0 -6px;padding:9px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+#modalBg .card-search input{width:100%;height:40px;padding:8px 40px 8px 10px;font:inherit;font-size:14px;font-weight:400;border-radius:9px;outline:none}
+@media(pointer:coarse){#modalBg .card-search input{height:44px;font-size:16px}}
+#modalBg .card-search input:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-tint)}
+#modalBg [data-card-clear]{display:grid;place-items:center;position:absolute;inset:10px 13px 10px auto;width:38px;min-height:0;border:0;border-radius:8px;padding:0;background:transparent;color:var(--text-faint);cursor:pointer}
+#modalBg [data-card-clear]:hover{color:var(--ink)}
+#modalBg [data-card-picker] [hidden],#modalBg [data-card-picker].has-query .opt-drag{display:none!important}
+#modalBg [data-card-picker] .opt-add{z-index:3}
+#modalBg [data-card-save]:disabled{opacity:.48;cursor:default}
+#modalBg [data-card-picker] .choice-new{margin:5px 4px;min-width:0;overflow-wrap:anywhere}
+#modalBg [data-use-new]{width:100%;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface-1);font:inherit;font-size:.9rem;color:var(--accent-deep);overflow-wrap:anywhere;cursor:pointer}
+#modalBg [data-card-picker] .choice-new p{color:var(--ink-soft);font-size:.86rem;line-height:1.55;overflow-wrap:anywhere;margin:8px}
+#modalBg [data-card-picker] .choice-new p:empty{display:none}
+#modalBg [data-card-picker] .opt-rename-row mark{border-radius:3px;color:inherit;background:color-mix(in srgb,#eeb425 36%,transparent)}
+#modalBg [data-card-picker] .choice-staged .opt-txt{min-width:0;overflow-wrap:anywhere;flex:1}
+#modalBg [data-card-picker] button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#modalBg [data-card-picker] button:focus:not(:focus-visible){outline:none}
+#modalBg [data-card-picker].compact .card-search{padding-block:4px}
+#modalBg [data-card-picker].compact [data-card-clear]{inset-block:5px}
+#modalBg [data-card-picker].compact .opt-add{padding-block:4px}
+
 /* Only the table's field menus: a pinned search above the existing management controls. */
 :is(#toptmenu,#catmenu).show{scroll-padding-block:112px 72px;overflow-anchor:none}
 :is(#toptmenu,#catmenu).show>.status-menu-head{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px}
@@ -3707,7 +3733,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15C";
+const APP_VERSION = "2026.12.15D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4572,19 +4598,6 @@ function canRemoveRecordOption(key, value){
   const hidden = customOpts.hidden[key] || [];
   if (!usesRecordOptions(key) || hidden.includes(value) || hidden.length < 500) return true;
   toast("已移除的"+(key==="line"?"LINE":key==="source"?"來源":"共有")+"已達 500 個"); return false;
-}
-function optionMenuFooter(category=false){
-  const input=category ? 'data-new-category aria-label="自訂類別名稱"' : 'aria-label="自訂選項名稱"';
-  return `<div class="opt-add"><input ${input} placeholder="自訂…" autocomplete="off"><div class="opt-add-actions"><button type="button" data-close-options>關閉</button><button type="button" ${category?"data-add-category":"data-add-option"}>加入</button></div></div>`;
-}
-function buildOptMenuHTML(optKey, curArr, multi, emptyOn, curSingle, table=false){
-  const statusMenu = optKey === "status" && !multi;
-  return `<button type="button" class="cselect-opt topt-empty${emptyOn?" sel":""}" data-v="" aria-label="${statusMenu?"清空這筆狀態":"清空這個欄位"}" aria-pressed="${emptyOn}">—</button>`
-    + optList(optKey).map(v => {
-      if (optKey === "status" && !multi) return buildStatusColorMenuRow(v, curSingle);
-      return namedOptionRow(buildOptMenuRowHTML(v,{multi,curArr,curSingle,optKey,table}),optKey,v);
-    }).join("")
-    + optionMenuFooter();
 }
 const T_COLS = ["建檔","狀態","區域","類型","預算","房數","車類","車數","客戶","電話","LINE","來源","詢問","共有","註"];
 const T_FIELDS = ["date","status","area","cat","budget","rooms","pType","pNum","cust","tel","line","source","ask","shared","need"];
@@ -8642,7 +8655,7 @@ function bindChoiceHints(list){
       return;
     }
     const rect=list.getBoundingClientRect();
-    const head=list.querySelector(":scope > .status-menu-head"),foot=list.querySelector(":scope > .opt-add");
+    const head=list.querySelector(":scope > .status-menu-head,:scope > .card-search"),foot=list.querySelector(":scope > .opt-add");
     const top=Math.max(rect.top+list.clientTop,head?.getBoundingClientRect().bottom??rect.top);
     const bottom=Math.min(rect.top+list.clientTop+list.clientHeight,foot?.getBoundingClientRect().top??rect.bottom);
     if(!layer.isConnected)list.after(layer);
@@ -11033,72 +11046,242 @@ const catSel = document.getElementById("catSel");
 const catSelBtn = document.getElementById("catSelBtn");
 const catSelTxt = document.getElementById("catSelTxt");
 const catSelMenu = document.getElementById("catSelMenu");
-const categoryFooter=optionMenuFooter(true);
-function installCategoryAdd(menu,form){
-  const footerClass="opt-add";
-  menu.addEventListener("keydown",e=>{
-    if(!e.target.matches("[data-new-category]"))return;
-    if(e.key==="Enter"){
-      e.preventDefault();e.stopPropagation();
-      if(!e.isComposing && e.keyCode!==229)menu.querySelector("[data-add-category]").click();
-    }
-  });
-  menu.addEventListener("click",e=>{
-    if(!e.target.closest("."+footerClass))return;
-    e.stopPropagation();
-    if(!e.target.closest("[data-add-category]"))return;
-    const input=menu.querySelector("[data-new-category]");
-    const name=input.value.trim();
-    if(!name){input.focus();return;}
-    const existing=cats.find(c=>c.key===name || optionDisplayName("cat",c.key)===name);
-    if(!existing && (name.length>100 || cats.length>=200)){
-      toast(name.length>100?"類別名稱最多 100 字":"類別數量已達 200 個");return;
-    }
-    const key=existing?.key??name;
-    const item=form?null:(catTrigger && tFindItem(catTrigger));
-    if(!form && !item)return;
-    if(!storageOK || window._storageCorrupt || window._saveError){toast("請先確認本機資料已安全儲存");return;}
-    const previousCats=cats;
-    const previousValue=item?.cat,previousTime=item?.updatedAt;
-    const values=asFieldVals(form?formCats:item.cat);
-    const value=packFieldVals(values.includes(key)?values:[...values,key]);
-    const changed=item && !DataCore.equal(asFieldVals(item.cat),asFieldVals(value));
-    if(!existing)cats=[...cats,{key,label:"",color:"#ffffff",colorUnset:true}];
-    if(changed){item.cat=value;item.updatedAt=Date.now();}
-    if(!existing || changed){
-      if(!storeCurrentState()){
-        cats=previousCats;
-        if(changed){item.cat=previousValue;item.updatedAt=previousTime;}
-        toast("類別尚未儲存");return;
-      }
-      if(!existing)saveCats();
-      if(!existing)window.touchCats?.();
-      window.scheduleSync?.();
-    }
-    if(form){setFormCat(value);closeCatSel();saveFormDraft();}
-    else{closeCatMenu();}
-    if(!existing){renderCover();renderTabs();renderCatOptions();}
-    if(!form)applyFilter();
-  });
+// One menu draft, independent from the enclosing customer form. Only the outer
+// save commits customer data and any newly selected options to persistent storage.
+let cardChoice=null, formChoiceExtras={};
+function closeCardChoice(restore=false){
+  const d=cardChoice;
+  if(!d)return;
+  cardChoice=null;
+  d.sel.classList.remove("open");
+  d.btn.setAttribute("aria-expanded","false");
+  if(restore)d.btn.focus({preventScroll:true});
 }
-installCategoryAdd(catSelMenu,true);
-
-let formCats = [];
+function closeCatSel(){if(cardChoice?.key==="cat")closeCardChoice();}
 function renderCatOptions(){
-  const empty = formCats.length === 0;
-  const clearRow = `<button type="button" class="cselect-opt topt-empty${empty?" sel":""}" data-key="" role="option" aria-label="清空需求類型" aria-selected="${empty}">—</button>`;
-  catSelMenu.innerHTML = clearRow + cats.map(c => {
-    const on = formCats.includes(c.key);
-    const pri = on && formCats[0] === c.key;
-    const option=`
-    <button type="button" aria-keyshortcuts="F2" class="cselect-opt${on?" sel":""}${pri?" is-pri":""}" data-key="${esc(c.key)}" role="option" aria-selected="${on}">
-      ${optionRing}${formMultiName("nm",optionDisplayName("cat",c.key))}
-      ${optionPriorityPin(on,pri,true)}
-      ${categoryDot(c)}
-    </button>`;
-    return namedOptionRow(option,"cat",c.key);
-  }).join("")+categoryFooter;
+  if(cardChoice?.key==="cat")drawCardChoice(cardChoice);
 }
+function cardOptionRow(d,v){
+  const name=optionDisplayName(d.key,v);
+  if(d.key==="cat"){
+    const cat=cats.find(c=>c.key===v);
+    const option='<button type="button" aria-keyshortcuts="F2" class="cselect-opt" data-key="'+esc(v)+'" role="option">'+optionRing+
+      formMultiName("nm",name)+optionPriorityPin(false,false,true)+categoryDot(cat)+'</button>';
+    return namedOptionRow(option,"cat",v);
+  }
+  return d.key==="status" ? buildStatusColorMenuRow(v,d.values[0]) :
+    namedOptionRow(buildOptMenuRowHTML(v,{multi:d.multi,curArr:d.values,curSingle:d.values[0],optKey:d.key,table:false}),d.key,v);
+}
+function drawCardChoice(d){
+  const {key,menu,multi,label,values}=d;
+  const scroll=menu.scrollTop;
+  const text=d.input?.value??(multi?"":optionDisplayName(key,values[0]||""));
+  const list=key==="cat"?cats.map(c=>c.key):optList(key);
+  menu.innerHTML='<div class="card-search"><input type="text" data-card-query autocomplete="off" spellcheck="false" placeholder="輸入或搜尋'+label+'" aria-label="輸入或搜尋'+label+'">'+
+    '<button type="button" data-card-clear aria-label="清空輸入" hidden><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m2 2 12 12m0-12L2 14"/></svg></button></div>'+
+    '<button type="button" class="cselect-opt topt-empty" '+(key==="cat"?'data-key="" role="option"':'data-v=""')+' data-card-value="" aria-label="清空'+label+'">—</button>'+
+    '<div class="choice-new" hidden><button type="button" data-use-new></button><p role="status"></p></div>'+
+    list.map(v=>cardOptionRow(d,v)).join("")+
+    '<div class="opt-add"><div class="opt-add-actions"><button type="button" data-close-options>關閉</button><button type="button" data-card-save>儲存</button></div></div>';
+  d.input=menu.querySelector("[data-card-query]");
+  d.input.value=text;
+  d.empty=menu.querySelector(".topt-empty");
+  d.save=menu.querySelector("[data-card-save]");
+  d.clear=menu.querySelector("[data-card-clear]");
+  d.novel=menu.querySelector(".choice-new");
+  d.rows=new Map();
+  for(const el of menu.querySelectorAll(".opt-rename-row>.cselect-opt")){
+    const v=el.dataset.key??el.dataset.v;
+    el.dataset.cardValue=v;
+    d.rows.set(v,{el,row:el.parentElement,name:optionDisplayName(key,v),text:el.querySelector(".form-option-name>span")||el.querySelector(".opt-txt")});
+  }
+  for(const v of d.added)if(!d.rows.has(v))addCardRow(d,v);
+  refreshCardChoice(d);
+  menu.scrollTop=scroll;
+}
+function addCardRow(d,v){
+  // A value staged only in this form is not a global management target.
+  const row=document.createElement("div");
+  row.className="opt-rename-row choice-staged";
+  const el=document.createElement("button");
+  el.type="button";el.className="cselect-opt";el.dataset.cardValue=v;
+  el.dataset[d.key==="cat"?"key":"v"]=v;
+  el.innerHTML=optionRing+'<span class="opt-txt"></span>'+(d.multi?optionPriorityPin(false,false,true):"");
+  row.append(el);d.novel.after(row);
+  d.rows.set(v,{el,row,name:v,text:el.querySelector(".opt-txt")});
+}
+function refreshCardChoice(d){
+  const {menu,values,key,multi}=d;
+  const query=d.query,needle=query.toLowerCase(),selected=new Set(values);
+  menu.classList.toggle("has-query",!!needle);
+  d.clear.hidden=!d.input.value;
+  d.empty.hidden=!!needle;
+  let matches=0,exact="";
+  for(const [v,r] of d.rows){
+    const folded=r.name.toLowerCase(),index=folded.indexOf(needle);
+    const byKey=v.toLowerCase()===needle;
+    if(needle && (folded===needle||byKey) && (!exact||r.name===query))exact=v;
+    const visible=index>=0||byKey;
+    r.row.hidden=!visible;
+    if(visible){
+      matches++;
+      if(needle && index>=0){
+        const mark=document.createElement("mark");
+        mark.textContent=r.name.slice(index,index+query.length);
+        r.text.replaceChildren(r.name.slice(0,index),mark,r.name.slice(index+query.length));
+      }else if(r.text.childElementCount||r.text.textContent!==r.name)r.text.textContent=r.name;
+    }
+    const on=!multi&&query ? (folded===needle||byKey) : selected.has(v);
+    const pri=multi&&on&&values[0]===v;
+    r.el.classList.toggle("sel",on);r.el.classList.toggle("is-pri",pri);
+    r.el.setAttribute(key==="cat"?"aria-selected":"aria-pressed",String(on));
+    if(key==="status")r.row.classList.toggle("sel",on);
+    if(multi){
+      const pin=r.el.querySelector(".pri-pin,.form-priority-space");
+      if(pin&&(pin.classList.contains("pri-pin")!==on || (on&&pin.classList.contains("is-set")===pri)))
+        pin.outerHTML=optionPriorityPin(on,pri,true);
+    }
+  }
+  d.empty.classList.toggle("sel",!values.length);
+  d.empty.setAttribute(key==="cat"?"aria-selected":"aria-pressed",String(!values.length));
+  const novel=!!query&&!exact;
+  d.novel.hidden=!novel;
+  const add=d.novel.querySelector("button"),hint=d.novel.querySelector("p");
+  add.hidden=!multi&&!matches;add.disabled=d.composing;
+  add.textContent=novel&&!add.hidden?"選用新值「"+query+"」":"";
+  hint.textContent=novel&&add.hidden?"按「儲存」即可將「"+query+"」設為這筆客戶的"+d.label+"。":"";
+  d.single=query?(exact||query):values[0]||"";
+  d.save.disabled=d.composing||(!multi&&!query&&!d.input.value.trim()&&!d.cleared)||(novel&&(multi?!matches:!!matches));
+}
+function chooseCardValue(d,button,e){
+  if(d.composing||d.menu.__lp){d.menu.__lp=false;return;}
+  const v=button.dataset.cardValue;
+  if(v?d.rows.get(v)?.el!==button:button!==d.empty)return;
+  d.picked=v;d.cleared=!v;
+  if(!v)d.values=[];
+  else if(!d.multi)d.values=[v];
+  else d.values=asFieldVals(clickMultiFieldVal(d.values,v,{
+    asPrimary:!!e.target.closest(".pri-pin"),shiftKey:e.shiftKey,chkClick:!!e.target.closest(".option-ring")
+  }));
+  if(!v||!d.multi){d.input.value=v?d.rows.get(v).name:"";d.query="";d.menu.scrollTop=0;}
+  refreshCardChoice(d);
+  if(!d.original.length&&v&&!d.added.has(v)&&d.values.length===1&&d.values[0]===v)applyCardChoice(d);
+}
+function chooseNewCardValue(d){
+  const v=d.query;
+  if(d.composing||!v||d.novel.hidden||!validateChoiceValue(d,v))return;
+  if(!d.rows.has(v)){d.added.add(v);addCardRow(d,v);}
+  if(!d.multi)d.values=[v];
+  else if(!d.values.includes(v))d.values.push(v);
+  d.picked=v;d.cleared=false;d.query="";
+  d.input.value=d.multi?"":v;
+  refreshCardChoice(d);d.menu.scrollTop=0;
+  d.rows.get(v).el.focus({preventScroll:true});
+}
+function applyCardChoice(d){
+  if(d!==cardChoice||d.composing||d.save.disabled)return;
+  const vals=d.multi?d.values:asFieldVals(d.single);
+  if(vals.length>500){toast("每位客戶最多選擇 500 個"+d.label);return;}
+  const extra=vals.filter(v=>d.added.has(v)||(!d.multi&&d.query&&!d.rows.has(v)&&!d.original.includes(v)));
+  if(!extra.every(v=>validateChoiceValue(d,v)))return;
+  if(d.key==="cat"&&cats.length+extra.length>200){toast("類別數量已達 200 個");return;}
+  if(extra.length)formChoiceExtras[d.key]=extra;
+  else delete formChoiceExtras[d.key];
+  closeCardChoice(true);
+  d.set(packFieldVals(vals));
+  saveFormDraft();
+}
+function bindCardChoice(sel,btn,menu,key,multi,get,set){
+  const field=renameFieldCode(key),label=({cat:"需求類型",area:"需求區域",rooms:"需求房數",ptype:"車位類型",pnum:"車位數"})[key]||FLT_NAME[field];
+  menu.dataset.cardPicker=key;
+  btn.setAttribute("aria-expanded","false");
+  btn.addEventListener("click",e=>{
+    e.stopPropagation();
+    const was=sel.classList.contains("open");
+    closeCardChoice();
+    if(was)return;
+    const original=asFieldVals(get());
+    const added=new Set((formChoiceExtras[key]||[]).filter(v=>original.includes(v)));
+    const d=cardChoice={sel,btn,menu,key,multi,field,label,original,values:original.slice(),set,added,query:"",composing:false};
+    menu.__lp=false;menu.classList.remove("opt-editing");
+    menu.style.removeProperty("height");
+    sel.classList.add("open");btn.setAttribute("aria-expanded","true");
+    drawCardChoice(d);
+    sizeFormOptionMenu(sel);menu.scrollTop=0;
+    menu.style.height=menu.scrollHeight+menu.offsetHeight-menu.clientHeight+"px";
+    if(matchMedia("(pointer:fine)").matches){
+      d.input.focus({preventScroll:true});
+      const end=d.input.value.length;
+      d.input.setSelectionRange(end,end);
+    }
+  });
+  function search(d){
+    d.cleared=false;d.query=choiceText(d,d.input.value);
+    refreshCardChoice(d);menu.scrollTop=0;
+  }
+  menu.addEventListener("compositionstart",e=>{
+    if(cardChoice?.input===e.target){cardChoice.composing=true;cardChoice.save.disabled=true;}
+  });
+  menu.addEventListener("compositionend",e=>{
+    if(cardChoice?.input===e.target){cardChoice.composing=false;search(cardChoice);}
+  });
+  menu.addEventListener("input",e=>{if(cardChoice?.input===e.target){e.stopPropagation();search(cardChoice);}});
+  menu.addEventListener("change",e=>{if(e.target.matches("[data-card-query]"))e.stopPropagation();});
+  menu.addEventListener("pointerdown",e=>{if(e.target.closest("[data-card-clear]"))e.preventDefault();});
+  menu.addEventListener("click",e=>{
+    const d=cardChoice;
+    if(d?.menu!==menu)return;
+    const target=e.target;
+    if(target.closest("[data-close-options]")){e.stopPropagation();closeStatusColor();closeCardChoice(true);return;}
+    const rename=target.closest("[data-rename-option]");
+    if(rename){
+      e.stopPropagation();closeCardChoice();
+      openOptionRenameDialog(key,rename.dataset.renameOption,()=>btn.focus({preventScroll:true}));return;
+    }
+    if(target.closest("[data-card-clear]")){
+      e.stopPropagation();d.input.value="";search(d);d.input.focus({preventScroll:true});return;
+    }
+    if(target.closest("[data-card-save]")){e.stopPropagation();applyCardChoice(d);return;}
+    if(target.closest("[data-use-new]")){e.stopPropagation();chooseNewCardValue(d);return;}
+    const option=target.closest("[data-card-value]");
+    if(option){e.stopPropagation();chooseCardValue(d,option,e);}
+  });
+  sel.addEventListener("keydown",e=>{
+    const d=cardChoice;
+    if(d?.menu!==menu||statusColorDraft)return;
+    if(e.isComposing||d.composing||e.keyCode===229){e.stopPropagation();return;}
+    const target=e.target,row=target.closest("[data-card-value]");
+    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeCardChoice(true);return;}
+    if(e.key==="F2"&&!menu.classList.contains("opt-editing")){
+      const rename=target.closest(".opt-rename-row")?.querySelector("[data-rename-option]");
+      if(rename){e.preventDefault();e.stopPropagation();if(!e.repeat)rename.click();}return;
+    }
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      const options=Array.from(menu.querySelectorAll("[data-card-value],[data-use-new]")).filter(el=>el.getClientRects().length);
+      if(!options.length)return;
+      const i=options.indexOf(target),next=(i<0?(e.key==="ArrowDown"?0:options.length-1):(i+(e.key==="ArrowDown"?1:-1)+options.length)%options.length);
+      e.preventDefault();e.stopPropagation();
+      const el=options[next];el.focus({preventScroll:true});
+      const rect=el.getBoundingClientRect(),top=d.input.parentNode.getBoundingClientRect().bottom,bottom=d.save.closest(".opt-add").getBoundingClientRect().top;
+      if(rect.top<top)menu.scrollTop+=rect.top-top;
+      else if(rect.bottom>bottom)menu.scrollTop+=rect.bottom-bottom;
+      return;
+    }
+    if(e.key==="Enter"&&(target===d.input||(row&&row.dataset.cardValue===d.picked)||(target===btn&&d.picked!==undefined))){
+      e.preventDefault();e.stopPropagation();
+      if(!e.repeat&&(!d.multi||d.picked!==undefined))applyCardChoice(d);return;
+    }
+    if((e.key==="Enter"||e.key===" ")&&row){
+      e.preventDefault();e.stopPropagation();if(!e.repeat)chooseCardValue(d,row,e);
+    }
+  });
+  btn.addEventListener("keydown",e=>{if(e.repeat&&(e.key==="Enter"||e.key===" "))e.preventDefault();});
+}
+document.addEventListener("click",e=>{
+  if(cardChoice&&!eventWithin(e,cardChoice.sel)&&!e.target.closest("#tint-panel,#tint-palette-dialog"))closeCardChoice();
+});
+let formCats=[];
+bindCardChoice(catSel,catSelBtn,catSelMenu,"cat",true,()=>formCats,setFormCat);
 function showFormCat(){
   const p = formCats[0] || "";
   if (formCats.length){
@@ -11116,35 +11299,6 @@ function setFormCat(keyOrArr){
   showFormCat();
   renderCatOptions();
 }
-function openCatSel(){
-  document.querySelectorAll("#modalBg .opt-sel.open").forEach(el => el.classList.remove("open"));
-  renderCatOptions();
-  catSel.classList.add("open");
-  sizeFormOptionMenu(catSel);
-  catSelMenu.scrollTop=0;
-  catSelBtn.setAttribute("aria-expanded","true");
-}
-function closeCatSel(){ catSel.classList.remove("open"); catSelBtn.setAttribute("aria-expanded","false"); }
-catSelBtn.addEventListener("click", e => { e.stopPropagation(); catSel.classList.contains("open") ? closeCatSel() : openCatSel(); });
-catSelMenu.addEventListener("click", e => {
-  if(e.target.closest("[data-close-options]")){e.stopPropagation();closeCatSel();catSelBtn.focus({preventScroll:true});return;}
-  const rename=e.target.closest("[data-rename-option]");
-  if(rename){
-    e.stopPropagation();closeCatSel();
-    openOptionRenameDialog("cat",rename.dataset.renameOption,()=>catSelBtn.focus({preventScroll:true}));return;
-  }
-  const pin = e.target.closest(".pri-pin");
-  if (pin){ e.stopPropagation(); const o = pin.closest(".cselect-opt"); if (o){ setFormCat(toggleFieldVal(formCats, o.dataset.key, true)); saveFormDraft(); } return; }
-  const o = e.target.closest(".cselect-opt"); if (!o) return;
-  const chkClick = !!(e.target.closest(".option-ring") && formCats.includes(o.dataset.key));
-  setFormCat(clickMultiFieldVal(formCats, o.dataset.key, { shiftKey: e.shiftKey, chkClick }));
-  saveFormDraft();
-});
-catSelMenu.addEventListener("keydown",e=>{
-  if(e.key!=="F2")return;
-  const rename=e.target.closest(".opt-rename-row")?.querySelector("[data-rename-option]");
-  if(rename){e.preventDefault();e.stopPropagation();rename.click();}
-});
 // ---- 建檔日:自製日曆選擇(民國年顯示 + 西元/民國轉換) ----
 (function(){
   const calBg = document.getElementById("calBg");
@@ -11216,7 +11370,7 @@ catSelMenu.addEventListener("keydown",e=>{
   window.closeCal = closeCal;    // 供 Esc 鍵全域關閉
 })();
 
-document.addEventListener("click", e => { if (!eventWithin(e,catSel)) closeCatSel(); });
+
 
 // ---- 選項式欄位(區域/房數/車位型式/數量):預設+自訂,自訂會記住 ----
 const DEF_OPTS = {
@@ -11735,29 +11889,23 @@ function sizeFormOptionMenu(sel){
   if(shift) menu.style.translate=shift+"px 0";
   const below=Math.max(0,Math.floor(bottom-anchor.bottom-gap));
   const above=Math.max(0,Math.floor(anchor.top-top-gap));
-  const natural=menu.scrollHeight+menu.offsetHeight-menu.clientHeight;
-  const footer=menu.querySelector(".opt-add");
-  // Prefer down when there is room for the footer and about two option rows.
-  const usable=Math.min(natural,(footer?.offsetHeight || 0)+100);
+  const visible=Math.max(0,bottom-top-4);
+  menu.classList.toggle("compact",visible<210);
+  const footer=menu.querySelector(".opt-add"),head=menu.querySelector(".card-search");
+  const usable=head.offsetHeight+footer.offsetHeight+100;
   const up=below<usable && above>below;
   const available=up ? above : below;
-  menu.classList.toggle("opens-up",up);
-  menu.style.maxHeight=available+"px";
-
-  // With the keyboard open the anchor itself can sit outside the visible area.
-  // If neither side fits the input and its action, let the menu overlap the anchor.
-  const editing=menu.contains(document.activeElement) && document.activeElement.matches(".opt-add input");
-  const availableTop=up ? anchor.top-6-available : anchor.bottom+6;
-  const overlap=editing && ((up && anchor.top-6>bottom) || available<footer.offsetHeight+56 || availableTop<top || availableTop+Math.min(available,footer.offsetHeight+56)>bottom);
+  const overlap=available<usable || (up ? anchor.top-gap>bottom : anchor.bottom+gap<top);
+  menu.classList.toggle("opens-up",up&&!overlap);
+  menu.style.maxHeight=(overlap?visible:available)+"px";
   if(overlap){
-    menu.style.maxHeight=Math.max(0,bottom-top-4)+"px";
     menu.style.top=(top+2-anchor.top)+"px";
     menu.style.bottom="auto";
   }else{
     menu.style.removeProperty("top");
     menu.style.removeProperty("bottom");
   }
-  menu.classList.toggle("scroll-footer",!editing && available<footer.offsetHeight+56);
+  menu.classList.toggle("scroll-footer",visible<head.offsetHeight+footer.offsetHeight+42);
 }
 function resizeOpenFormMenu(){
   const sel=document.querySelector("#modalBg .opt-sel.open,#catSel.open");
@@ -11765,7 +11913,7 @@ function resizeOpenFormMenu(){
 }
 document.querySelectorAll("#modalBg .cselect .opt-menu").forEach(bindChoiceHints);
 document.querySelector("#modalBg .modal-body").addEventListener("scroll",resizeOpenFormMenu,{passive:true});
-document.querySelector("#modalBg").addEventListener("focusin",e=>{if(e.target.matches(".opt-add input"))resizeOpenFormMenu();});
+document.querySelector("#modalBg").addEventListener("focusin",e=>{if(e.target.matches("[data-card-query]"))resizeOpenFormMenu();});
 window.addEventListener("resize",resizeOpenFormMenu);
 window.visualViewport?.addEventListener("resize",resizeOpenFormMenu);
 window.visualViewport?.addEventListener("scroll",resizeOpenFormMenu);
@@ -11774,13 +11922,11 @@ function makeOptSel(key, emptyLabel, multi){
         txt = document.getElementById(key+"Txt"), menu = document.getElementById(key+"Menu");
   let vals = [];   // multi:字串陣列;單選也用長度 0/1 的陣列簡化
   function renderMenu(){
-    const emptyOn = vals.length === 0;
-    menu.innerHTML = buildOptMenuHTML(key, vals, multi, emptyOn, vals[0] || "");
-    if(sel.classList.contains("open")) sizeFormOptionMenu(sel);
+    if(cardChoice?.menu===menu){drawCardChoice(cardChoice);sizeFormOptionMenu(sel);}
   }
   function show(){
     const p = vals[0] || "";
-    const orphan = p && isOptOrphan(key, p);
+    const orphan = p && !formChoiceExtras[key]?.includes(p) && isOptOrphan(key, p);
     if (vals.length){
       txt.innerHTML = vals.length > 1
         ? `<span class="multi-wrap"><span class="multi-pri${orphan?" opt-orphan":""}">${esc(optionDisplayName(key,p))}</span><span class="multi-dot" aria-hidden="true"></span></span>`
@@ -11794,57 +11940,8 @@ function makeOptSel(key, emptyLabel, multi){
     else { btn.removeAttribute("data-multifield"); btn.removeAttribute("data-multivals"); btn.removeAttribute("data-optkey"); }
   }
   function set(v){ vals = asFieldVals(v); if (!multi && vals.length > 1) vals = [vals[0]]; show(); }
-  function setFromUser(v){
-    if(key==="shared" && asFieldVals(v).length>500){toast("每位客戶最多選擇 500 個共有名稱");return;}
-    set(v); saveFormDraft();
-  }
-  function get(){ return packFieldVals(vals); }
-  menu.addEventListener("keydown", e => {
-    if (e.key !== "F2" || menu.classList.contains("opt-editing")) return;
-    const rename=e.target.closest(".opt-rename-row")?.querySelector("[data-rename-option]");
-    if(rename){e.preventDefault();e.stopPropagation();rename.click();}
-  });
-  btn.addEventListener("click", e => { e.stopPropagation(); const was = sel.classList.contains("open");
-    document.querySelectorAll(".opt-sel.open").forEach(x => x.classList.remove("open")); closeCatSel();
-    if (!was){ menu.classList.remove("opt-editing"); sel.classList.add("open"); renderMenu(); menu.scrollTop=0; } });
-  menu.addEventListener("click", e => {
-    if(e.target.closest("[data-close-options]")){
-      e.stopPropagation(); closeStatusColor(); sel.classList.remove("open"); btn.focus({preventScroll:true}); return;
-    }
-    const rename=e.target.closest("[data-rename-option]");
-    if(rename){
-      e.stopPropagation();sel.classList.remove("open");
-      openOptionRenameDialog(key,rename.dataset.renameOption,()=>btn.focus({preventScroll:true}));
-      return;
-    }
-    const pin = e.target.closest(".pri-pin");
-    if (pin && multi){ e.stopPropagation(); const row = pin.closest(".cselect-opt"); if (row){ setFromUser(toggleFieldVal(vals, row.dataset.v, true)); renderMenu(); } return; }
-    const add = e.target.closest(".opt-add");
-    if (add){ e.stopPropagation();
-      if (e.target.closest("[data-add-option]")){ const inp = add.querySelector("input"); const v = canonicalOptionInput(key,inp.value.trim());
-        if (v){
-          if (!canAddRecordOption(key,v)) return;
-          const previous = DataCore.clone(customOpts);
-          let ch = unhideOpt(key, v);
-          if (!optList(key).includes(v)){ (customOpts[key] ||= []).push(v); ch = true; }
-          if (ch && !saveOpts(previous)) return;
-          if (multi){ setFromUser(toggleFieldVal(vals, v, true)); renderMenu(); inp.value = ""; }
-          else { setFromUser(v); sel.classList.remove("open"); }
-          if (ch && typeof applyFilter === "function") applyFilter();
-        } }
-      return; }
-    const o = e.target.closest(".cselect-opt"); if (o){ if (menu.__lp){ menu.__lp = false; return; }
-      if (multi){
-        if (o.dataset.v === "") setFromUser("");
-        else {
-          const chkClick = !!(e.target.closest(".option-ring") && vals.includes(o.dataset.v));
-          setFromUser(clickMultiFieldVal(vals, o.dataset.v, { shiftKey: e.shiftKey, chkClick }));
-        }
-        renderMenu();
-      } else { setFromUser(o.dataset.v); sel.classList.remove("open"); }
-    }
-  });
-  menu.addEventListener("keydown", e => { if (e.target.matches(".opt-add input") && e.key === "Enter"){ e.preventDefault(); if(!e.isComposing && e.keyCode!==229)e.target.closest(".opt-add").querySelector("[data-add-option]").click(); } });
+  function get(){return packFieldVals(vals);}
+  bindCardChoice(sel,btn,menu,key,multi,get,set);
   // 長按選項才顯示該列 ✕(觸發後擋掉這次點擊,避免長按完誤選)
   let _lpTimer = null, _lpRow = null, _lpX = 0, _lpY = 0;
   const clearReveal = () => { menu.querySelectorAll(".opt-line.reveal").forEach(x => x.classList.remove("reveal")); };
@@ -11877,7 +11974,7 @@ const areaPick = makeOptSel("area","選擇區域", true), roomsPick = makeOptSel
       ptypePick = makeOptSel("ptype","選擇車位", true), pnumPick = makeOptSel("pnum","數量", true),
       statusPick = makeOptSel("status","選擇狀態", false), sourcePick = makeOptSel("source","選擇來源", false),
       linePick = makeOptSel("line","選擇 LINE", false), sharedPick = makeOptSel("shared","選擇共有", true);
-document.addEventListener("click", e => { document.querySelectorAll(".opt-sel.open").forEach(el => { if (!eventWithin(e,el)) el.classList.remove("open"); }); });
+
 
 // ---- 預算/車位 結構化 ----
 function numOrNull(v){ if (v == null) return null; v = String(v).replace(/[^\d.]/g,""); if (!v) return null; const n = parseFloat(v); return isNaN(n) ? null : n; }
@@ -11975,6 +12072,7 @@ if(!CSS.supports("container-type","scroll-state")){
 }
 function openForm(id){
   if(!commitOpenNeedEditors())return false;
+  closeCardChoice();formChoiceExtras={};
   closeNeedOrderUI();
   editingId = id || null;
   const d = id ? items.find(x => x.id === id) : null;
@@ -12009,13 +12107,16 @@ function openForm(id){
 
   const draft=loadFormDraft();
   if(draft && (draft.editingId||null)===(id||null)){
+    if(draft.optionDraft)for(const [key,values] of Object.entries(draft.optionDraft)){
+      if(Object.hasOwn(RENAME_FIELDS,key)&&Array.isArray(values))formChoiceExtras[key]=asFieldVals(values);
+    }
     applyFormDraft(draft.rec||draft);
     if(draft.base)formBaseRec={source:formBaseRec.source,shared:formBaseRec.shared,...draft.base,line:normalizeLineSymbols(draft.base.line)};
     toast("已還原未儲存草稿；按儲存才會套用");
   }
   formPane.scrollTop=0;
   updateFormContext();
-  if(!id)setTimeout(()=>F.cust.focus(),50);
+  if(!id)setTimeout(()=>{if(!cardChoice&&modalBg.classList.contains("open")&&!editingId)F.cust.focus();},50);
 
 
 }
@@ -12025,6 +12126,7 @@ function applyPendingMergeIfAny(){
   }
 }
 function closeForm(){
+  closeCardChoice();formChoiceExtras={};
   closeStatusColor();
   closeNeedOrderUI();
   clearFormDraft();
@@ -12199,7 +12301,7 @@ function saveFormDraft(){
   if(!modalBg.classList.contains("open"))return;
   const rec=buildFormRec();
   if(!editingId&&!formDraftHasContent(rec)){clearFormDraft();return;}
-  try{sessionStorage.setItem(FORM_DRAFT_KEY,JSON.stringify({editingId,rec,base:formBaseRec}));}
+  try{sessionStorage.setItem(FORM_DRAFT_KEY,JSON.stringify({editingId,rec,base:formBaseRec,optionDraft:formChoiceExtras}));}
   catch(e){toast("草稿暫存失敗，請保持表單開啟並按儲存");}
 }
 
@@ -12244,10 +12346,51 @@ function commitFormIfOpen(){
   if(modalBg.classList.contains("open"))saveFormDraft();
 }
 
+// Validate additions once more against the currently loaded settings. Persist
+// them with the customer's outer save, never on a picker click or a search.
+function planFormOptions(rec){
+  let nextCats=null,opts=null;
+  for(const [key,extra] of Object.entries(formChoiceExtras)){
+    const field=renameFieldCode(key),selected=fieldVals(rec,field);
+    const added=asFieldVals(extra).filter(v=>selected.includes(v));
+    if(!added.length)continue;
+    if(!added.every(v=>validateChoiceValue({key,field},v)))return null;
+    if(key==="cat"){
+      const values=added.filter(v=>!cats.some(c=>c.key===v));
+      if(cats.length+values.length>200){toast("類別數量已達 200 個");return null;}
+      if(values.length)nextCats=cats.concat(values.map(key=>({key,label:"",color:"#ffffff",colorUnset:true})));
+    }else{
+      opts ||= DataCore.clone(customOpts);
+      const set=new Set(added);
+      opts.hidden[key]=(opts.hidden[key]||[]).filter(v=>!set.has(String(v)));
+      const known=new Set(optList(key,opts));
+      const values=added.filter(v=>!known.has(v));
+      if((opts[key]?.length||0)+values.length>500){toast("自訂"+FLT_NAME[field]+"已達 500 個");return null;}
+      if(values.length)(opts[key] ||= []).push(...values);
+    }
+  }
+  return {nextCats,opts};
+}
+function persistFormChoices({nextCats,opts}){
+  if(!nextCats&&!opts)return saveItems();
+  const previous=customOpts;
+  if(opts)customOpts=opts;
+  if(!storeCurrentState(null,null,null,null,nextCats)){customOpts=previous;return false;}
+  // The v6 write above is authoritative. Refresh legacy mirrors only afterwards.
+  if(nextCats){cats=nextCats;saveCats();window.touchCats?.();}
+  if(opts)window.touchSettings();
+  try{
+    localStorage.setItem(STORE_KEY,JSON.stringify(items));
+    if(opts)localStorage.setItem("customer_app_opts_v1",JSON.stringify(opts));
+  }catch(e){}
+  if(nextCats){renderCover();renderTabs();}
+  return true;
+}
 function saveForm(){
   if (!modalBg.classList.contains("open")) return;
   const isEdit = !!editingId;
   const rec = buildFormRec();
+  const plan=planFormOptions(rec);if(!plan)return;
   const previousItems=items;
   items=items.slice();
   if (editingId){
@@ -12269,7 +12412,7 @@ function saveForm(){
     if (!rec.shared) delete rec.shared;
     items.push({...rec, id: uid(), createdAt: now, updatedAt: now});
   }
-  if(saveItems()===false){items=previousItems;saveFormDraft();toast("尚未儲存成功，表單草稿已保留，請稍後重試");return;}
+  if(persistFormChoices(plan)===false){items=previousItems;saveFormDraft();toast("尚未儲存成功，表單草稿已保留，請稍後重試");return;}
   window.scheduleSync();
   closeForm();
   applyFilter();
@@ -12835,7 +12978,7 @@ document.addEventListener("keydown", e => {
   else if (toptmenu.classList.contains("show")) closeOptMenu();                                  // 桌面 ESC:先關表格格子下拉
   else if (lpop.classList.contains("show")){ e.preventDefault(); closeLinkPop(); }              // 連結編輯(只關面板,不收合需求展開)
   else if (cpick.classList.contains("show")) cpClose(false);                                     // 調色盤
-  else if (document.querySelector(".opt-sel.open")){ document.querySelectorAll(".opt-sel.open").forEach(x => x.classList.remove("open")); }   // 再關表單下拉
+  else if (document.querySelector(".opt-sel.open")){closeCardChoice(true);}   // 再關表單下拉
   else if (modalBg.classList.contains("open")) closeForm();
   else if (tselMode){ exitTselMode(); }                                                         // 桌面 ESC:退出表格批次選取
   else if (selectMode){ cancelCardSelection(); }                                                     // 桌面 ESC:退出卡片多選
@@ -14358,8 +14501,7 @@ document.addEventListener("click",event=>{
   event.preventDefault();event.stopImmediatePropagation();
   const anchor=button.closest("#toptmenu")?toptTrigger:button.closest("#catmenu")?catTrigger:
     button.closest(".opt-sel,.cselect")?.querySelector("button");
-  closeOptMenu();closeCatMenu();closeCatSel();
-  document.querySelectorAll(".opt-sel.open").forEach(sel=>sel.classList.remove("open"));
+  closeOptMenu();closeCatMenu();closeCardChoice();
   openOptionDelete(button.dataset.deleteKey,button.dataset.del,anchor);
 },true);
 function contradictoryQuantity(key,raw,label){
