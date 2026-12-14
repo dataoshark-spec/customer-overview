@@ -2003,6 +2003,7 @@
  :is(#tableWrap,#detailBody,#modalBg,body) .order-compact :is(.needexp-ed,.fneed-ed){line-height:var(--order-ime-line,1.36);}
 }
 .order-compact .fneed-ed div{min-height:1lh;}
+.order-compact .order-clipped-link{visibility:hidden;}
 /* 只框住拖曳中讓位的兩段。框線不參與排版，保留浮動段、空位與握點尺寸。 */
 .order-dragging > .order-shift{
  --note-frame:#a6b6b6;--note-paper:#f9fbfb;
@@ -3670,7 +3671,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.14AO";
+const APP_VERSION = "2026.12.14AP";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5490,6 +5491,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
      el.style.removeProperty("transform");
     }
     if(active.vertical){
+     for(const link of active.clippedLinks||[])link.classList.remove("order-clipped-link");
      scope.style.removeProperty("--order-height");
      scope.style.removeProperty("--order-offset");
      scope.style.removeProperty("--order-lines");
@@ -5684,6 +5686,24 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   if(selection && (scope.contains(selection.anchorNode)||scope.contains(selection.focusNode)))
    selection.removeAllRanges();
  }
+ // An inline link may paint above its line box. Hide only chips centred below the
+ // compact preview cutoff. Read all positions at lift, never during pointer moves.
+ function maskClippedLinks(d,editor){
+  const clipped=[];
+  for(const ed of [...d.editors,d.ghost.querySelector(editor)]){
+   const links=ed.querySelectorAll(".need-link,.need-link-chip");
+   if(!links.length)continue;
+   const cs=getComputedStyle(ed);
+   const edge=rect(ed).bottom-parseFloat(cs.borderBottomWidth)-parseFloat(cs.paddingBottom);
+   for(const link of links){
+    const r=rect(link);
+    if(r.top>edge+1)break;
+    if(r.top+r.height/2>=edge)clipped.push(link);
+   }
+  }
+  d.clippedLinks=clipped;
+  for(const link of clipped)link.classList.add("order-clipped-link");
+ }
  function liftSection(d){
   const src=section.get(d.sg),source=rect(d.btn),editor=".needexp-ed,.fneed-ed";
   // Capture the grip before committing an IME can scroll the form. Measure the preview after blur.
@@ -5766,6 +5786,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     }
    }
   }
+  if(d.vertical)maskClippedLinks(d,editor);
   if(d.desktop)scope.classList.add("order-mouse");
   scope.classList.add("order-dragging");src.classList.add("order-lifted");
   for(const [sg,el] of section)if(sg!==d.sg)el.classList.add("order-shift");
