@@ -2454,7 +2454,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
   :is(#catmenu,#toptmenu) .opt-rename-row :is(.catmenu-opt,.cselect-opt):hover .pri-pin.is-set{visibility:visible;pointer-events:auto}
 }
 :root.status-keyboard-focus :is(#catmenu,#toptmenu) .opt-rename-row :is(.catmenu-opt,.cselect-opt):focus-visible .pri-pin.is-set{visibility:visible}
-@media(max-height:420px){:is(#catmenu,#toptmenu).show>.opt-add{position:static}}
+@media(max-height:250px){:is(#catmenu,#toptmenu).show>.opt-add{position:static}}
 :is(#catmenu,#toptmenu).show,#replacementList{scrollbar-width:none;}
 #modalBg .opt-menu{scrollbar-width:none}
 /* Measure each name at its primary weight, even when a different row has priority. */
@@ -2542,7 +2542,43 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 
 :is(#toptmenu,#catmenu).show{display:flex;flex-direction:column}
 :is(#toptmenu,#catmenu).show>*{flex-shrink:0}
-:is(#toptmenu,#catmenu).show>.opt-add{margin-top:auto}
+/* Keep the option controls on the same axis even when filtering leaves one result. */
+:is(#catmenu,#toptmenu).show,#modalBg .opt-menu[data-card-picker]{
+  --choice-font:14px;--choice-manage:30px;--choice-action:40px
+}
+@media(pointer:coarse){
+  :is(#catmenu,#toptmenu).show,#modalBg .opt-menu[data-card-picker]{
+    --choice-font:15px;--choice-manage:44px;--choice-action:44px
+  }
+}
+@media(min-width:820px){
+  :is(#catmenu,#toptmenu).show>.status-menu-head{padding-inline:4px}
+}
+:is(#catmenu,#toptmenu).show>.opt-add,#modalBg .opt-menu[data-card-picker]>.opt-add{
+  margin-top:auto;padding-inline:12px
+}
+#modalBg .opt-menu[data-card-picker]>.opt-rename-row{padding-inline:6px}
+#modalBg .opt-menu[data-card-picker]>.topt-empty{margin-inline:6px;width:calc(100% - 12px)}
+:is(#catmenu.show,#toptmenu.show,#modalBg [data-card-picker]) .opt-rename-row>:is(.cselect-opt,.catmenu-opt){
+  font-size:var(--choice-font);text-align:left;gap:7px;padding-inline-start:9px
+}
+:is(#catmenu.show,#toptmenu.show,#modalBg [data-card-picker]) .opt-rename-row>:is(.opt-del,.opt-rename-btn){
+  display:grid;place-items:center;box-sizing:border-box;height:var(--choice-manage);font-size:12px;min-height:0;padding-block:0;line-height:1.4
+}
+:is(#catmenu.show,#toptmenu.show,#modalBg [data-card-picker]) .opt-add-actions>button{
+  display:grid;place-items:center;box-sizing:border-box;height:var(--choice-action);min-height:0;padding-block:0;font-size:14px;line-height:1.4
+}
+:is(#catmenu.show,#toptmenu.show,#modalBg [data-card-picker]).opt-editing .opt-rename-btn{display:none}
+:is(#catmenu.show,#toptmenu.show,#modalBg [data-card-picker]) .choice-new [data-use-new]{
+  display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+#modalBg .opt-menu[data-card-picker]>.choice-new{margin-inline:6px}
+#modalBg .opt-menu[data-card-picker].compact .card-search,
+#modalBg .opt-menu[data-card-picker].compact>.opt-add{padding-block:3px}
+#modalBg .opt-menu[data-card-picker].compact [data-card-clear]{inset-block:4px}
+#modalBg .opt-menu[data-card-picker].compact>.choice-new{margin-block:0}
+#modalBg .opt-menu[data-card-picker].compact [data-use-new]{min-height:0;height:26px;padding-block:0;font-size:13px}
+#modalBg .opt-menu[data-card-picker].compact>.opt-rename-row{--option-row-gap:1px}
 
 </style></head>
 <body>
@@ -3733,7 +3769,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15D";
+const APP_VERSION = "2026.12.15E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8816,6 +8852,7 @@ function drawTableChoice(it){
     d.query="";
     refreshTableChoice(d);
     panel.scrollTop=0;
+    d.rows.get(v).btn.focus({preventScroll:true});
   });
   refreshTableChoice(d);
 }
@@ -8843,7 +8880,7 @@ function refreshTableChoice(d){
     const pri=on&&multi&&values[0]===v;
     r.btn.classList.toggle("sel",on);
     r.btn.classList.toggle("is-pri",pri);
-    r.btn.setAttribute("aria-pressed",String(on));
+    if(r.btn.getAttribute("aria-pressed")!==String(on))r.btn.setAttribute("aria-pressed",String(on));
     if(r.row.classList.contains("status-color-line"))r.row.classList.toggle("sel",on);
     if(multi){
       const pin=r.btn.querySelector(".pri-pin");
@@ -8948,13 +8985,20 @@ function saveTableChoice(d){
     if(opts)localStorage.setItem("customer_app_opts_v1",JSON.stringify(opts));
   }catch(e){}
   const hidden=field==="status"&&hiddenStatus.on&&values.some(v=>hiddenStatus.values.has(v));
-  if(field==="cat"){paintCatTrigger(trigger,item);listCounter.refresh();}
-  else paintOptTrigger(trigger,item,field);
-  if(field==="status")paintStatusColorRows();
+  // A category edit in the unfiltered list only changes the cell and counts.
+  // Re-evaluate membership and status priority whenever the visible order may change.
+  const refreshList=hidden||opts||nextCats||colFilterOn(field)||searchEl.value.trim()||
+    (field==="cat"&&currentCat&&!values.includes(currentCat))||
+    (field==="status"&&currentSort==="priority");
+  if(!refreshList){
+    if(field==="cat"){paintCatTrigger(trigger,item);listCounter.refresh();}
+    else paintOptTrigger(trigger,item,field);
+    if(field==="status")paintStatusColorRows();
+  }
   dismissTablePicker();
   window.scheduleSync();
   if(nextCats){renderCover();renderTabs();renderCatOptions();}
-  if(hidden||opts||nextCats||colFilterOn(field)||searchEl.value.trim()||field==="cat"){
+  if(refreshList){
     applyFilter();
     const row=Array.from(tableWrap.querySelectorAll("tr[data-id]")).find(tr=>tr.dataset.id===id);
     const target=row?.querySelector(field==="cat"?".tcat-trigger":'.topt-trigger[data-field="'+field+'"]');
@@ -11122,7 +11166,7 @@ function refreshCardChoice(d){
     const byKey=v.toLowerCase()===needle;
     if(needle && (folded===needle||byKey) && (!exact||r.name===query))exact=v;
     const visible=index>=0||byKey;
-    r.row.hidden=!visible;
+    if(r.row.hidden===visible)r.row.hidden=!visible;
     if(visible){
       matches++;
       if(needle && index>=0){
@@ -11134,7 +11178,8 @@ function refreshCardChoice(d){
     const on=!multi&&query ? (folded===needle||byKey) : selected.has(v);
     const pri=multi&&on&&values[0]===v;
     r.el.classList.toggle("sel",on);r.el.classList.toggle("is-pri",pri);
-    r.el.setAttribute(key==="cat"?"aria-selected":"aria-pressed",String(on));
+    const state=key==="cat"?"aria-selected":"aria-pressed";
+    if(r.el.getAttribute(state)!==String(on))r.el.setAttribute(state,String(on));
     if(key==="status")r.row.classList.toggle("sel",on);
     if(multi){
       const pin=r.el.querySelector(".pri-pin,.form-priority-space");
