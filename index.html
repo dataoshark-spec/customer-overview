@@ -1402,23 +1402,6 @@
   #ptypeMenu{left:50%;right:auto;transform:translateX(-50%);}
   @media(pointer:coarse){.opt-rename-btn,.opt-del{min-height:44px;}}
   .opt-del:hover{background:var(--danger-tint);color:var(--danger);}
-  #optionDeleteDialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(360px,calc(100vw - 28px));max-height:90dvh;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);overflow:auto;}
-  #optionDeleteDialog::backdrop{background:#13232e60;}
-  #optionDeleteDialog h3{margin:0;overflow-wrap:anywhere;}
-  #optionDeleteDialog p,#optionDeleteDialog label{font-size:14px;color:var(--ink-soft);}
-  #optionDeleteDialog .replacement-field{margin-top:8px;color:var(--ink-soft);font-size:14px}
-  #optionDeleteDialog .cselect-btn{margin-top:6px;min-height:44px;padding-inline:12px 14px}
-  #optionDeleteDialog .cselect-chev{width:0;height:0;border-inline:5px solid transparent;border-top:5px solid currentColor}
-  #optionDeleteDialog .cselect-btn[aria-expanded=true]{border-color:var(--accent)}
-  #optionDeleteDialog .cselect-btn[aria-expanded=true] .cselect-chev{transform:rotate(180deg)}
-  #optionDeleteDialog [role=listbox]:not([hidden]){display:grid;gap:3px;max-height:min(30dvh,248px);margin-top:5px;padding:5px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--card)}
-  #optionDeleteDialog .cselect-opt{min-height:44px;overflow-wrap:anywhere}
-  #optionDeleteDialog .option-ring{pointer-events:none}
-  #optionDeleteDialog footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:18px;}
-  #optionDeleteDialog footer button{min-width:0;min-height:44px;border-radius:9px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit;cursor:pointer;}
-  #optionDeleteDialog [data-confirm]{background:var(--danger,#a9444d);color:white;}
-  #optionDeleteDialog [data-confirm]:disabled{opacity:.45;cursor:default;}
-  #optionDeleteDialog [role="alert"]{color:var(--danger);}
   .opt-restore{width:100%;text-align:center;font-family:inherit;font-size:.8rem;font-weight:600;color:var(--accent-deep);background:var(--surface-1);border:0;border-top:1px solid var(--line);padding:9px;cursor:pointer;}
   .opt-restore:active{background:var(--surface-2);}
   .opt-add{display:flex;flex-direction:column;gap:7px;padding:9px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--card);}
@@ -1894,16 +1877,6 @@
 .data-choice h3{margin:0 0 10px;font-size:16px}.data-choice pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;padding:10px;background:#8881;max-height:260px;overflow:auto}
 .backup-source-preview{overflow-wrap:anywhere}.backup-source-preview summary{cursor:pointer}.backup-source-preview p{max-height:8em;overflow:auto;margin:.5em 0}
 .data-import-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-#optionRenameDialog{position:fixed;inset:0;margin:auto;width:min(470px,calc(100vw - 24px));background:var(--card);color:var(--ink);max-height:85dvh;overflow:auto;}
-#optionRenameDialog .data-dialog-head{align-items:start;}
-#optionRenameDialog .rename-from{font-size:.86rem;color:var(--ink-soft);overflow-wrap:anywhere;margin-top:4px;}
-#optionRenameDialog .data-dialog-body{padding:14px 16px 16px;}
-#optionRenameDialog label{display:block;font-size:.84rem;font-weight:650;margin-bottom:5px;}
-#optionRenameName{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font:inherit;background:var(--card);color:var(--ink);}
-#optionRenameCount{font-weight:700;color:var(--accent-deep);margin:12px 0 6px;}
-#optionRenameDialog .rename-feedback{color:var(--danger);font-size:.88rem;margin:6px 0;overflow-wrap:anywhere;}
-#optionRenameDialog .rename-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
-#optionRenameDialog .rename-actions button:disabled{opacity:.48;cursor:default;}
 /* 每位客戶的三欄交換：只加入小把手，保留原標題及工具列。 */
 .need-order-title{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%}
 .fneed-head .need-order-title{flex:1;min-width:76px}
@@ -2525,25 +2498,67 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #modalBg [data-card-hint] .keep-word{white-space:nowrap}
 #modalBg [data-card-new-value]{color:#936500;font-weight:700;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate}
 [data-theme="dark"] #modalBg [data-card-new-value]{color:#ffd65c}
-#modalBg [data-card-hint] [data-choice-action],[data-draft-dialog] [data-choice-action]{color:var(--accent-deep);font-weight:700;white-space:nowrap}
-.data-dialog[data-draft-dialog]{position:fixed;inset:0;margin:auto;width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--card);overflow:auto;overscroll-behavior:contain;color:var(--ink)}
-[data-draft-dialog] .data-dialog-head h2{font-size:18px;line-height:1.4;text-wrap:balance}
-[data-draft-dialog] .draft-label{display:block;font-size:14px;font-weight:600;line-height:1.5;margin-bottom:5px}
-[data-draft-dialog] [data-draft-current]{font-size:20px;font-weight:700;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate;max-height:25dvh;overflow:auto}
-[data-draft-dialog] label.draft-label{margin-top:16px}
-[data-draft-dialog] input{width:100%;box-sizing:border-box;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px 12px;font-size:16px}
-[data-draft-dialog] input:focus{outline:2px solid var(--accent);outline-offset:1px}
-[data-draft-dialog] [data-draft-tip]{font-size:14px;line-height:1.55;font-weight:400;margin:14px 0 0;color:var(--ink);text-wrap:pretty}
-[data-draft-dialog] [role=status]:not(:empty){margin-top:8px;color:var(--danger);font-size:.88rem}
-[data-draft-dialog] .draft-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
-[data-draft-dialog] .s-btn{text-align:center;min-height:44px}
-[data-draft-dialog] [data-draft-confirm]:disabled{opacity:.48;cursor:default}
-@media(max-height:420px){
-  [data-draft-dialog] .data-dialog-head{padding-block:8px}
-  [data-draft-dialog] .data-dialog-body{padding-block:10px}
-  [data-draft-dialog] label.draft-label,[data-draft-dialog] .draft-actions,[data-draft-dialog] [data-draft-tip]{margin-top:8px}
-  [data-draft-dialog] .s-btn{padding-block:8px}
+#modalBg [data-card-hint] [data-choice-action]{color:var(--accent-deep);font-weight:700;white-space:nowrap}
+/* Shared card, table and type management dialogs. Only the body scrolls at short heights. */
+dialog[data-category-case]{
+  --dialog-pad:16px;--impact:#a54e12;position:fixed;inset:0;margin:auto;box-sizing:border-box;
+  width:min(380px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 24px);
+  overflow:hidden;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;
+  background:var(--card);color:var(--ink);font-size:15px;line-height:1.5;
+  padding:0;border:1px solid var(--line);border-radius:18px;box-shadow:0 5px 18px #223f4512;
 }
+[data-theme="dark"] dialog[data-category-case]{--impact:#ffb46d}
+dialog[data-category-case][open]{display:flex;flex-direction:column}
+[data-category-case] .data-dialog-head{flex:none;gap:5px;padding:11px var(--dialog-pad);align-items:center}
+[data-category-case] [data-category-title]{font-size:18px;line-height:1.5;font-weight:700;overflow-wrap:anywhere;margin:0;color:var(--ink)}
+[data-category-kind]{color:var(--ink-soft)}
+[data-category-case] .data-dialog-head .x{
+  display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border-radius:11px;border:1px solid var(--line);
+  background:var(--surface-2);color:var(--ink-soft);cursor:pointer;
+}
+[data-category-case] .x svg{pointer-events:none;display:block}
+[data-category-case] .data-dialog-body{padding:14px var(--dialog-pad) 0;overflow:auto;min-height:0;overscroll-behavior:contain;overflow-wrap:anywhere}
+[data-category-case] .category-label{display:block;font-size:14px;line-height:1.5;color:var(--ink-soft);font-weight:600}
+[data-category-name]{display:block;overflow-wrap:anywhere;white-space:pre-wrap;unicode-bidi:isolate;font-size:20px;font-weight:700;line-height:1.4}
+[data-category-case]:not([data-category-case="5"]) [data-category-name]{margin-top:5px;background:var(--surface-2);padding:8px 11px;border-radius:10px}
+[data-category-case] label.category-label{margin:12px 0 5px}
+[data-category-case] input{display:block;width:100%;box-sizing:border-box;height:44px;border:1px solid var(--border-2);border-radius:10px;padding:8px 10px;background:var(--card);font:inherit;font-size:16px;color:var(--ink);appearance:none}
+[data-category-case] input:focus{border-color:var(--accent);outline:2px solid color-mix(in srgb,var(--accent) 18%,transparent)}
+[data-category-case] .category-error:not(:empty){margin-top:6px;color:var(--danger);font-size:14px}
+[data-category-case] [data-category-tip]{margin:12px 0 0;font-size:14px;line-height:1.55;text-align:center;color:var(--ink);font-weight:400}
+[data-category-tip] .category-keep{display:inline-block;max-width:100%}
+[data-category-case] [data-category-tip] em{color:var(--accent-deep);white-space:nowrap;font-style:normal;font-weight:400}
+[data-category-case] .category-usage{display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px;margin:4px 0 12px;font-size:14px}
+.category-usage b{color:var(--impact);font-weight:700}
+[data-category-case] .choices-frame{border:1px solid var(--line);border-radius:11px;margin-top:6px;overflow:hidden;isolation:isolate}
+[data-category-case] #replacementList{overflow:auto;max-height:min(35dvh,264px);scroll-padding-block:17px}
+[data-category-option]{
+  display:flex;align-items:center;width:100%;min-height:44px;border:0;padding:7px 12px;border-radius:0;
+  gap:10px;overflow-wrap:anywhere;background:var(--card);text-align:left;font:inherit;color:var(--ink);cursor:pointer
+}
+[data-category-option] .option-ring{height:14px;width:14px}
+[data-category-option] .category-dot{flex:none;margin-left:auto;width:10px;height:10px;border-radius:50%}
+[data-category-option=""]{justify-content:center;background:var(--surface-2);color:var(--ink-soft)}
+[data-category-option=""]::after{content:"";height:1px;width:14px;background:currentColor}
+@media(hover:hover){[data-category-option]:not(.sel):hover{background:var(--surface-3)}}
+[data-category-option].sel{background:var(--accent-tint);color:var(--accent-deep);font-weight:600}
+[data-category-option=""].sel{box-shadow:inset 0 0 0 2px var(--accent-deep);border-radius:9px}
+[data-category-option]:focus-visible{outline-offset:-3px;outline:2px solid var(--accent-deep)}
+[data-category-case="5"] [data-category-tip]{font-size:13px;line-height:1.6;color:var(--ink-soft);margin-top:10px}
+[data-category-tip][data-result=clear]{color:var(--impact);font-weight:600}
+[data-category-tip][data-result=replace]{color:var(--accent-deep);font-weight:600}
+[data-category-case] .category-actions{display:grid;flex:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:15px var(--dialog-pad)}
+[data-category-case] .category-actions button{display:flex;align-items:center;justify-content:center;min-width:0;height:46px;box-sizing:border-box;padding:0 7px;margin:0;cursor:pointer;
+  border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-weight:600}
+[data-category-case] .category-actions [data-category-confirm]{color:white;background:var(--accent);border-color:transparent}
+:is([data-category-case="3"],[data-category-case="4"],[data-category-case="5"]) .category-actions [data-category-confirm]{background:var(--danger)}
+[data-category-case] .category-actions button:disabled{opacity:.46;cursor:default}
+@media(max-width:360px){dialog[data-category-case]{--dialog-pad:13px}[data-category-case] .category-usage{column-gap:8px}}
+@media(max-height:450px){
+  [data-category-case] .data-dialog-head,[data-category-case] .category-actions{padding-block:6px}
+  [data-category-case] .data-dialog-body{padding-top:8px}
+}
+@media(max-height:245px){dialog[data-category-case][open]{display:block;overflow:auto}}
 #modalBg [data-card-picker] .choice-new p:empty{display:none}
 #modalBg [data-card-picker] .opt-rename-row mark{border-radius:3px;color:inherit;background:color-mix(in srgb,#eeb425 36%,transparent)}
 #modalBg [data-card-picker] .choice-staged .opt-txt{min-width:0;overflow-wrap:anywhere;flex:1}
@@ -3829,7 +3844,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15M";
+const APP_VERSION = "2026.12.15N";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11234,6 +11249,44 @@ function addCardRow(d,v){
 }
 // A staged option belongs to this picker until 選擇, and to the form until 儲存.
 // It has no global identity. Never call the shared option manager for it.
+// Render the same five presentations for menu drafts and saved options.
+// Each caller still owns its own validation, write scope and cancellation.
+function renderOptionDialog(dialog,kind,label,name){
+  const rename=kind<=2, draft=kind===1||kind===3, used=kind===5;
+  const id=draft?"draftChoice":rename?"optionRename":"optionDelete";
+  const action=rename?"確認改名":"確認刪除";
+  dialog.dataset.categoryCase=String(kind);
+  dialog.classList.add("data-dialog");
+  dialog.setAttribute("aria-labelledby",id+"Title");
+  dialog.setAttribute("aria-describedby",id+"Current "+id+(kind===2?"Count":"Tip"));
+  dialog.innerHTML='<div class="data-dialog-head"><h2 data-category-title id="'+id+'Title">'+
+    (rename?"重新命名":used?"刪除／變更":"刪除")+' <span data-category-kind></span>'+(rename?'':' ?')+'</h2>'+
+    '<button type="button" class="x" aria-label="關閉"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1 1L15 15M15 1L1 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>'+
+    '<div class="data-dialog-body"><div class="category-label">'+(used?'目前'+esc(label):rename?'目前名稱':'要刪除的名稱')+'</div>'+
+    (used?'<div class="category-usage">':'')+
+    '<strong data-category-name id="'+id+'Current" '+(draft?'data-draft-current':'')+'></strong>'+
+    (used?' <span data-count></span></div><div class="category-label" id="replacementLabel">原有內容改為</div>'+
+      '<div class="choices-frame"><div id="replacementList" role="listbox" aria-labelledby="replacementLabel"></div></div>':'')+
+    (rename?'<label class="category-label" for="'+id+'Name">變更名稱</label><input id="'+id+'Name" type="text" autocomplete="off" autofocus aria-describedby="'+id+(draft?'Error':'Note')+'">'+
+      '<div class="category-error" role="status" id="'+id+(draft?'Error':'Note')+'"></div>':'')+
+    '<p data-category-tip aria-live="polite" id="'+id+(kind===2?'Count':'Tip')+'" '+(draft?'data-draft-tip':'')+'></p>'+
+    (!draft&&!rename?'<div class="category-error" role="alert"></div>':'')+'</div>'+
+    '<div class="category-actions"><button type="button" data-category-cancel data-cancel '+(kind===2?'id="optionRenameCancel"':'')+'>取消</button>'+
+    '<button type="button" data-category-confirm '+(draft?'data-draft-confirm':rename?'id="optionRenameConfirm"':'data-confirm')+'>'+action+'</button></div>';
+  dialog.querySelector("[data-category-kind]").textContent=(draft?"暫存":"")+label;
+  dialog.querySelector("[data-category-name]").textContent=name;
+  const tip=dialog.querySelector("[data-category-tip]");
+  if(draft)tip.innerHTML=action+'後，回到下拉選單<span class="category-keep">按 <em data-choice-action>選擇</em> 才會更新表單。</span>';
+  else if(!used)setSavedOptionTip(tip,label,0);
+  if(!draft)dialog.querySelector(".x").onclick=()=>dialog.querySelector("[data-category-cancel]").click();
+  return dialog;
+}
+function setSavedOptionTip(tip,label,total){
+  const msg=total?"共有 "+total+" 筆客戶使用這個"+label+"，":"目前沒有客戶使用這個"+label+"，";
+  if(tip.dataset.total===String(total))return;
+  tip.dataset.total=String(total);
+  tip.innerHTML=esc(msg)+'<span class="category-keep">確認後 <em>立即生效</em> 。</span>';
+}
 function editCardDraft(d,button){
   const rename=button.hasAttribute("data-draft-rename");
   const old=rename?button.dataset.draftRename:button.dataset.draftDelete;
@@ -11241,17 +11294,7 @@ function editCardDraft(d,button){
   if(d!==cardChoice||!d.added.has(old)||!entry?.row.contains(button)||d.dialog||d.composing)return;
   const dialog=d.dialog=document.createElement("dialog");
   dialog.className="data-dialog";dialog.dataset.draftDialog=rename?"rename":"delete";
-  const action=rename?"確認改名":"確認刪除";
-  dialog.setAttribute("aria-labelledby","draftChoiceTitle");
-  dialog.setAttribute("aria-describedby","draftChoiceCurrent draftChoiceTip");
-  dialog.innerHTML='<div class="data-dialog-head"><h2 id="draftChoiceTitle"></h2><button type="button" class="x" aria-label="關閉">×</button></div>'+
-    '<div class="data-dialog-body"><div class="draft-label">'+(rename?"目前名稱":"要刪除的名稱")+'</div>'+
-    '<div data-draft-current id="draftChoiceCurrent"></div>'+
-    (rename?'<label class="draft-label" for="draftChoiceName">變更名稱</label><input id="draftChoiceName" type="text" aria-describedby="draftChoiceError" autocomplete="off" autofocus><div id="draftChoiceError" role="status"></div>':'')+
-    '<p data-draft-tip id="draftChoiceTip">'+action+'後，回到下拉選單按 <span data-choice-action>選擇</span> 才會更新表單。</p>'+
-    '<div class="draft-actions"><button type="button" data-cancel class="s-btn">取消</button><button type="button" data-draft-confirm class="s-btn s-btn-primary">'+action+'</button></div></div>';
-  dialog.querySelector("h2").textContent=(rename?"重新命名 ":"刪除 ")+"暫存"+d.label+(rename?"":"？");
-  dialog.querySelector("[data-draft-current]").textContent=old;
+  renderOptionDialog(dialog,rename?1:3,d.label,old);
   const input=dialog.querySelector("input"),ok=dialog.querySelector("[data-draft-confirm]");
   const error=dialog.querySelector("#draftChoiceError");
   let composing=false;
@@ -11439,7 +11482,7 @@ function bindCardChoice(sel,btn,menu,key,multi,get,set){
     const rename=target.closest("[data-rename-option]");
     if(rename){
       e.stopPropagation();closeCardChoice();
-      openOptionRenameDialog(key,rename.dataset.renameOption,()=>btn.focus({preventScroll:true}));return;
+      openOptionRenameDialog(key,rename.dataset.renameOption,()=>btn.focus({preventScroll:true}),d.label);return;
     }
     if(target.closest("[data-card-clear]")){
       e.stopPropagation();d.input.value="";search(d);d.input.focus({preventScroll:true});return;
@@ -13960,10 +14003,8 @@ catListEl.addEventListener("keydown",e=>{
     return toptmenu.classList.contains("show") ? toptmenu : null;
   }
   function dismissPicker(layer){
-    const expanded=layer.matches("#optionDeleteDialog") && layer.querySelector('[aria-expanded="true"]');
     if (layer === calendar) window.closeCal();
     else if (layer === cardChoice?.menu) closeCardChoice(true);
-    else if (expanded) expanded.click();
     else if (layer===catBg) closeCatManager();
     else if (layer.matches("#tint-panel")) closeStatusColor(true);
     else if (layer.matches("dialog")){
@@ -14628,62 +14669,78 @@ function planOptionDelete(snapshot,key,from,to){
   const result=DataCore.capture(snapshot.state,next,editActor,stamp,previous,view);
   DataCore.validateState(result);return result;
 }
-function openOptionDelete(key,from,anchor){
+function openOptionDelete(key,from,anchor,label=RENAME_FIELDS[key]){
   if(document.querySelector("#optionDeleteDialog"))return;
   let snapshot;
   try{snapshot=readOptionRenameState(key);}catch(error){toast(error.message);return;}
   if(!snapshot.names.includes(from)){toast("選項已變更，請重新開啟");return;}
   const used=snapshot.view.items.filter(rec=>optionDeletePatch(rec,key,from,"")).length;
   const draftUsed=modalBg.classList.contains("open")&&!!optionDeletePatch(buildFormRec(),key,from,"");
+  const needsTarget=!!(used||draftUsed),aliases=snapshot.settings.optionAliases||{};
+  const display=value=>optionDisplayName(key,value,aliases);
   const dialog=document.createElement("dialog");
-  dialog.id="optionDeleteDialog";dialog.setAttribute("aria-labelledby","optionDeleteTitle");
-  dialog.innerHTML='<h3 id="optionDeleteTitle"></h3><p data-count></p><div class="replacement-field"><span id="replacementLabel">原有內容改為</span><button type="button" class="cselect-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="replacementList" aria-labelledby="replacementLabel replacementValue"><span id="replacementValue" class="cselect-txt">請選擇清空或替換</span><span class="cselect-chev" aria-hidden="true"></span></button><div id="replacementList" role="listbox" aria-labelledby="replacementLabel" hidden></div></div><p role="alert"></p><footer><button type="button" data-cancel>取消</button><button type="button" data-confirm>確認刪除</button></footer>';
-  dialog.querySelector("h3").textContent="刪除"+RENAME_FIELDS[key]+"「"+optionDisplayName(key,from)+"」？";
-  dialog.querySelector("[data-count]").textContent=used?"有 "+used+" 位客戶使用這個選項。":draftUsed?"目前表單已選取這個選項。":"目前沒有客戶使用這個選項。";
-  const field=dialog.querySelector(".replacement-field"),trigger=field.querySelector("button"),list=field.querySelector("[role=listbox]"),ok=dialog.querySelector("[data-confirm]");
-  let replacement=null;
-  field.hidden=!(used||draftUsed);
-  ok.disabled=!field.hidden;
-  function toggleList(open,focus=true){
-    list.hidden=!open;
-    trigger.setAttribute("aria-expanded",String(open));
-    if(focus)(open?(list.querySelector('[aria-selected="true"]')||list.firstElementChild):trigger).focus({preventScroll:true});
-  }
-  for(const name of ["",...snapshot.names.filter(name=>name!==from&&name!=="")]){
-    const button=document.createElement("button");
-    button.type="button";button.className="cselect-opt";button.tabIndex=-1;
-    button.setAttribute("role","option");button.setAttribute("aria-selected","false");
-    const label=name?optionDisplayName(key,name):"清空這個選項";
-    button.innerHTML=optionRing;button.append(document.createTextNode(label));
-    button.onclick=()=>{
-      replacement=name;trigger.querySelector(".cselect-txt").textContent=label;
-      for(const opt of list.children){opt.classList.toggle("sel",opt===button);opt.setAttribute("aria-selected",String(opt===button));}
-      ok.disabled=false;toggleList(false);
+  dialog.id="optionDeleteDialog";
+  renderOptionDialog(dialog,needsTarget?5:4,label,display(from));
+  const list=dialog.querySelector("#replacementList"),ok=dialog.querySelector("[data-confirm]");
+  const tip=dialog.querySelector("[data-category-tip]");
+  let replacement=null,saving=false;
+  ok.disabled=needsTarget;
+  if(needsTarget){
+    const count=dialog.querySelector("[data-count]");
+    count.innerHTML=used?'<b>共有'+used+'筆客戶</b> 使用此'+esc(label)+'。':'<b>目前表單</b> 使用此'+esc(label)+'。';
+    tip.textContent=used?'選「—」只清空'+label+'，客戶都會保留。':'請選擇要清空或替換的表單內容。';
+    for(const name of ["",...snapshot.names.filter(v=>v&&v!==from)]){
+      const button=document.createElement("button");
+      button.type="button";button.dataset.categoryOption=name;button.tabIndex=name?-1:0;
+      button.setAttribute("role","option");button.setAttribute("aria-selected","false");
+      if(!name)button.setAttribute("aria-label","清空"+label);
+      else{
+        button.innerHTML=optionRing;
+        const text=document.createElement("span");text.textContent=display(name);button.append(text);
+        if(key==="cat"||key==="status"){
+          const dot=document.createElement("span");dot.className="category-dot";dot.setAttribute("aria-hidden","true");
+          if(key==="cat")dot.style.backgroundColor=catColor(name);
+          else{
+            const color=statusColorFor(name);
+            if(color?.alpha)dot.style.backgroundColor=color.hex;
+            else dot.style.border="1px solid var(--border-2)";
+          }
+          button.append(dot);
+        }
+      }
+      button.onclick=()=>{
+        if(saving)return;
+        replacement=name;
+        for(const opt of list.children){
+          opt.classList.toggle("sel",opt===button);opt.setAttribute("aria-selected",String(opt===button));
+          opt.tabIndex=opt===button?0:-1;
+        }
+        const target=used?used+" 筆客戶":"目前表單";
+        tip.dataset.result=name?"replace":"clear";
+        tip.textContent=name?"刪除「"+display(from)+"」，"+target+"改為「"+display(name)+"」。":
+          "清空 "+target+"的"+label+"，保留全部客戶。";
+        ok.disabled=false;
+      };
+      list.append(button);
+    }
+    list.onkeydown=e=>{
+      if(!["ArrowDown","ArrowUp","Home","End"].includes(e.key))return;
+      e.preventDefault();
+      const options=Array.from(list.children),idx=options.indexOf(document.activeElement);
+      const next=e.key==="Home"?0:e.key==="End"?options.length-1:Math.max(0,Math.min(options.length-1,idx+(e.key==="ArrowDown"?1:-1)));
+      options[next].focus();options[next].scrollIntoView({block:"nearest"});
     };
-    list.append(button);
+    bindChoiceHints(list);
   }
-  trigger.onclick=()=>toggleList(list.hidden);
-  field.onkeydown=e=>{
-    if(e.key==="Escape"&&!list.hidden){e.preventDefault();toggleList(false);return;}
-    if(!["ArrowDown","ArrowUp","Home","End"].includes(e.key))return;
-    e.preventDefault();
-    if(list.hidden){toggleList(true);return;}
-    const options=Array.from(list.children),idx=options.indexOf(document.activeElement);
-    const next=e.key==="Home"?0:e.key==="End"?options.length-1:Math.max(0,Math.min(options.length-1,idx+(e.key==="ArrowDown"?1:-1)));
-    options[next].focus();
-  };
-  field.addEventListener("focusout",e=>{if(e.relatedTarget&&!dialog.contains(e.relatedTarget))toggleList(false,false);});
   document.body.append(dialog);
-  let saving=false;
-  bindChoiceHints(list);
   dialog.addEventListener("keydown",e=>e.stopPropagation());
   dialog.addEventListener("cancel",e=>{if(saving)e.preventDefault();});
   dialog.addEventListener("close",()=>{dialog.remove();if(anchor?.isConnected)anchor.focus({preventScroll:true});},{once:true});
   dialog.querySelector("[data-cancel]").onclick=()=>{if(!saving)dialog.close();};
   ok.onclick=async()=>{
     if(saving||ok.disabled)return;
-    if(!field.hidden&&replacement===null)return;
-    saving=true;ok.disabled=true;trigger.disabled=true;
+    if(needsTarget&&replacement===null)return;
+    saving=true;ok.disabled=true;
     const target=replacement??"";
     const verify=()=>{
       const fresh=readOptionRenameState(key);
@@ -14703,9 +14760,9 @@ function openOptionDelete(key,from,anchor){
       window.scheduleSync?.();dialog.close();toast("已刪除選項"+(used?"，已更新 "+used+" 位客戶":""));
     }catch(error){
       dialog.querySelector('[role="alert"]').textContent=error.message||"未能儲存，請再試一次";
-    }finally{saving=false;trigger.disabled=false;ok.disabled=false;}
+    }finally{saving=false;ok.disabled=false;}
   };
-  dialog.showModal();dialog.querySelector("[data-cancel]").focus();
+  dialog.showModal();dialog.querySelector("[data-cancel]").focus({preventScroll:true});
 }
 
 document.addEventListener("click",event=>{
@@ -14714,8 +14771,9 @@ document.addEventListener("click",event=>{
   event.preventDefault();event.stopImmediatePropagation();
   const anchor=button.closest("#toptmenu")?toptTrigger:button.closest("#catmenu")?catTrigger:
     button.closest(".opt-sel,.cselect")?.querySelector("button");
+  const label=cardChoice?.menu.contains(button)?cardChoice.label:undefined;
   closeOptMenu();closeCatMenu();closeCardChoice();
-  openOptionDelete(button.dataset.deleteKey,button.dataset.del,anchor);
+  openOptionDelete(button.dataset.deleteKey,button.dataset.del,anchor,label);
 },true);
 function contradictoryQuantity(key,raw,label){
   if(key!=="pnum"&&key!=="rooms")return false;
@@ -14999,43 +15057,30 @@ function dataDialog(title){
   d.addEventListener("close",()=>{d.remove();applyPendingMergeIfAny();});
   document.body.append(d);d.showModal();return {dialog:d,body:d.querySelector(".data-dialog-body")};
 }
-function openOptionRenameDialog(key,oldName,returnFocus){
+function openOptionRenameDialog(key,oldName,returnFocus,label=RENAME_FIELDS[key]){
   if(!Object.hasOwn(RENAME_FIELDS,key))return;
   let snapshot;
   try { snapshot=readOptionRenameState(key); }
   catch(error){ toast(error.message || "無法讀取選項，請稍後重試"); returnFocus?.(); return; }
-  const label=RENAME_FIELDS[key];
-  const {dialog,body}=dataDialog("重新命名"+label);
+  const dialog=document.createElement("dialog");
   dialog.id="optionRenameDialog";
-  const closeButton=dialog.querySelector(".data-dialog-head button");
-  closeButton.className="x";
-  closeButton.textContent="×";
-  const heading=dialog.querySelector("h2");
-  heading.id="optionRenameTitle";
-  dialog.setAttribute("aria-labelledby",heading.id);
-  const original=document.createElement("div");
-  original.className="rename-from";
-  const group=document.createElement("div");
-  heading.before(group); group.append(heading,original);
-  body.innerHTML='<label for="optionRenameName">新名稱</label><input id="optionRenameName" autocomplete="off" aria-describedby="optionRenameNote">'+
-    '<p id="optionRenameNote" class="rename-feedback" role="status" hidden></p><p id="optionRenameCount" aria-live="polite"></p>'+
-    '<div class="rename-actions"><button type="button" id="optionRenameCancel" class="s-btn">取消</button><button type="button" id="optionRenameConfirm" class="s-btn s-btn-primary">確認改名</button></div>';
-  const input=body.querySelector("input"), count=body.querySelector("#optionRenameCount"), note=body.querySelector("#optionRenameNote");
-  const confirm=body.querySelector("#optionRenameConfirm");
-  let plan;
+  renderOptionDialog(dialog,2,label,optionDisplayName(key,oldName,snapshot.settings.optionAliases||{}));
+  const input=dialog.querySelector("input"), count=dialog.querySelector("#optionRenameCount"), note=dialog.querySelector("#optionRenameNote");
+  const confirm=dialog.querySelector("#optionRenameConfirm");
+  let plan,composing=false;
   const renameInput=()=>key==="line"?normalizeLineSymbols(input.value.trim()):input.value.trim();
   function updatePreview(message=""){
     const next=renameInput();
     plan=planOptionRename(snapshot,key,oldName,next);
-    original.textContent="原名稱　"+plan.original;
-    confirm.disabled=!!plan.error;
-    const feedback=message || (next!==plan.original ? plan.error : "");
-    note.textContent=feedback||"";note.hidden=!feedback;
-    input.setAttribute("aria-invalid",String(!!plan.error && next!==plan.original));
-    count.textContent="會更新 "+plan.rows.length+" 位客戶";
+    dialog.querySelector("[data-category-name]").textContent=plan.original;
+    confirm.disabled=composing||!!plan.error;
+    const feedback=message||(!composing&&next&&next!==plan.original?plan.error:"");
+    note.textContent=feedback||"";
+    input.setAttribute("aria-invalid",String(!!feedback));
+    setSavedOptionTip(count,label,plan.rows.length);
   }
   confirm.onclick=()=>{
-    if(confirm.disabled || !dialog.open)return;
+    if(composing||confirm.disabled||!dialog.open)return;
     const result=commitOptionRename(snapshot,key,oldName,renameInput(),plan);
     if(result.ok){dialog.close();toast("已重新命名，更新 "+plan.rows.length+" 位客戶");return;}
     if(result.close){dialog.close();toast(result.message);return;}
@@ -15043,12 +15088,17 @@ function openOptionRenameDialog(key,oldName,returnFocus){
     updatePreview(result.message || "更名未儲存，請稍後重試");
   };
   input.addEventListener("input",()=>updatePreview());
-  input.addEventListener("keydown",e=>{
-    if(e.key==="Enter" && !e.isComposing && e.keyCode!==229){e.preventDefault();e.stopPropagation();confirm.click();}
+  input.addEventListener("compositionstart",()=>{composing=true;confirm.disabled=true;});
+  input.addEventListener("compositionend",()=>{composing=false;updatePreview();});
+  dialog.addEventListener("keydown",e=>{
+    e.stopPropagation();
+    if(e.isComposing||composing||e.keyCode===229||e.target!==input)return;
+    if(e.key==="Enter"){e.preventDefault();if(!e.repeat)confirm.click();}
   });
-  body.querySelector("#optionRenameCancel").onclick=()=>dialog.close();
-  dialog.addEventListener("close",()=>returnFocus?.(),{once:true});
-  input.value=optionDisplayName(key,oldName,snapshot.settings.optionAliases||{});updatePreview();input.focus();input.select();
+  dialog.addEventListener("cancel",e=>{if(composing)e.preventDefault();});
+  dialog.querySelector("#optionRenameCancel").onclick=()=>dialog.close();
+  dialog.addEventListener("close",()=>{dialog.remove();applyPendingMergeIfAny();returnFocus?.();},{once:true});
+  updatePreview();document.body.append(dialog);dialog.showModal();
 }
 function updateDataNotice(){/* completion-check:start */window.refreshCompletionCheck?.();/* completion-check:end */
   const el=document.getElementById("dataNotice");if(!el)return;
