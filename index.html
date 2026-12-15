@@ -2685,7 +2685,8 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 #fltBody .fopt-blank input{position:absolute;left:2px}
 #fltBody .fopt-blank small{position:absolute;right:2px}
 #fieldOrder{position:fixed;inset:0;margin:auto;width:min(390px,calc(100% - 24px));max-height: min(80dvh,calc(100dvh - 20px));overflow:hidden;background:var(--card);color:var(--ink);padding:0;border:1px solid var(--line);border-radius:18px;box-shadow:0 16px 52px #15233038}
-#fieldOrder[open]{display:flex;flex-direction:column}
+#fieldOrder[open]{display:flex;flex-direction:column;overscroll-behavior-x:contain}
+#fieldOrder,#fieldOrderList{touch-action:pan-y pinch-zoom}
 #fieldOrder::backdrop{background:#16222a59}
 #fieldOrder header,#fieldOrder footer{padding:10px 14px;display:flex;gap:8px;align-items:center;flex:none}
 #fieldOrder header{justify-content:space-between;border-bottom:1px solid var(--line);font-size:1.02rem;font-weight:700}
@@ -3989,7 +3990,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16F";
+const APP_VERSION = "2026.12.16G";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -9519,7 +9520,7 @@ function bindOptionReorder(menu, renderMenu, getKey){
       if (!commit || target === from || !active()) return;
       const order = rows.map(el => el.dataset.v);
       order.splice(target, 0, order.splice(from, 1)[0]);
-      renderMenu(order);
+      renderMenu(order, target);
     }
     function up(e){
       if (e.pointerId !== down.pointerId) return;
@@ -11004,7 +11005,12 @@ orderDialog.addEventListener("keydown",e=>{
   d.values.splice(to,0,d.values.splice(i,1)[0]);drawOrderList(row.dataset.v);
  }
 });
-bindOptionReorder(orderList,order=>{orderEditor.values=order;drawOrderList();},()=>orderEditor);
+bindOptionReorder(orderList,(order,to)=>{
+ orderEditor.values=order;
+ drawOrderList();
+ // Replacing the dragged row removes the focused handle. Keep Esc inside this dialog.
+ orderList.children[to]?.querySelector("[data-order-handle]")?.focus({preventScroll:true});
+},()=>orderEditor);
 (function bindOrderEntry(){
  let hold=null,swallow=null;
  const reset=()=>{if(hold)clearTimeout(hold.timer);hold=null;};
@@ -14583,6 +14589,7 @@ catListEl.addEventListener("keydown",e=>{
   const calendar = document.getElementById("calBg");
   function mobilePicker(target){
     // Capture the top layer for the whole gesture, including on wide touch screens.
+    if (orderDialog.open) return orderDialog;
     const compact = matchMedia("(max-width:819px)").matches;
     const calendarOpen = calendar.classList.contains("open");
     if (!compact && !calendarOpen && !cardChoice) return null;
@@ -14600,7 +14607,8 @@ catListEl.addEventListener("keydown",e=>{
     return toptmenu.classList.contains("show") ? toptmenu : null;
   }
   function dismissPicker(layer){
-    if (layer === calendar) window.closeCal();
+    if (layer === orderDialog) finishFieldOrder(false);
+    else if (layer === calendar) window.closeCal();
     else if (layer === cardChoice?.menu) closeCardChoice(true);
     else if (layer===catBg) closeCatManager();
     else if (layer.matches("#tint-panel")) closeStatusColor(true);
@@ -14649,7 +14657,6 @@ catListEl.addEventListener("keydown",e=>{
 
   document.addEventListener("touchstart", function(e){
     picker?.removeEventListener("touchmove", trackPickerMove);
-    if(orderDialog.open){picker=null;track=false;return;}
     picker = mobilePicker(e.target);
     if (picker){
       track = false;
