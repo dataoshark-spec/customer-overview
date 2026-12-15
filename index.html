@@ -2583,7 +2583,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 :is(#toptmenu,#catmenu) .choice-new p:empty{display:none}
 :is(#toptmenu,#catmenu) .opt-add button:disabled{cursor:default;opacity:.48}
 :is(#toptmenu,#catmenu) .opt-rename-row mark{border-radius:3px;color:inherit;background:color-mix(in srgb,#eeb425 36%,transparent)}
-:is(#toptmenu,#catmenu) .choice-staged>button{display:flex;gap:7px;align-items:center;width:100%;flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal}
+:is(#toptmenu,#catmenu) .choice-staged>:is(.catmenu-opt,.cselect-opt){display:flex;gap:7px;align-items:center;width:100%;flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal}
 :is(#toptmenu,#catmenu) .choice-staged>button :is(.nm,.opt-txt){flex:1;min-width:0;overflow-wrap:anywhere}
 @media(pointer:coarse){
   :is(#toptmenu,#catmenu) .choice-search input{height:44px;font-size:16px}
@@ -3844,7 +3844,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15N";
+const APP_VERSION = "2026.12.15O";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8835,7 +8835,7 @@ function startTableChoice(panel,trigger,field,key){
   const it=tFindItem(trigger);
   if(!it)return false;
   const values=fieldVals(it,field);
-  tableChoice={panel,trigger,id:it.id,key,field,multi:!!MULTI_OPT_FIELDS[field],
+  tableChoice={panel,trigger,id:it.id,key,field,label:FLT_NAME[field],multi:!!MULTI_OPT_FIELDS[field],
     original:values,values:values.slice(),added:new Set(),query:"",composing:false};
   panel.style.height="";
   panel.__lp=false;
@@ -8862,7 +8862,9 @@ function sizeTableChoice(panel){
 }
 function endTableChoice(panel){
   if(tableChoice?.panel!==panel)return;
+  const dialog=tableChoice.dialog;
   tableChoice=null;
+  if(dialog){dialog.close();dialog.remove();}
   panel.style.height="";
   panel.classList.remove("has-query");
   verifyAbandonedStatus();
@@ -8902,7 +8904,9 @@ function drawTableChoice(it){
     btn.innerHTML=optionRing+'<span class="'+(cat?"nm":"opt-txt")+'"></span>';
     const row=document.createElement("div");
     row.className="opt-rename-row choice-staged";
+    btn.setAttribute("aria-keyshortcuts","F2");
     row.append(btn);
+    appendDraftActions(row,v);
     d.newBox.after(row);
     register(btn,v);
   };
@@ -9109,7 +9113,7 @@ function tableChoiceKey(e){
     const start=options.findIndex(o=>o.classList.contains("is-pri")||o.classList.contains("sel"));
     if(e.key==="F2"){
       if(e.target===d.input)return;
-      const rename=(current||options[start])?.closest(".opt-rename-row")?.querySelector("[data-rename-option]");
+      const rename=(current||options[start])?.closest(".opt-rename-row")?.querySelector("[data-rename-option],[data-draft-rename]");
       if(rename){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)rename.click();}
       return;
     }
@@ -9141,6 +9145,7 @@ function openCatMenu(trigger){
 function catMenuOutside(e){ if (eventWithin(e,catmenu) || e.target.closest(".tcat-trigger")) return; closeCatMenu(); }
 function closeCatMenu(){ endTableChoice(catmenu); document.removeEventListener("click", catMenuOutside); document.removeEventListener("scroll", dismissCatOnScroll, true); catmenu.classList.remove("show"); catTrigger = null;/* menu-scroll-anchor:start */catMenuAnchorBox=null;/* menu-scroll-anchor:end */ if (window.refreshLed) window.refreshLed(); }
 catmenu.addEventListener("click", e=>{
+  if(handleTableDraft(e))return;
   const color=e.target.closest("[data-cat-tint]");
   if(color){
     const cat=cats.find(c=>c.key===color.dataset.catTint);
@@ -9155,12 +9160,9 @@ catmenu.addEventListener("click", e=>{
   const rename=e.target.closest("[data-rename-option]");
   if(rename){
     e.stopPropagation();
-    const id=tFindItem(catTrigger)?.id;
+    const trigger=catTrigger;
     closeCatMenu();
-    openOptionRenameDialog("cat",rename.dataset.renameOption,()=>{
-      const row=Array.from(tableWrap.querySelectorAll("tr[data-id]")).find(r=>r.dataset.id===id);
-      row?.querySelector(".tcat-trigger")?.focus({preventScroll:true});
-    });return;
+    openOptionRenameDialog("cat",rename.dataset.renameOption,optionFocusReturn(trigger,"cat"));return;
   }
   pickTableChoice(e);
 });
@@ -9276,19 +9278,16 @@ function verifyAbandonedStatus(){
   return true;
 }
 toptmenu.addEventListener("click", e => {
+  if(handleTableDraft(e))return;
   if (e.target.closest("[data-close-picker],[data-close-options]")){
     e.stopPropagation(); const trigger=toptTrigger; closeOptMenu(); trigger?.focus({preventScroll:true}); return;
   }
   const rename=e.target.closest("[data-rename-option]");
   if(rename){
     e.stopPropagation();
-    const key=toptKey, id=tFindItem(toptTrigger)?.id;
+    const key=toptKey,restoreFocus=optionFocusReturn(toptTrigger,key);
     closeOptMenu();
-    openOptionRenameDialog(key,rename.dataset.renameOption,()=>{
-      const row=Array.from(tableWrap.querySelectorAll("tr[data-id]")).find(r=>r.dataset.id===id);
-      const field=renameFieldCode(key);
-      (row?.querySelector('.topt-trigger[data-field="'+field+'"]')||tableWrap.querySelector('[data-flt="'+field+'"]'))?.focus({preventScroll:true});
-    });
+    openOptionRenameDialog(key,rename.dataset.renameOption,restoreFocus);
     return;
   }
   pickTableChoice(e);
@@ -11225,6 +11224,16 @@ function drawCardChoice(d){
   refreshCardChoice(d);
   menu.scrollTop=scroll;
 }
+function appendDraftActions(row,v){
+  for(const action of ["rename","delete"]){
+    const btn=document.createElement("button"),rename=action==="rename";
+    btn.type="button";btn.className=rename?"opt-rename-btn":"opt-del";
+    btn.setAttribute("data-draft-"+action,v);
+    btn.textContent=rename?"重新命名":"刪除";
+    btn.setAttribute("aria-label",btn.textContent+"「"+v+"」");
+    row.append(btn);
+  }
+}
 function addCardRow(d,v){
   // A value staged only in this form is not a global management target.
   const row=document.createElement("div");
@@ -11236,14 +11245,7 @@ function addCardRow(d,v){
   el.setAttribute("aria-keyshortcuts","F2");
   if(d.key==="cat")el.setAttribute("role","option");
   row.append(el);
-  for(const action of ["rename","delete"]){
-    const btn=document.createElement("button"),rename=action==="rename";
-    btn.type="button";btn.className=rename?"opt-rename-btn":"opt-del";
-    btn.setAttribute("data-draft-"+action,v);
-    btn.textContent=rename?"重新命名":"刪除";
-    btn.setAttribute("aria-label",btn.textContent+"「"+v+"」");
-    row.append(btn);
-  }
+  appendDraftActions(row,v);
   d.novel.after(row);
   d.rows.set(v,{el,row,name:v,text:el.querySelector(".opt-txt")});
 }
@@ -11251,7 +11253,20 @@ function addCardRow(d,v){
 // It has no global identity. Never call the shared option manager for it.
 // Render the same five presentations for menu drafts and saved options.
 // Each caller still owns its own validation, write scope and cancellation.
-function renderOptionDialog(dialog,kind,label,name){
+// A rapid second tap may land on the newly opened confirmation at the same spot.
+// Don't delay normal interaction elsewhere or keyboard activation.
+function protectOptionDelete(dialog,opening){
+  if(!opening?.detail)return;
+  const {clientX:x,clientY:y,pointerType}=opening;
+  const radius=pointerType==="touch"?24:10;
+  const until=performance.now()+400;
+  dialog.querySelector("[data-category-confirm]").addEventListener("click",e=>{
+    if(e.detail&&e.timeStamp<until&&Math.hypot(e.clientX-x,e.clientY-y)<=radius){
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+  },true);
+}
+function renderOptionDialog(dialog,kind,label,name,table=false){
   const rename=kind<=2, draft=kind===1||kind===3, used=kind===5;
   const id=draft?"draftChoice":rename?"optionRename":"optionDelete";
   const action=rename?"確認改名":"確認刪除";
@@ -11276,7 +11291,8 @@ function renderOptionDialog(dialog,kind,label,name){
   dialog.querySelector("[data-category-kind]").textContent=(draft?"暫存":"")+label;
   dialog.querySelector("[data-category-name]").textContent=name;
   const tip=dialog.querySelector("[data-category-tip]");
-  if(draft)tip.innerHTML=action+'後，回到下拉選單<span class="category-keep">按 <em data-choice-action>選擇</em> 才會更新表單。</span>';
+  if(draft)tip.innerHTML=action+'後，回到下拉選單<span class="category-keep">按 <em data-choice-action>'+
+    (table?'儲存</em> 才會更新這筆客戶。':'選擇</em> 才會更新表單。')+'</span>';
   else if(!used)setSavedOptionTip(tip,label,0);
   if(!draft)dialog.querySelector(".x").onclick=()=>dialog.querySelector("[data-category-cancel]").click();
   return dialog;
@@ -11287,14 +11303,23 @@ function setSavedOptionTip(tip,label,total){
   tip.dataset.total=String(total);
   tip.innerHTML=esc(msg)+'<span class="category-keep">確認後 <em>立即生效</em> 。</span>';
 }
-function editCardDraft(d,button){
+function handleTableDraft(e){
+  const button=e.target.closest("[data-draft-rename],[data-draft-delete]");
+  if(!button||!tableChoice?.panel.contains(button))return false;
+  e.stopPropagation();
+  editChoiceDraft(tableChoice,button,e);
+  return true;
+}
+function editChoiceDraft(d,button,opening){
+  const table=!!d.panel, active=()=>d===(table?tableChoice:cardChoice);
   const rename=button.hasAttribute("data-draft-rename");
   const old=rename?button.dataset.draftRename:button.dataset.draftDelete;
   const entry=d.rows.get(old);
-  if(d!==cardChoice||!d.added.has(old)||!entry?.row.contains(button)||d.dialog||d.composing)return;
+  if(!active()||!d.added.has(old)||!entry?.row.contains(button)||d.dialog||d.composing)return;
   const dialog=d.dialog=document.createElement("dialog");
   dialog.className="data-dialog";dialog.dataset.draftDialog=rename?"rename":"delete";
-  renderOptionDialog(dialog,rename?1:3,d.label,old);
+  renderOptionDialog(dialog,rename?1:3,d.label,old,table);
+  if(!rename)protectOptionDelete(dialog,opening);
   const input=dialog.querySelector("input"),ok=dialog.querySelector("[data-draft-confirm]");
   const error=dialog.querySelector("#draftChoiceError");
   let composing=false;
@@ -11311,22 +11336,27 @@ function editCardDraft(d,button){
     dialog.close();dialog.remove();
   }
   function apply(){
-    if(d!==cardChoice||d.dialog!==dialog||composing||!d.added.has(old))return;
+    if(!active()||d.dialog!==dialog||composing||!d.added.has(old))return;
     const next=rename?review():"";
     if(ok.disabled)return;
     const selected=d.values.includes(old);
     d.added.delete(old);d.rows.delete(old);
     if(rename){
-      d.added.add(next);addCardRow(d,next);
+      d.added.add(next);if(table)d.addRow(next);else addCardRow(d,next);
       entry.row.before(d.rows.get(next).row);
     }
     entry.row.remove();
     d.values=d.values.map(v=>v===old?next:v).filter(Boolean);
-    d.cleared=!d.values.length;
-    d.picked=selected?next:d.values[0]||"";
-    d.query="";d.input.value=d.multi?"":d.rows.get(d.values[0])?.name||"";
-    finish();refreshCardChoice(d);
-    (d.rows.get(next)?.el||d.rows.get(d.values[0])?.el||d.empty).focus({preventScroll:true});
+    // A discarded, unsaved single pick must not clear a stored field.
+    if(table&&!rename&&selected&&!d.multi)d.values=d.original.slice();
+    d.cleared=!d.values.length&&(!table||d.multi);
+    const focusRow=d.rows.get(next)||d.rows.get(d.values[0]);
+    d.picked=table?(rename&&selected?next:d.values[0]):selected?next:d.values[0]||"";
+    d.query="";
+    d.input.value=d.multi||(table&&selected&&!rename)?"":d.rows.get(d.values[0])?.name||"";
+    finish();
+    if(table)refreshTableChoice(d);else refreshCardChoice(d);
+    (focusRow?.btn||focusRow?.el||d.empty).focus({preventScroll:true});
   }
   if(input){
     ok.disabled=true;
@@ -11478,7 +11508,7 @@ function bindCardChoice(sel,btn,menu,key,multi,get,set){
     const target=e.target;
     if(target.closest("[data-close-options]")){e.stopPropagation();closeStatusColor();closeCardChoice(true);return;}
     const draft=target.closest("[data-draft-rename],[data-draft-delete]");
-    if(draft){e.stopPropagation();editCardDraft(d,draft);return;}
+    if(draft){e.stopPropagation();editChoiceDraft(d,draft,e);return;}
     const rename=target.closest("[data-rename-option]");
     if(rename){
       e.stopPropagation();closeCardChoice();
@@ -13853,15 +13883,13 @@ catListEl.addEventListener("click", e => {
   const rename=e.target.closest("[data-rename-option]");
   if(rename){
     const key=rename.dataset.renameOption;
-    openOptionRenameDialog("cat",key,()=>{
-      Array.from(catListEl.querySelectorAll("[data-rename-option]")).find(btn=>btn.dataset.renameOption===key)?.focus({preventScroll:true});
-    });return;
+    openOptionRenameDialog("cat",key,optionFocusReturn(rename,"cat"));return;
   }
   const del = e.target.closest(".cat-del");
   if (!del) return;
   const item = e.target.closest(".cat-item");
   const key = item.dataset.key;
-  openOptionDelete("cat",key,del);
+  openOptionDelete("cat",key,del,undefined,e);
 });
 
 // ---- 類別拖曳排序 ----
@@ -14585,18 +14613,29 @@ window._persistData = storeCurrentState;
 function readOptionRenameState(key){
   if(!Object.hasOwn(RENAME_FIELDS,key))throw new Error("此欄位無法重新命名");
   if(!storageOK||window._storageCorrupt||window._saveError)throw new Error("請先確認本機資料已安全儲存");
-  let state=dataState;
+  let state=dataState,resolved=null;
   const raw=localStorage.getItem(DATA_V6_KEY);
   if(raw!==null){
     let stored;
     try{stored=DataCore.validateState(JSON.parse(raw));}
     catch(e){markCorruptStore(DATA_V6_KEY,raw,e);throw new Error("本機資料無法讀取，請先確認備份");}
-    state=DataCore.merge(state,stored);
+    const identical=!window._pendingMerge&&!needsDataPaint&&!autoApplyBusy&&raw===JSON.stringify(state);
+    if(identical&&Object.values(stored.records).every(fields=>Object.values(fields).every(cell=>{
+      if(cell.choices.length!==1)return false;
+      const {actor}=cell.choices[0];
+      return !actor.startsWith("legacy-")||actor.startsWith("legacy-v7-");
+    }))){
+      const prefsOnly={...stored,records:{}};
+      const mergedPrefs=DataCore.merge(prefsOnly,prefsOnly);
+      state={...stored,prefs:mergedPrefs.prefs};
+      // Every customer field already has one normalized choice. Only preferences can still conflict.
+      resolved={...state,prefs:DataCore.autoLatest(mergedPrefs).prefs};
+    }else state=DataCore.merge(state,stored);
   }
   if(window._pendingMerge)state=DataCore.merge(state,window._pendingMerge);
   if(DataCore.epochCmp(state.epoch,savedViewState.epoch)!==0)
     throw new Error("另一台裝置已還原整份資料，請關閉視窗並等候更新後重試");
-  const view=DataCore.project(DataCore.autoLatest(state));
+  const view=DataCore.project(resolved||DataCore.autoLatest(state));
   const settings={...defaultPreferenceView().settings,...view.settings,opts:normOpts(view.settings.opts)};
   const names=key==="cat"?(state.prefs.cats?view.cats:DEFAULT_CATS).map(c=>c.key):optList(key,settings.opts,view.items,settings.optorder);
   return {state,view,settings,names};
@@ -14669,7 +14708,32 @@ function planOptionDelete(snapshot,key,from,to){
   const result=DataCore.capture(snapshot.state,next,editActor,stamp,previous,view);
   DataCore.validateState(result);return result;
 }
-function openOptionDelete(key,from,anchor,label=RENAME_FIELDS[key]){
+function optionFocusReturn(anchor,key){
+  const managed=!!anchor&&catListEl.contains(anchor);
+  const index=managed?[...catListEl.querySelectorAll(".cat-item")].indexOf(anchor.closest(".cat-item")):-1;
+  const top=managed?catListEl.parentElement.scrollTop:0;
+  const id=anchor?.closest("tr[data-id]")?.dataset.id,field=renameFieldCode(key);
+  return ()=>{
+    if(document.querySelector("dialog[open]"))return;
+    let target=anchor;
+    if(managed&&catBg.classList.contains("open")){
+      const rows=catListEl.querySelectorAll(".cat-item");
+      if(!anchor.isConnected){
+        const row=Array.from(rows).find(r=>r.dataset.key===anchor.dataset.renameOption)||rows[Math.min(index,rows.length-1)];
+        target=row?.querySelector("[data-rename-option]")||catNewEl;
+      }
+      catListEl.parentElement.scrollTop=top;
+    }else if(id&&!anchor.isConnected){
+      const row=Array.from(tableWrap.querySelectorAll("tr[data-id]")).find(r=>r.dataset.id===id);
+      target=row?.querySelector('.topt-trigger[data-field="'+field+'"],.tcat-trigger[data-field="'+field+'"]')||
+        tableWrap.querySelector('[data-flt="'+field+'"]');
+    }
+    if(target?.isConnected&&(!document.activeElement||document.activeElement===document.body||document.activeElement===anchor))
+      target.focus({preventScroll:true});
+  };
+}
+function openOptionDelete(key,from,anchor,label=RENAME_FIELDS[key],opening){
+  const restoreFocus=optionFocusReturn(anchor,key);
   if(document.querySelector("#optionDeleteDialog"))return;
   let snapshot;
   try{snapshot=readOptionRenameState(key);}catch(error){toast(error.message);return;}
@@ -14681,6 +14745,7 @@ function openOptionDelete(key,from,anchor,label=RENAME_FIELDS[key]){
   const dialog=document.createElement("dialog");
   dialog.id="optionDeleteDialog";
   renderOptionDialog(dialog,needsTarget?5:4,label,display(from));
+  protectOptionDelete(dialog,opening);
   const list=dialog.querySelector("#replacementList"),ok=dialog.querySelector("[data-confirm]");
   const tip=dialog.querySelector("[data-category-tip]");
   let replacement=null,saving=false;
@@ -14735,7 +14800,7 @@ function openOptionDelete(key,from,anchor,label=RENAME_FIELDS[key]){
   document.body.append(dialog);
   dialog.addEventListener("keydown",e=>e.stopPropagation());
   dialog.addEventListener("cancel",e=>{if(saving)e.preventDefault();});
-  dialog.addEventListener("close",()=>{dialog.remove();if(anchor?.isConnected)anchor.focus({preventScroll:true});},{once:true});
+  dialog.addEventListener("close",()=>{dialog.remove();restoreFocus();},{once:true});
   dialog.querySelector("[data-cancel]").onclick=()=>{if(!saving)dialog.close();};
   ok.onclick=async()=>{
     if(saving||ok.disabled)return;
@@ -14773,7 +14838,7 @@ document.addEventListener("click",event=>{
     button.closest(".opt-sel,.cselect")?.querySelector("button");
   const label=cardChoice?.menu.contains(button)?cardChoice.label:undefined;
   closeOptMenu();closeCatMenu();closeCardChoice();
-  openOptionDelete(button.dataset.deleteKey,button.dataset.del,anchor,label);
+  openOptionDelete(button.dataset.deleteKey,button.dataset.del,anchor,label,event);
 },true);
 function contradictoryQuantity(key,raw,label){
   if(key!=="pnum"&&key!=="rooms")return false;
