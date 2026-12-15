@@ -1145,6 +1145,9 @@
     transition:opacity .2s ease,transform .2s ease;max-width:min(94%,480px);text-align:left;line-height:1.5;overflow-wrap:anywhere;}
   .toast-in{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
   .toast.copy-result{width:max-content;}
+  .toast.picker-result{z-index:500;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;
+    padding:12px 20px;border-radius:999px;text-align:center;}
+  .toast.picker-result .toast-in{display:block;overflow:visible;}
   .toast.copy-result .toast-in{display:block;max-height:55vh;max-height:55dvh;}
   .toast .copied-value{color:#ffda83;overflow-wrap:anywhere;}
   .toast.show{opacity:1;transform:translate(-50%,0);}
@@ -3863,7 +3866,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15R";
+const APP_VERSION = "2026.12.15S";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10984,7 +10987,11 @@ updateSortLabel();
 // ---- Toast + confirm dialog (native alert/confirm are blocked in the sandbox) ----
 const toastEl = document.getElementById("toast");
 let toastTimer = null;
-function toast(msg, copiedText){
+function showPickerResult(action,count){
+  toast(action+(count?"，已更新 "+count+" 位客戶":""),undefined,true);
+}
+function toast(msg, copiedText, pickerResult=false){
+  toastEl.classList.toggle("picker-result",pickerResult===true);
   toastEl.textContent = "";
   const _ti = document.createElement("div");
   _ti.className = "toast-in";
@@ -14876,7 +14883,7 @@ function openOptionDelete(key,from,anchor,label=RENAME_FIELDS[key],opening){
       paintDataState(next,true);
       syncDeletedOptionDraft(key,from,target);
       if(catBg.classList.contains("open"))renderCatList();
-      window.scheduleSync?.();dialog.close();toast("已刪除選項"+(used?"，已更新 "+used+" 位客戶":""));
+      window.scheduleSync?.();dialog.close();showPickerResult("已刪除選項",used);
     }catch(error){
       dialog.querySelector('[role="alert"]').textContent=error.message||"未能儲存，請再試一次";
     }finally{saving=false;ok.disabled=false;}
@@ -15201,7 +15208,7 @@ function openOptionRenameDialog(key,oldName,returnFocus,label=RENAME_FIELDS[key]
   confirm.onclick=()=>{
     if(composing||confirm.disabled||!dialog.open)return;
     const result=commitOptionRename(snapshot,key,oldName,renameInput(),plan);
-    if(result.ok){dialog.close();toast("已重新命名，更新 "+plan.rows.length+" 位客戶");return;}
+    if(result.ok){dialog.close();showPickerResult("已重新命名",plan.rows.length);return;}
     if(result.close){dialog.close();toast(result.message);return;}
     if(result.snapshot)snapshot=result.snapshot;
     updatePreview(result.message || "更名未儲存，請稍後重試");
