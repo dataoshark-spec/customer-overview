@@ -2521,18 +2521,29 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #modalBg [data-card-picker] .choice-new{margin:5px 4px;min-width:0;overflow-wrap:anywhere}
 #modalBg [data-use-new]{width:100%;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface-1);font:inherit;font-size:.9rem;color:var(--accent-deep);overflow-wrap:anywhere;cursor:pointer}
 #modalBg [data-card-picker] .choice-new p{color:var(--ink-soft);font-size:.86rem;line-height:1.55;overflow-wrap:anywhere;margin:8px}
-#modalBg [data-card-picker] .choice-new p[data-card-hint]{color:var(--accent-deep);text-wrap:pretty}
+#modalBg [data-card-picker] .choice-new p[data-card-hint]{color:var(--ink);font-size:14px;font-weight:400;text-wrap:pretty}
 #modalBg [data-card-hint] .keep-word{white-space:nowrap}
 #modalBg [data-card-new-value]{color:#936500;font-weight:700;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate}
 [data-theme="dark"] #modalBg [data-card-new-value]{color:#ffd65c}
-.data-dialog[data-draft-dialog]{position:fixed;inset:0;margin:auto;width:min(400px,calc(100vw - 24px));background:var(--card);overflow:auto}
-[data-draft-dialog] .draft-current{overflow-wrap:anywhere;max-height:25dvh;overflow:auto}
-[data-draft-dialog] input{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px 12px;font-size:16px;margin-top:12px}
+#modalBg [data-card-hint] [data-choice-action],[data-draft-dialog] [data-choice-action]{color:var(--accent-deep);font-weight:700;white-space:nowrap}
+.data-dialog[data-draft-dialog]{position:fixed;inset:0;margin:auto;width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--card);overflow:auto;overscroll-behavior:contain;color:var(--ink)}
+[data-draft-dialog] .data-dialog-head h2{font-size:18px;line-height:1.4;text-wrap:balance}
+[data-draft-dialog] .draft-label{display:block;font-size:14px;font-weight:600;line-height:1.5;margin-bottom:5px}
+[data-draft-dialog] [data-draft-current]{font-size:20px;font-weight:700;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate;max-height:25dvh;overflow:auto}
+[data-draft-dialog] label.draft-label{margin-top:16px}
+[data-draft-dialog] input{width:100%;box-sizing:border-box;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px 12px;font-size:16px}
 [data-draft-dialog] input:focus{outline:2px solid var(--accent);outline-offset:1px}
+[data-draft-dialog] [data-draft-tip]{font-size:14px;line-height:1.55;font-weight:400;margin:14px 0 0;color:var(--ink);text-wrap:pretty}
 [data-draft-dialog] [role=status]:not(:empty){margin-top:8px;color:var(--danger);font-size:.88rem}
 [data-draft-dialog] .draft-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 [data-draft-dialog] .s-btn{text-align:center;min-height:44px}
 [data-draft-dialog] [data-draft-confirm]:disabled{opacity:.48;cursor:default}
+@media(max-height:420px){
+  [data-draft-dialog] .data-dialog-head{padding-block:8px}
+  [data-draft-dialog] .data-dialog-body{padding-block:10px}
+  [data-draft-dialog] label.draft-label,[data-draft-dialog] .draft-actions,[data-draft-dialog] [data-draft-tip]{margin-top:8px}
+  [data-draft-dialog] .s-btn{padding-block:8px}
+}
 #modalBg [data-card-picker] .choice-new p:empty{display:none}
 #modalBg [data-card-picker] .opt-rename-row mark{border-radius:3px;color:inherit;background:color-mix(in srgb,#eeb425 36%,transparent)}
 #modalBg [data-card-picker] .choice-staged .opt-txt{min-width:0;overflow-wrap:anywhere;flex:1}
@@ -3818,7 +3829,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15L";
+const APP_VERSION = "2026.12.15M";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11230,13 +11241,17 @@ function editCardDraft(d,button){
   if(d!==cardChoice||!d.added.has(old)||!entry?.row.contains(button)||d.dialog||d.composing)return;
   const dialog=d.dialog=document.createElement("dialog");
   dialog.className="data-dialog";dialog.dataset.draftDialog=rename?"rename":"delete";
+  const action=rename?"確認改名":"確認刪除";
   dialog.setAttribute("aria-labelledby","draftChoiceTitle");
+  dialog.setAttribute("aria-describedby","draftChoiceCurrent draftChoiceTip");
   dialog.innerHTML='<div class="data-dialog-head"><h2 id="draftChoiceTitle"></h2><button type="button" class="x" aria-label="關閉">×</button></div>'+
-    '<div class="data-dialog-body"><div class="draft-current"></div>'+
-    (rename?'<input type="text" aria-label="新名稱" aria-describedby="draftChoiceError" autocomplete="off" autofocus><div id="draftChoiceError" role="status"></div>':'')+
-    '<div class="draft-actions"><button type="button" data-cancel class="s-btn">取消</button><button type="button" data-draft-confirm class="s-btn s-btn-primary">'+(rename?'確認改名':'確認刪除')+'</button></div></div>';
-  dialog.querySelector("h2").textContent=(rename?"重新命名":"刪除")+d.label;
-  dialog.querySelector(".draft-current").textContent=rename?old:"要刪除這次新增的「"+old+"」嗎？";
+    '<div class="data-dialog-body"><div class="draft-label">'+(rename?"目前名稱":"要刪除的名稱")+'</div>'+
+    '<div data-draft-current id="draftChoiceCurrent"></div>'+
+    (rename?'<label class="draft-label" for="draftChoiceName">變更名稱</label><input id="draftChoiceName" type="text" aria-describedby="draftChoiceError" autocomplete="off" autofocus><div id="draftChoiceError" role="status"></div>':'')+
+    '<p data-draft-tip id="draftChoiceTip">'+action+'後，回到下拉選單按 <span data-choice-action>選擇</span> 才會更新表單。</p>'+
+    '<div class="draft-actions"><button type="button" data-cancel class="s-btn">取消</button><button type="button" data-draft-confirm class="s-btn s-btn-primary">'+action+'</button></div></div>';
+  dialog.querySelector("h2").textContent=(rename?"重新命名 ":"刪除 ")+"暫存"+d.label+(rename?"":"？");
+  dialog.querySelector("[data-draft-current]").textContent=old;
   const input=dialog.querySelector("input"),ok=dialog.querySelector("[data-draft-confirm]");
   const error=dialog.querySelector("#draftChoiceError");
   let composing=false;
@@ -11244,8 +11259,8 @@ function editCardDraft(d,button){
     const v=choiceText(d,input.value),folded=v.toLowerCase();
     const taken=Array.from(d.rows).some(([key,r])=>key!==old&&(key.toLowerCase()===folded||r.name.toLowerCase()===folded));
     const limit=d.key==="cat"?100:2000;
-    error.textContent=!v?"請輸入新名稱":v.length>limit?"名稱最多 "+limit+" 字":taken?"已有相同名稱的選項":"";
-    ok.disabled=composing||v===old||!!error.textContent;
+    error.textContent=!v||composing?"":v.length>limit?"名稱最多 "+limit+" 字":taken?"已有相同名稱的選項":"";
+    ok.disabled=composing||!v||v===old||!!error.textContent;
     return v;
   }
   function finish(){
@@ -11271,7 +11286,7 @@ function editCardDraft(d,button){
     (d.rows.get(next)?.el||d.rows.get(d.values[0])?.el||d.empty).focus({preventScroll:true});
   }
   if(input){
-    input.value=old;review();
+    ok.disabled=true;
     input.addEventListener("input",review);
     input.addEventListener("compositionstart",()=>{composing=true;ok.disabled=true;});
     input.addEventListener("compositionend",()=>{composing=false;review();});
@@ -11289,7 +11304,6 @@ function editCardDraft(d,button){
   });
   dialog.addEventListener("cancel",e=>{e.preventDefault();if(!composing)finish();});
   document.body.append(dialog);dialog.showModal();
-  if(input)input.select();
 }
 function refreshCardChoice(d){
   const {menu,values,key,multi}=d;
@@ -11334,7 +11348,8 @@ function refreshCardChoice(d){
   if(novel&&add.hidden){
     const span=(text,cls)=>{const el=document.createElement("span");el.className=cls;el.textContent=text;return el;};
     const value=span(query,"");value.dataset.cardNewValue="";
-    hint.replaceChildren("按 ",span("選擇","keep-word")," 將 ",value," 帶入"+d.label+"，",span("儲存","keep-word"),"整頁後才會生效。");
+    const action=span("選擇","keep-word");action.dataset.choiceAction="";
+    hint.replaceChildren("按 ",action," 將 ",value," 帶入"+d.label+"，",span("儲存","keep-word"),"整頁後才會生效。");
   }else hint.replaceChildren();
   d.single=query?(exact||query):values[0]||"";
   d.save.disabled=d.composing||(!multi&&!query&&!d.input.value.trim()&&!d.cleared)||(novel&&(multi?!matches:!!matches));
