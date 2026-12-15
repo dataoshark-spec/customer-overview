@@ -3806,7 +3806,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15J";
+const APP_VERSION = "2026.12.15K";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11168,7 +11168,7 @@ function drawCardChoice(d){
     '<button type="button" class="cselect-opt topt-empty" '+(key==="cat"?'data-key="" role="option"':'data-v=""')+' data-card-value="" aria-label="清空'+label+'">—</button>'+
     '<div class="choice-new" hidden><button type="button" data-use-new></button><p role="status"></p></div>'+
     list.map(v=>cardOptionRow(d,v)).join("")+
-    '<div class="opt-add"><div class="opt-add-actions"><button type="button" data-close-options>關閉</button><button type="button" data-card-save>套用</button></div></div>';
+    '<div class="opt-add"><div class="opt-add-actions"><button type="button" data-close-options>關閉</button><button type="button" data-card-save>選擇</button></div></div>';
   d.input=menu.querySelector("[data-card-query]");
   d.input.value=text;
   d.empty=menu.querySelector(".topt-empty");
@@ -11236,7 +11236,7 @@ function refreshCardChoice(d){
   const add=d.novel.querySelector("button"),hint=d.novel.querySelector("p");
   add.hidden=!multi&&!matches;add.disabled=d.composing;
   add.textContent=novel&&!add.hidden?"選用新值「"+query+"」":"";
-  hint.textContent=novel&&add.hidden?"按「套用」將「"+query+"」帶入"+d.label+"，儲存整頁後才會生效。":"";
+  hint.textContent=novel&&add.hidden?"按「選擇」將「"+query+"」帶入"+d.label+"，儲存整頁後才會生效。":"";
   d.single=query?(exact||query):values[0]||"";
   d.save.disabled=d.composing||(!multi&&!query&&!d.input.value.trim()&&!d.cleared)||(novel&&(multi?!matches:!!matches));
 }
