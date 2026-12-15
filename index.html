@@ -2442,7 +2442,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
   :is(#catmenu,#toptmenu).show{width:320px;max-width:calc(100vw - 20px);box-sizing:border-box;padding:8px 8px 0;scroll-padding-block:62px 100px}
   #catmenu.show:has(.opt-rename-row){max-width:calc(100vw - 20px)}
   :is(#catmenu,#toptmenu).show>.opt-add{margin:4px -8px 0;padding:9px 12px;border-radius:0;z-index:2}
-  :is(#catmenu,#toptmenu).show>.status-menu-head{position:sticky;top:-8px;z-index:2;background:var(--card)}
+  :is(#catmenu,#toptmenu).show>.status-menu-head{position:sticky;top:0;z-index:2;background:var(--card);box-shadow:0 -8px var(--card)}
 }
 /* Secondary choices reserve the primary badge's space so hovering never shifts a label. */
 :is(#catmenu,#toptmenu) .opt-rename-row .pri-pin.is-set{
@@ -2471,6 +2471,8 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #modalBg .cselect > .choice-hints{position:absolute}
 #modalBg .cselect:not(.open) > .choice-hints{display:none}
 #toptmenu:has(~ #tint-panel.table-tint) + .choice-hints{visibility:hidden;}
+/* Prevent overscroll from stretching options past the stationary hint mask. */
+.choice-scroll{overscroll-behavior-y:none!important}
 .choice-hints{position:fixed;overflow:hidden;pointer-events:none;}
 .choices-frame{position:relative;display:flex;flex-direction:column;min-height:0}
 .choices-frame > .choice-hints{position:absolute;inset:0;z-index:1}
@@ -2482,7 +2484,20 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #sortMenu > *{flex-shrink:0}
 #sortSel > .choice-hints{position:absolute}
 #sortSel:not(.open) > .choice-hints,#catInkMenu[hidden]+.choice-hints{display:none}
-.choice-hints span{position:absolute;inset-inline:0;bottom:0;height:min(36px,35%);display:grid;align-content:end;justify-content:center;background:linear-gradient(transparent,var(--card));}
+.choice-hints span{position:absolute;inset-inline:0;bottom:0;height:min(36px,35%);display:grid;align-content:end;justify-content:center;background:linear-gradient(transparent,var(--card) 72%);box-shadow:inset 0 -4px var(--card)}
+/* At fractional display scales, let the sticky surface meet the opaque end of its hint.
+   Limit the overlap to a visible arrow so the first and last rows remain unobscured. */
+.choice-scroll:has(+ .choice-hints > [data-direction=up]:not([hidden])) > :is(.card-search,.status-menu-head){
+  box-shadow:0 3px var(--card)
+}
+@media(min-width:820px){
+  :is(#catmenu,#toptmenu).show:has(+ .choice-hints > [data-direction=up]:not([hidden])) > .status-menu-head{
+    box-shadow:0 -8px var(--card),0 3px var(--card)
+  }
+}
+.choice-scroll:has(+ .choice-hints > [data-direction=down]:not([hidden])) > .opt-add{
+  box-shadow:0 -3px var(--card)
+}
 .choice-hints span:first-child{top:0;bottom:auto;transform:rotate(180deg);}
 .choice-hints span[hidden]{display:none;}
 .choice-hints svg{width:24px;height:24px;color:var(--ink);opacity:.55;animation:catsMoreBob 1.7s ease-in-out infinite;}
@@ -2501,7 +2516,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #modalBg [data-card-clear]{display:grid;place-items:center;position:absolute;inset:10px 13px 10px auto;width:38px;min-height:0;border:0;border-radius:8px;padding:0;background:transparent;color:var(--text-faint);cursor:pointer}
 #modalBg [data-card-clear]:hover{color:var(--ink)}
 #modalBg [data-card-picker] [hidden],#modalBg [data-card-picker].has-query .opt-drag{display:none!important}
-#modalBg [data-card-picker] .opt-add{z-index:3}
+#modalBg [data-card-picker] .opt-add{z-index:3;border-radius:0}
 #modalBg [data-card-save]:disabled{opacity:.48;cursor:default}
 #modalBg [data-card-picker] .choice-new{margin:5px 4px;min-width:0;overflow-wrap:anywhere}
 #modalBg [data-use-new]{width:100%;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface-1);font:inherit;font-size:.9rem;color:var(--accent-deep);overflow-wrap:anywhere;cursor:pointer}
@@ -2553,7 +2568,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
   }
 }
 @media(min-width:820px){
-  :is(#catmenu,#toptmenu).show>.status-menu-head{padding-inline:4px}
+  :is(#catmenu,#toptmenu).show>.status-menu-head{margin-inline:-8px;padding-inline:12px}
 }
 :is(#catmenu,#toptmenu).show>.opt-add,#modalBg .opt-menu[data-card-picker]>.opt-add{
   margin-top:auto;padding-inline:12px
@@ -3770,7 +3785,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15F";
+const APP_VERSION = "2026.12.15G";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8668,6 +8683,7 @@ function pickerHeading(label, record, menuId){
     '</strong><button type="button" data-close-picker aria-label="關閉'+esc(label)+'選單">×</button></div>';
 }
 function bindChoiceHints(list){
+  list.classList.add("choice-scroll");
   const formAnchor=list.closest("#modalBg .cselect,#sortSel");
   const layer=document.createElement("div");
   layer.className="choice-hints";
@@ -8683,23 +8699,27 @@ function bindChoiceHints(list){
   let frame=0;
   function paint(){
     frame=0;
-    const limit=list.scrollHeight-list.clientHeight;
-    if(!list.clientHeight||limit<=1){layer.remove();return;}
-    if(list.parentElement.matches(".cat-scroll-frame,.choices-frame")){
-      if(!layer.isConnected)list.after(layer);
-      hints[0].hidden=list.scrollTop<=1;
-      hints[1].hidden=limit-list.scrollTop<=1;
-      return;
-    }
+    const edge=4,limit=list.scrollHeight-list.clientHeight;
+    if(!list.clientHeight||limit<=edge){layer.remove();return;}
+    const framed=list.parentElement.matches(".cat-scroll-frame,.choices-frame");
     const rect=list.getBoundingClientRect();
-    const head=list.querySelector(":scope > .status-menu-head,:scope > .card-search"),foot=list.querySelector(":scope > .opt-add");
-    const top=Math.max(rect.top+list.clientTop,head?.getBoundingClientRect().bottom??rect.top);
-    const bottom=Math.min(rect.top+list.clientTop+list.clientHeight,foot?.getBoundingClientRect().top??rect.bottom);
+    const head=list.firstElementChild?.matches(".status-menu-head,.card-search")?list.firstElementChild:null;
+    const foot=list.lastElementChild?.matches(".opt-add")?list.lastElementChild:null;
+    const innerTop=rect.top+list.clientTop,innerBottom=innerTop+list.clientHeight;
+    const top=head?Math.max(innerTop,head.getBoundingClientRect().bottom):innerTop;
+    const bottom=foot?Math.min(innerBottom,foot.getBoundingClientRect().top):innerBottom;
+    // Disregard residual padding once the first/last visible choice is fully in view.
+    const rows=list.firstElementChild?.id==="catList"?list.firstElementChild:list;
+    let first=head?head.nextElementSibling:rows.firstElementChild;
+    let last=foot?foot.previousElementSibling:rows.lastElementChild;
+    while(first&&first!==foot&&!first.offsetHeight)first=first.nextElementSibling;
+    while(last&&last!==head&&!last.offsetHeight)last=last.previousElementSibling;
+    hints[0].hidden=list.scrollTop<=edge||!first||first===foot||first.getBoundingClientRect().top>=top-.5;
+    hints[1].hidden=limit-list.scrollTop<=edge||!last||last===head||last.getBoundingClientRect().bottom<=bottom+.5;
     if(!layer.isConnected)list.after(layer);
+    if(framed)return;
     const origin=formAnchor?.getBoundingClientRect();
     Object.assign(layer.style,{left:(rect.left+list.clientLeft-(origin?.left??0))+"px",top:(top-(origin?.top??0))+"px",width:list.clientWidth+"px",height:Math.max(0,bottom-top)+"px",zIndex:getComputedStyle(list).zIndex});
-    hints[0].hidden=list.scrollTop<=1;
-    hints[1].hidden=limit-list.scrollTop<=1;
   }
   function refresh(){if(!frame)frame=requestAnimationFrame(paint);}
   const resize=new ResizeObserver(refresh),changes=new MutationObserver(refresh);
