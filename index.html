@@ -1424,7 +1424,7 @@
   .opt-add button{width:100%;font-family:inherit;font-size:.88rem;font-weight:700;color:#fff;background:var(--accent);border:1px solid var(--accent);border-radius:9px;padding:9px 13px;cursor:pointer;}
   .th-flt{position:absolute;inset:0;display:flex;width:100%;height:100%;align-items:center;justify-content:center;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;}
   .th-flt:focus-visible{outline:1px solid currentColor;outline-offset:-2px;}
-  .th-flt .fmk,.thead-wrap .gen-caret{position:absolute;top:3px;right:3px;width:5px;height:5px;background:currentColor;opacity:.65;clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none;}
+  .th-flt .fmk{position:absolute;top:3px;right:3px;width:5px;height:5px;background:currentColor;opacity:.65;clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none;}
   .th-flt.on{background:#c7def4;color:#183f69;}
   [data-theme="dark"] .th-flt.on{background:#344d68;color:#deedff;}
   .th-flt.on .fmk{opacity:1;}
@@ -1617,13 +1617,6 @@
   .gen-btn:active{filter:brightness(1.05);}
   .gen-btn.gen-flash{animation:genFlash .5s ease;}
   @keyframes genFlash{0%{background:var(--accent-deep);}100%{background:var(--accent-tint);}}
-  .gen-open .gen-btn{opacity:1;pointer-events:auto;transform:translateX(0);}
-  .gen-caret{display:none;}
-  .gen-open th[data-field="date"] .gen-caret{opacity:1;}
-  @media (hover:none){
-    .gen-caret{display:inline-block;}
-    th[data-field="date"]{cursor:pointer;}
-  }
   @keyframes tSaved{0%{background:#D6EFE6;}100%{background:transparent;}}
   .tcell.tnum{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;}
   .tcell.tdue{font-variant-numeric:tabular-nums;color:var(--ink-soft);font-weight:600;}
@@ -1748,7 +1741,7 @@
   /* Only a real mouse drives table-row-hover. Use the live control's empty state
      so in-place edits and option changes take effect without rebuilding the table. */
   @media (hover:hover) and (pointer:fine){
-    body:not(:has(#catmenu.show,#toptmenu.show,#calBg.open)) #tableWrap:not(.tsel-on,.gen-open)
+    body:not(:has(#catmenu.show,#toptmenu.show,#calBg.open)) #tableWrap:not(.tsel-on)
     .tbody-wrap tr.table-row-hover:not(.exp-open,.history-highlight) > td[data-hover-heading]:hover:not([data-quick-edit]):not(:has(.gen-edge:hover,.gen-btn:hover)):has(
       > .tcell:not([contenteditable="true"]):empty,
       > .tcell[contenteditable="false"][title=""] > br:only-child,
@@ -2676,7 +2669,55 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
   }
 }
 
-</style></head>
+</style><style>
+#fltTitle [data-filter-kind],#fieldOrderTitle span{color:var(--ink-soft);font:inherit;font-weight:400}
+#fltBody .fopt{flex-shrink:0}
+#fltBody .fopt-unused .fopt-main span,#fltBody .fopt-unused .fopt-count,
+#fieldOrderList .fopt-unused .order-text,#fieldOrderList .fopt-unused small{color:var(--text-faint)}
+#fltBody .fopt-blank .fopt-main{position:relative;justify-content:center}
+#fltBody .fopt-blank input{position:absolute;left:2px}
+#fltBody .fopt-blank small{position:absolute;right:2px}
+#fieldOrder{position:fixed;inset:0;margin:auto;width:min(390px,calc(100% - 24px));max-height: min(80dvh,calc(100dvh - 20px));overflow:hidden;background:var(--card);color:var(--ink);padding:0;border:1px solid var(--line);border-radius:18px;box-shadow:0 16px 52px #15233038}
+#fieldOrder[open]{display:flex;flex-direction:column}
+#fieldOrder::backdrop{background:#16222a59}
+#fieldOrder header,#fieldOrder footer{padding:10px 14px;display:flex;gap:8px;align-items:center;flex:none}
+#fieldOrder header{justify-content:space-between;border-bottom:1px solid var(--line);font-size:1.02rem;font-weight:700}
+#fieldOrder footer{border-top:1px solid var(--line)}
+#fieldOrder footer button,#fieldOrder [data-order-close]{display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--ink);font:inherit;font-weight:600;border-radius:11px;height:44px}
+#fieldOrder [data-order-close]{width:44px;flex:none;background:var(--surface-2);font-size:22px;color:var(--ink-soft)}
+#fieldOrder footer button{flex:1;min-width:0}
+#fieldOrder footer [data-order-done]{background:var(--accent);color:#fff;border:none}
+#fieldOrder [role=alert]:not(:empty){color:var(--ink);margin:4px 14px}
+#fieldOrderList{overflow:auto;overscroll-behavior:none;min-height:0;padding:3px 8px;overflow-anchor:none}
+#fieldOrderList .opt-line{display:flex;align-items:center;justify-content:flex-start;gap:6px;height:46px;min-height:46px;border-radius:10px;padding:0 6px;font-size:.94rem;user-select:none;-webkit-user-select:none;transition:transform .14s ease}
+#fieldOrderList .opt-line.dragging{position:relative;z-index:3;transition:none;background:var(--card);box-shadow:0 5px 16px #15233038}
+#fieldOrderList .opt-drag{display:grid;place-items:center;cursor:grab;width:42px;height:42px;flex:none;background:none;color:var(--ink-soft);border:none;border-radius:9px;touch-action:none}
+#fieldOrderList .order-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fieldOrder button:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px}
+#fieldOrderList .opt-line:focus-within{background:var(--surface-2)}
+#fieldOrderList .opt-line small{font-size:.84em;color:var(--ink-soft)}
+@media(max-height:330px){#fieldOrder{max-height:calc(100dvh - 12px)}#fieldOrder header,#fieldOrder footer{padding-block:4px}}
+</style>
+<style>
+@media (hover:none),(pointer:coarse){.datewrap .gen-edge,.datewrap .gen-btn{display:none!important}}
+#fltSearch:empty,.fdate-error:empty,.flt-query button[hidden]{display:none}
+.flt-query{position:relative;display:flex;margin:2px 0 10px}
+.flt-query input,.fdates input{width:100%;min-width:0;box-sizing:border-box;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 12px;font:inherit;font-size:14px;height:40px}
+.flt-query input{padding-right:42px}
+.flt-query button{position:absolute;inset:0 0 0 auto;display:grid;place-items:center;width:40px;font:inherit;font-size:20px;color:var(--ink-soft);background:none;cursor:pointer;border:none;border-radius:9px}
+.flt-query input:focus,.fdates input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-tint)}
+#fltSearch:not(:empty)+.choices-frame .fopt-main span{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#fltSearch:not(:empty)+.choices-frame .fopt:not(.fopt-blank) small{margin-left:auto}
+.fdates{display:grid;align-items:center;gap:8px 12px;grid-template-columns:auto minmax(0,1fr);padding:4px 2px;color:var(--ink-soft);font-size:14px}
+.fdate-error{padding:4px 2px;color:var(--danger,#b43d2f);font-size:14px}
+#fltDone:disabled{opacity:.55;cursor:default}
+@media (pointer:coarse){.flt-query input,.fdates input{font-size:16px;height:44px}.flt-query button{width:44px}}
+
+[data-theme="dark"] .fdates input{color-scheme:dark}
+@media(max-width:360px){#fltBg .fpanel-foot .cal-fbtn{min-width:0;padding-inline:4px;font-size:.9rem}}
+@media(max-height:390px){#fltBg .fpanel{max-height:calc(100dvh - 20px);padding-block:10px}#fltBg .fpanel-head{margin-bottom:4px}#fltBg .fpanel-foot{margin-top:6px}}
+</style>
+</head>
 <body>
 <div id="dataNotice" class="data-notice" role="status" hidden></div>
 <div id="app">
@@ -2977,7 +3018,8 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 
   <div class="modal-bg center" id="fltBg">
     <div class="fpanel" role="dialog" aria-modal="true" aria-labelledby="fltTitle">
-      <div class="fpanel-head"><span id="fltTitle"></span><button type="button" id="fltX" aria-label="關閉篩選">×</button></div>
+      <div class="fpanel-head"><span id="fltTitle" data-filter-title></span><button type="button" id="fltX" aria-label="關閉篩選">×</button></div>
+      <div id="fltSearch"></div>
       <div class="choices-frame"><div class="fpanel-body" id="fltBody"></div></div>
       <div class="fpanel-foot">
         <button type="button" class="cal-fbtn cal-clear" id="fltClear">清除此欄篩選</button>
@@ -3866,7 +3908,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15S";
+const APP_VERSION = "2026.12.15T";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4323,7 +4365,7 @@ function sortList(list){
   const arr = list.slice();
   switch (currentSort){
     case "priority": {
-      // Use the header filter's raw keys, so renamed labels retain their priority.
+      // Shared status order, independent of the active filter selection.
       const ranks = new Map(orderedFilterVals("status").map((value,index) => [value,index]));
       const rank = row => ranks.get(columnFilterValues(row,"status")[0]) ?? Number.MAX_SAFE_INTEGER;
       const newest = byDate(-1);
@@ -4779,6 +4821,7 @@ function tchip(url, label, cls){
   const tip = on ? (u.length > 46 ? u.slice(0,46) + "…" : u) : `尚未加入${label}連結`;
   return `<span class="tchip ${cls} ${on?'on':''}" title="${esc(tip)}" data-label="${esc(label)}" data-url="${esc(url||'')}">${label}</span>`;
 }
+const buyerNameMouse = matchMedia("(hover:hover) and (pointer:fine)");
 const GEN_ICON = '<svg viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
 // 大樓使用各房數選項的原始值，保留單一選項的範圍與複選順序。
 function buildBuyerName(d){
@@ -4848,7 +4891,7 @@ function trowHTML(d, fields = visibleTableFields()){
     const dateInner = editMode                                   // 編輯模式:建檔日改為日曆選擇(與卡片檢視同一個日曆)
       ? `<button type="button" aria-keyshortcuts="F2" class="topt-trigger" data-field="date" data-cal="1" ${dateAttrs}><span class="topt-label">${dateLabel}</span></button>`
       : `<button type="button" class="topt-trigger" tabindex="-1" data-cal="1" data-field="date" ${dateAttrs}><span class="topt-label">${dateLabel}</span></button>`;
-    return `<td class="datewrap" ${hint("date")}><span class="gen-edge"></span><button type="button" class="gen-btn" tabindex="-1" data-gen="1" title="生成買方名稱並複製" aria-label="生成買方名稱並複製">${GEN_ICON}<span class="gen-label">生成</span></button>${dateInner}</td>`;
+    return `<td class="datewrap" ${hint("date")}>${buyerNameMouse.matches ? `<span class="gen-edge"></span><button type="button" class="gen-btn" tabindex="-1" data-gen="1" title="生成買方名稱並複製" aria-label="生成買方名稱並複製">${GEN_ICON}<span class="gen-label">生成</span></button>` : ""}${dateInner}</td>`;
   };
   // 重繪時直接帶上列狀態:展開列(首次排版即為淡化樣式,聚焦轉場不會重播)+ 批次選取列(同步重繪不掉選取)
   const _trCls = ((openNeedId === d.id) ? ("exp-open" + (editMode ? " exp-editing" : "") + " ") : "") + (historyHighlightIds.has(d.id) ? "history-highlight " : "") + ((tselMode && selected.has(d.id)) ? "tsel-row" : "");
@@ -5023,15 +5066,11 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
   }
   const signature=tableModeSignature(list,fields);
   if(modeChange && signature!==null && changeTableControls(list,fields,signature))return;
-  const FILTERABLE = {area:1, cat:1, budget:1, rooms:1, pType:1, pNum:1, status:1, line:1, source:1, shared:1};
   const head = fields.map(f => {
     const h = T_COLS[T_FIELDS.indexOf(f)];
     const rz = (f && f !== "need") ? `<span class="col-resize" data-field="${f}"></span>` : "";
-    const lab = (f && FILTERABLE[f])
-      ? `<button type="button" class="th-flt${colFilterOn(f) ? " on" : ""}" data-flt="${f}"><span class="th-label">${h}</span><span class="fmk" aria-hidden="true"></span></button>`
-      : `<span class="th-label">${h}</span>`;
-    const gc = (f === "date") ? '<span class="gen-caret" aria-hidden="true"></span>' : "";
-    return `<th data-field="${f}">${lab}${gc}${rz}</th>`;
+    const lab = `<button type="button" class="th-flt${colFilterOn(f) ? " on" : ""}" data-flt="${f}"><span class="th-label">${h}</span><span class="fmk" aria-hidden="true"></span></button>`;
+    return `<th data-field="${f}">${lab}${rz}</th>`;
   }).join("") + (editMode ? `<th></th>` : "");
   const cols = fields.map(f => f === "need"
     ? `<col data-field="need">`
@@ -8226,9 +8265,7 @@ function colHeaderMin(idx){
   const cs = getComputedStyle(th);
   const pad = (parseFloat(cs.paddingLeft)||0) + (parseFloat(cs.paddingRight)||0);
   const lw = label ? _measText(label.textContent, label) : 0;
-  const caret = th.querySelector(".gen-caret");
-  const caretWidth = caret?.offsetWidth ? caret.offsetWidth + 3 : 0;
-  return Math.max(COLW_MIN, Math.ceil(lw + pad + caretWidth + (parseFloat(cs.borderRightWidth)||0)));
+  return Math.max(COLW_MIN, Math.ceil(lw + pad + (parseFloat(cs.borderRightWidth)||0)));
 }
 function _measText(text, srcEl, preserveSpaces = false){
   if (!window._measEl){
@@ -8283,10 +8320,6 @@ function autoFitColumn(field){
   onLocalChange("settings"); // 自適應後的欄寬也同步/備份
 }
 let _rz = null, _lastRzField = null, _lastRzTime = 0;
-let dateGripGesture = false;
-tableWrap.addEventListener("pointerdown", e => {
-  dateGripGesture = !!e.target.closest('.col-resize[data-field="date"]');
-}, true);
 tableWrap.addEventListener("pointerdown", e => {
   const h = e.target.closest(".col-resize"); if (!h) return;
   e.preventDefault(); e.stopPropagation();
@@ -8454,16 +8487,11 @@ tableWrap.addEventListener("click", e=>{
   }
   const openTr = e.target.closest("tr.exp-open");
   if (openTr){ e.stopPropagation(); hideNeedHover(); closeNeedExp(); return; }
-  // 手機:點「建檔日」表頭 → 切換所有列的生成面板(桌機維持滑到左緣才出現)
-  const dateHead = e.target.closest('th[data-field="date"]');
-  if (dateHead && dateGripGesture){ dateGripGesture = false; return; }
-  if (dateHead && !e.target.closest(".col-resize") && window.matchMedia && window.matchMedia("(hover: none)").matches){
-    closeCatMenu(); closeLinkPop(); tableWrap.classList.toggle("gen-open"); return;
-  }
   // 「生成買方名稱」面板 → 生成並複製到剪貼簿
   const genBtn = e.target.closest(".gen-btn");
   if (genBtn){
     e.stopPropagation();
+    if(!buyerNameMouse.matches||e.pointerType==="touch"||e.sourceCapabilities?.firesTouchEvents)return;
     const it = tFindItem(genBtn);
     if (it){
       const nm = buildBuyerName(it);
@@ -8697,7 +8725,7 @@ function setEditMode(on){
   const anchor=viewMode==="card" && editMode!==!!on ? visibleCardAnchor() : null;
   editMode = !!on; saveEditMode();
   if (!editMode) exitSelectMode();       // 離開編輯模式時取消卡片多選
-  closeCatMenu(); closeLinkPop(); tableWrap.classList.remove("gen-open");        // 收合表格的類別/連結浮層
+  closeCatMenu(); closeLinkPop();         // 收合表格的類別/連結浮層
   // 卡片共用同一份內容與點擊處理；表格切換模式時才需重建欄位。
   if (viewMode === "card"){
     syncToggleUI();
@@ -8886,6 +8914,7 @@ function sizeTableChoice(panel){
 function endTableChoice(panel){
   if(tableChoice?.panel!==panel)return;
   const dialog=tableChoice.dialog;
+  if(tableChoice.refreshOrder)queueMicrotask(()=>{if(!tableChoice)applyFilter();});
   tableChoice=null;
   if(dialog){dialog.close();dialog.remove();}
   panel.style.removeProperty("--choice-height");
@@ -9330,20 +9359,6 @@ toptmenu.addEventListener("click", e => {
   }
   pickTableChoice(e);
 });
-(function(){
-  let t=null,row=null,px=0,py=0;
-  const clr=()=>toptmenu.querySelectorAll(".opt-line.reveal").forEach(el=>el.classList.remove("reveal"));
-  const start=(cx,cy,target)=>{ toptmenu.__lp=false; if(target.closest("[data-status-color],[data-rename-option]")||target.closest(".opt-del")||target.closest(".opt-add")||target.closest(".opt-drag"))return; const r=target.closest(".opt-line"); if(!r)return; row=r;px=cx;py=cy;clearTimeout(t); t=setTimeout(()=>{toptmenu.__lp=true;row=null;toptmenu.classList.add("opt-editing");try{navigator.vibrate&&navigator.vibrate(12);}catch(_){}} ,400); };
-  const move=(cx,cy)=>{ if(row&&(Math.abs(cx-px)>10||Math.abs(cy-py)>10)){clearTimeout(t);row=null;} };
-  const end=()=>{clearTimeout(t);row=null;};
-  toptmenu.addEventListener("pointerdown",e=>start(e.clientX,e.clientY,e.target));
-  toptmenu.addEventListener("pointermove",e=>move(e.clientX,e.clientY));
-  toptmenu.addEventListener("pointerup",end); toptmenu.addEventListener("pointercancel",end);
-  toptmenu.addEventListener("touchstart",e=>{const tc=e.touches[0];start(tc.clientX,tc.clientY,e.target);},{passive:true});
-  toptmenu.addEventListener("touchmove",e=>{const tc=e.touches[0];move(tc.clientX,tc.clientY);},{passive:true});
-  toptmenu.addEventListener("touchend",end,{passive:true}); toptmenu.addEventListener("touchcancel",end,{passive:true});
-})();
-// topt 選單:選項拖曳排序(握把;pointer 事件,滑鼠/觸控皆可)
 function bindOptionReorder(menu, renderMenu, getKey){
   menu.addEventListener("click", e => {
     if (e.target.closest(".opt-drag")){ e.preventDefault(); e.stopImmediatePropagation(); }
@@ -9415,7 +9430,7 @@ function bindOptionReorder(menu, renderMenu, getKey){
       document.removeEventListener("pointerup", up);
       document.removeEventListener("pointercancel", cancel);
       document.removeEventListener("lostpointercapture", cancel);
-      window.removeEventListener("blur", cancel);
+      window.removeEventListener("orderdragcancel", cancel); window.removeEventListener("blur", cancel);
       if (handle.hasPointerCapture(down.pointerId)) handle.releasePointerCapture(down.pointerId);
       rows.forEach(el => { el.style.transform = ""; });
       row.classList.remove("dragging");
@@ -9423,10 +9438,7 @@ function bindOptionReorder(menu, renderMenu, getKey){
       if (!commit || target === from || !active()) return;
       const order = rows.map(el => el.dataset.v);
       order.splice(target, 0, order.splice(from, 1)[0]);
-      optOrder[key] = order;
-      saveOptOrder(); onLocalChange("settings");
-      menu.__lp = true;
-      renderMenu();
+      renderMenu(order);
     }
     function up(e){
       if (e.pointerId !== down.pointerId) return;
@@ -9439,10 +9451,10 @@ function bindOptionReorder(menu, renderMenu, getKey){
     document.addEventListener("pointerup", up);
     document.addEventListener("pointercancel", cancel);
     document.addEventListener("lostpointercapture", cancel);
-    window.addEventListener("blur", cancel);
+    window.addEventListener("orderdragcancel", cancel); window.addEventListener("blur", cancel);
   });
 }
-bindOptionReorder(toptmenu, renderToptMenu, () => toptKey);
+
 function addTableRow(){
   if (!editMode){ editMode = true; saveEditMode(); }
   // 新增列一律留空白,跟表單新增的行為一致(openForm(null) 本來就是日期空、類型空)。
@@ -9923,7 +9935,7 @@ document.getElementById("viewBtn").addEventListener("click", () => {
   if (lpop.classList.contains("show")) commitLink(); else closeLinkPop();
   if (detailBg.classList.contains("open")) closeDetail();
   else applyPendingMergeIfAny();
-  tableWrap.classList.remove("gen-open");        // 關閉表格的類別/連結浮層,避免懸浮殘留
+          // 關閉表格的類別/連結浮層,避免懸浮殘留
   setViewMode(vm);
   if(vm==="card")restoreSwitchCardPosition(previousTop);
 });
@@ -10212,13 +10224,135 @@ document.getElementById("fltClearAll").addEventListener("click", () => {
 });
 
 // ---- 表格欄位篩選(區域/類型/預算/車位) ----
-const colFilter = { area:null, cat:null, rooms:null, pType:null, pNum:null, status:null, line:null, source:null, shared:null };
+// Text picks keep their exact values across searches. With no checked rows,
+// the keyword itself filters the table. Notes combine a keyword and a presence filter.
+const filterKeywords = {cust:"",tel:"",ask:"",need:""};
+const filterDates = {lo:"",hi:""};
+const isTextFilter = f => f==="cust" || f==="tel" || f==="ask";
+function filterDateKey(raw){
+  const value=String(raw??"").trim();
+  if(!/^\d{5,8}$/.test(value))return "";
+  const y=Number(value.slice(0,-4))+(value.length===8?0:1911);
+  const m=Number(value.slice(-4,-2)), d=Number(value.slice(-2));
+  const date=new Date(Date.UTC(y,m-1,d));
+  return y>1911 && date.getUTCFullYear()===y && date.getUTCMonth()===m-1 && date.getUTCDate()===d ? date.toISOString().slice(0,10) : "";
+}
+function filterNoteParts(row){
+  return [row.need,row.need2,row.need3].map(v=>needToPlain(v).trim());
+}
+function filterMatch(value,keyword){
+  return String(value??"").toLowerCase().includes(keyword);
+}
+function restoreFilterExtras(saved){
+  for(const key of Object.keys(filterKeywords)){
+    const parts=saved["query:"+key];
+    filterKeywords[key]=Array.isArray(parts) && typeof parts[0]==="string" ? parts[0].slice(0,2000) : "";
+  }
+  const dates=saved["date:range"];
+  const valid=v=>typeof v==="string" && /^\d{4}-\d\d-\d\d$/.test(v) && filterDateKey(v.replaceAll("-",""))===v;
+  filterDates.lo=valid(dates?.[0]) ? dates[0] : "";
+  filterDates.hi=valid(dates?.[1]) ? dates[1] : "";
+}
+function dateFilterPanel(body){
+  body.innerHTML='<div class="fbud-hint">可只填起日或迄日，包含當天。</div>'+
+    '<div class="fdates"><label for="fltDateLo">起日</label><input id="fltDateLo" type="date" min="1912-01-01" max="9999-12-31">'+
+    '<label for="fltDateHi">迄日</label><input id="fltDateHi" type="date" min="1912-01-01" max="9999-12-31"></div>'+
+    '<div class="fdate-error" role="alert"></div>';
+  const lo=body.querySelector("#fltDateLo"),hi=body.querySelector("#fltDateHi"),done=document.getElementById("fltDone");
+  lo.value=filterDates.lo;hi.value=filterDates.hi;
+  function update(){
+    const invalid=!lo.validity.valid || !hi.validity.valid;
+    done.disabled=invalid || !!(lo.value && hi.value && hi.value<lo.value);
+    body.querySelector(".fdate-error").textContent=invalid?"請輸入有效日期":done.disabled?"迄日不能早於起日":"";
+    if(done.disabled || (lo.value===filterDates.lo && hi.value===filterDates.hi))return;
+    filterDates.lo=lo.value;filterDates.hi=hi.value;
+    commitColFilterState();applyFilter();
+  }
+  for(const input of [lo,hi]){
+    input.addEventListener("input",update);
+    input.addEventListener("change",update);
+  }
+}
+function addFilterSearch(field,body,container){
+  const notes=field==="need";
+  const hint=notes?"搜尋三段註欄內容":"搜尋"+FLT_NAME[field];
+  container.innerHTML='<div class="flt-query"><input id="fltQuery" data-filter-query maxlength="2000" autocomplete="off"><button type="button" aria-label="清除關鍵字">×</button></div>';
+  const input=container.querySelector("input"),clear=container.querySelector("button");
+  input.placeholder=hint;input.setAttribute("aria-label",hint);input.value=filterKeywords[field];
+  let composing=false;
+  const records=applyColFilters(customersMatchingSearch(),field);
+  const counts=new Map();
+  if(!notes)for(const d of records){
+    const v=columnFilterValues(d,field)[0]||"";
+    counts.set(v,(counts.get(v)||0)+1);
+  }
+  const values=notes?[]:[...new Set([...counts.keys(),...colFilter[field]||[]])].filter(Boolean).sort(compareFilterValues);
+  function draw(){
+    const keyword=filterKeywords[field].trim().toLowerCase();
+    clear.hidden=!input.value;
+    const fragment=document.createDocumentFragment();
+    function row(value,label,count,blank=false){
+      const wrap=document.createElement("div");
+      wrap.className="fopt"+(blank?" fopt-blank":count?"":" fopt-unused");
+      wrap.dataset.val=value;
+      wrap.innerHTML='<label class="fopt-main"><input type="checkbox"><span></span><small class="fopt-count"></small></label>';
+      wrap.querySelector("span").textContent=label;
+      wrap.querySelector("small").textContent=count+" 筆";
+      const cb=wrap.querySelector("input");
+      cb.value=value;cb.checked=!!colFilter[field]?.has(value);
+      if(blank)cb.setAttribute("aria-label","空白");
+      cb.addEventListener("change",()=>{
+        const picked=colFilter[field]||new Set();
+        if(cb.checked)picked.add(value);else picked.delete(value);
+        colFilter[field]=picked.size?picked:null;
+        commitColFilterState();applyFilter();
+      });
+      fragment.append(wrap);
+    }
+    if(notes){
+      let has=0,empty=0;
+      for(const d of records){
+        const parts=filterNoteParts(d);
+        if(keyword && !parts.some(v=>filterMatch(v,keyword)))continue;
+        if(parts.some(Boolean))has++;else empty++;
+      }
+      row("has","有內容",has);row("empty","無內容",empty);
+    }else{
+      for(const value of values)if(!keyword || filterMatch(value,keyword))row(value,value,counts.get(value)||0);
+      if(keyword && !fragment.childElementCount){
+        const empty=document.createElement("div");
+        empty.className="fbud-hint";empty.textContent="沒有符合的選項";fragment.append(empty);
+      }
+      row("","—",counts.get("")||0,true);
+    }
+    body.replaceChildren(fragment);body.scrollTop=0;
+  }
+  function update(){
+    if(composing || fltField!==field || input.value===filterKeywords[field])return;
+    filterKeywords[field]=input.value;
+    draw();commitColFilterState();applyFilter();
+  }
+  input.addEventListener("compositionstart",()=>{composing=true;});
+  input.addEventListener("compositionend",()=>{composing=false;update();});
+  input.addEventListener("input",e=>{if(!e.isComposing)update();});
+  input.addEventListener("keydown",e=>{
+    if(composing||e.isComposing||e.keyCode===229){e.stopPropagation();return;}
+    if(e.key==="Enter"){e.preventDefault();e.stopPropagation();update();closeColFlt();}
+  });
+  clear.addEventListener("click",()=>{composing=false;input.value="";update();input.focus({preventScroll:true});});
+  draw();
+}
+
+
+const colFilter = { cust:null,tel:null,ask:null,need:null,area:null, cat:null, rooms:null, pType:null, pNum:null, status:null, line:null, source:null, shared:null };
 // 是否有任何欄位篩選生效(含預算上下限);供工具列的「清除所有欄位篩選」鈕顯示與清除
 function anyColFilter(){
+  if(filterDates.lo || filterDates.hi || Object.values(filterKeywords).some(v=>v.trim()))return true;
   if (typeof fltB !== "undefined" && (fltB.lo != null || fltB.hi != null)) return true;
   return Object.keys(colFilter).some(k => colFilter[k] && colFilter[k].size);
 }
 function clearAllColFilters(){
+  restoreFilterExtras({});
   Object.keys(colFilter).forEach(k => colFilter[k] = null);
   if (typeof fltB !== "undefined"){ fltB.lo = null; fltB.hi = null; }
   return commitColFilterState();
@@ -10229,41 +10363,48 @@ function resetListFilters(){
 }
 const FILTER_STATE_KEY = "customer_app_filters_v1";
 // G accepts 500 strings of 2,000 code units per filter/order key. Use extra
-// keys only for unusually large LINE preferences so G can still read the backup.
-function packLinePreference(group){
-  const values=group.line;
+// keys only for unusually large text or LINE preferences so G can still read the backup.
+function packLinePreference(group,field="line"){
+  const values=group[field];
   if(!values || (values.length<=500 && values.every(v=>v.length<=2000)))return group;
   const packed={...group}, text=JSON.stringify(values);
-  delete packed.line;
+  delete packed[field];
   for(let i=0;i<text.length;i+=2000){
-    const key="line:part"+Math.floor(i/1000000);
+    const key=field+":part"+Math.floor(i/1000000);
     (packed[key] ||= []).push(text.slice(i,i+2000));
   }
   return packed;
 }
-function unpackLinePreference(group){
-  if(!Array.isArray(group?.["line:part0"]))return group;
+function unpackLinePreference(group,field="line"){
+  if(!Array.isArray(group?.[field+":part0"]))return group;
   const result={...group}, parts=[];
-  for(let i=0;Array.isArray(result["line:part"+i]);i++){
-    const key="line:part"+i;
+  for(let i=0;Array.isArray(result[field+":part"+i]);i++){
+    const key=field+":part"+i;
     parts.push(result[key].join(""));
     delete result[key];
   }
   try{
     const values=JSON.parse(parts.join(""));
-    if(Array.isArray(values)&&values.every(v=>typeof v==="string"))result.line=values;
+    if(Array.isArray(values)&&values.every(v=>typeof v==="string"))result[field]=values;
   }catch(e){/* An incomplete filter must not prevent other preferences from loading. */}
   return result;
 }
 function serializeColFilterState(){
   const o = {};
   Object.keys(colFilter).forEach(k => { const s = colFilter[k]; if(k!=="line" || s?.size)o[k] = s && s.size ? [...s] : null; });
-  return { colFilter: packLinePreference(o), fltB: { lo: fltB.lo, hi: fltB.hi } };
+  for(const key of Object.keys(filterKeywords)){
+    if(!o[key])delete o[key];
+    if(filterKeywords[key].trim())o["query:"+key]=[filterKeywords[key]];
+  }
+  if(filterDates.lo || filterDates.hi)o["date:range"]=[filterDates.lo,filterDates.hi];
+  const packed=["line","cust","tel","ask"].reduce((out,key)=>packLinePreference(out,key),o);
+  return { colFilter: packed, fltB: { lo: fltB.lo, hi: fltB.hi } };
 }
 function applyColFilterState(s){
   if (!s || typeof s !== "object") return;
   if (s.colFilter && typeof s.colFilter === "object"){
-    const saved=unpackLinePreference(s.colFilter);
+    const saved=["line","cust","tel","ask"].reduce((out,key)=>unpackLinePreference(out,key),s.colFilter);
+    restoreFilterExtras(saved);
     Object.keys(colFilter).forEach(k => {
       const a = saved[k];
       colFilter[k] = (Array.isArray(a) && a.length) ? new Set(a) : null;
@@ -10299,33 +10440,46 @@ function loadColFilterState(){
     if (s) applyColFilterState(s);
   } catch(e){}
 }
-// 篩選選項的自訂順序(每欄一份);拖曳調整後記住並同步。新出現的值自動補在後面(照筆劃)。
+// Earlier backup formats can still contain the legacy filter-order preference.
 function loadFltOrder(){ if (storageOK){ try { const s = JSON.parse(localStorage.getItem("customer_app_fltorder_v1") || "null"); if (s && typeof s === "object") return s; } catch(e){} } return {}; }
 let filterOrder = loadFltOrder();
 function saveFltOrder(){ if (storageOK){ try { localStorage.setItem("customer_app_fltorder_v1", JSON.stringify(filterOrder)); } catch(e){} } }
-const COUNTED_FILTER_FIELDS = new Set(["area","rooms","pType","line","source","shared","status","cat"]);
+
 function columnFilterValues(d,f){
+  if(f==="need")return [filterNoteParts(d).some(Boolean)?"has":"empty"];
   if (MULTI_OPT_FIELDS[f]) return fieldVals(d,f);
   const value = (f==="line" ? normalizeLineSymbols(d.line) : String(d[f]||"")).trim();
   return value ? [value] : [];
 }
-function blankFilterValue(f){return f==="source" || f==="shared" || f==="line" ? "" : "__EMPTY__";}
+function blankFilterValue(f){return isTextFilter(f) || f==="source" || f==="shared" || f==="line" ? "" : "__EMPTY__";}
 const compareFilterValues = new Intl.Collator("zh-Hant").compare;
-function orderedFilterVals(f){
-  const present = new Set();
-  for(const customer of items)for(const value of columnFilterValues(customer,f))present.add(value);
-  const orders = f==="line" ? unpackLinePreference(filterOrder) : filterOrder;
-  const saved = (orders[f] || []).filter(v => present.has(v));
-  const ordered = new Set(saved);
-  const rest = [...present].filter(v => !ordered.has(v)).sort(compareFilterValues);
-  return saved.concat(rest);
+function orderedFilterVals(f,primary=orderValues(f)){
+  // Old hidden or imported values can still be filtered, without reviving deleted options.
+  const values=new Set(primary);
+  for(const customer of items)for(const value of columnFilterValues(customer,f))values.add(value);
+  return [...values];
 }
 const fltB = { lo:null, hi:null };
 loadColFilterState();
 let fltField = null;
-const FLT_NAME = { area:"區域", cat:"類型", budget:"預算（萬）", rooms:"房數", pType:"車類", pNum:"車數", status:"狀態", line:"LINE", source:"來源", shared:"共有" };
-function colFilterOn(f){ return f === "budget" ? (fltB.lo != null || fltB.hi != null) : !!(colFilter[f] && colFilter[f].size); }
+const FLT_NAME = Object.fromEntries(T_FIELDS.map((key,i)=>[key,T_COLS[i]]));
+function colFilterOn(f){
+  if(f==="date")return !!(filterDates.lo||filterDates.hi);
+  if(f==="budget")return fltB.lo!=null||fltB.hi!=null;
+  return !!(filterKeywords[f]?.trim()||colFilter[f]?.size);
+}
 function applyColFilters(list,skipField){
+  if(skipField!=="date" && (filterDates.lo||filterDates.hi)){
+    list=list.filter(d=>{
+      const date=filterDateKey(d.date);
+      return date && (!filterDates.lo || date>=filterDates.lo) && (!filterDates.hi || date<=filterDates.hi);
+    });
+  }
+  for(const [field,raw] of Object.entries(filterKeywords)){
+    const term=raw.trim().toLowerCase();
+    if(!term || field===skipField || (isTextFilter(field)&&colFilter[field]?.size))continue;
+    list=list.filter(d=>field==="need" ? filterNoteParts(d).some(v=>filterMatch(v,term)) : filterMatch(d[field],term));
+  }
   Object.keys(colFilter).forEach(f => {
     const st = colFilter[f]; if (f === skipField || !st || !st.size) return;
     list = list.filter(d => {
@@ -10352,9 +10506,10 @@ function columnOptionCounts(f){
 }
 const fltBg = document.getElementById("fltBg");
 function openColFlt(f){
+  if(!visibleTableFields().includes(f))return;
   closeOtherOverlays("flt");   // 只留篩選彈窗,關掉其他浮層
   fltField = f;
-  document.getElementById("fltTitle").textContent = "篩選：" + (FLT_NAME[f]||f);
+  fieldTitle(document.getElementById("fltTitle"),"篩選",(FLT_NAME[f]||f)+"選擇");
   document.getElementById("fltBody").classList.remove("editing"); document.getElementById("fltClear").textContent = "清除此欄篩選";   // 每次開啟回乾淨(長按才進排序)
   renderFltBody();
   fltBg.classList.add("open");
@@ -10366,11 +10521,17 @@ function closeColFlt(){
   if(!fltBg.classList.contains("open"))return;
   const field=fltField;
   fltBg.classList.remove("open"); fltField=null;
+  document.getElementById("fltSearch").replaceChildren();
+  document.getElementById("fltBody").replaceChildren();
   unlockOverlay(); applyPendingMergeIfAny();
   tableWrap.querySelector(`button[data-flt="${field}"]`)?.focus({preventScroll:true});
 }
 function renderFltBody(){
-  const body = document.getElementById("fltBody");
+  const body = document.getElementById("fltBody"), search=document.getElementById("fltSearch");
+  document.getElementById("fltDone").disabled=false;
+  search.replaceChildren();
+  if(fltField==="date")return dateFilterPanel(body);
+  if(fltField==="need"||isTextFilter(fltField))return addFilterSearch(fltField,body,search);
   if (fltField === "budget"){
     body.innerHTML = `<div class="fbud-hint">顯示預算區間與此範圍有重疊的客戶</div>
       <div class="fbud"><input id="fltLo" inputmode="numeric" placeholder="下限" value="${fltB.lo != null ? fltB.lo : ""}"><span class="bsep">–</span><input id="fltHi" inputmode="numeric" placeholder="上限" value="${fltB.hi != null ? fltB.hi : ""}"></div>`;
@@ -10380,8 +10541,9 @@ function renderFltBody(){
     return;
   }
   const f = fltField;
-  const vals = orderedFilterVals(f);
-  const counts = COUNTED_FILTER_FIELDS.has(f) ? columnOptionCounts(f) : null;
+  const primary=orderValues(f),available=new Set(primary);
+  const vals = orderedFilterVals(f,primary);
+  const counts = columnOptionCounts(f);
   const showBlank = counts !== null || items.some(d => !columnFilterValues(d,f).length);
   const st = colFilter[f];
   const blank = blankFilterValue(f);
@@ -10395,13 +10557,15 @@ function renderFltBody(){
     const amount = counts ? `<small class="fopt-count">${counts.get(countKey)||0} 筆</small>` : "";
     return `<div class="fopt${drag ? " fopt-draggable" : ""}">${drag ? GRIP : `<span class="fopt-drag-sp"></span>`}<label class="fopt-main"><input type="checkbox"${st && st.has(v) ? " checked" : ""}><span>${esc(label)}</span>${amount}</label></div>`;
   };
-  body.innerHTML = vals.map(v => row(v, optionDisplayName(f,v), true)).join("")
+  body.innerHTML = vals.map(v => row(v, optionDisplayName(f,v), available.has(v))).join("")
     + missing.map(v => row(v, optionDisplayName(f,v), false)).join("")
-    + (showBlank || st?.has(blank) ? row(blank, "（空白）", false, "") : "");
+    + (showBlank || st?.has(blank) ? row(blank, "—", false, "") : "");
   body.querySelectorAll("input[type=checkbox]").forEach((cb,i) => {
     // The HTML parser would rewrite CR/LF in an attribute for pasted LINE text.
     cb.value = rowValues[i];
     cb.closest(".fopt").dataset.val = cb.value;
+    cb.closest(".fopt").classList.toggle("fopt-unused",cb.value!==blank&&!counts.get(cb.value));
+    if(cb.value===blank){cb.closest(".fopt").classList.add("fopt-blank");cb.setAttribute("aria-label","空白");}
     cb.addEventListener("change", () => {
       const selected = colFilter[f] || new Set();
       if (cb.checked) selected.add(cb.value); else selected.delete(cb.value);
@@ -10414,103 +10578,177 @@ function renderFltBody(){
 document.getElementById("fltX").addEventListener("click", closeColFlt);
 document.getElementById("fltDone").addEventListener("click", closeColFlt);
 document.getElementById("fltClear").addEventListener("click", () => {
-  if (document.getElementById("fltBody").classList.contains("editing")){ exitFltEditing(); return; }   // 排序模式:此鈕為「返回」→ 退出排序模式
-  if (fltField === "budget"){ fltB.lo = null; fltB.hi = null; } else if (fltField){ colFilter[fltField] = null; }
+  if(fltField in filterKeywords)filterKeywords[fltField]="";
+  if(fltField==="date"){filterDates.lo="";filterDates.hi="";}
+  else if (fltField === "budget"){ fltB.lo = null; fltB.hi = null; } else if (fltField){ colFilter[fltField] = null; }
   commitColFilterState();
   renderFltBody(); applyFilter();
 });
 fltBg.addEventListener("click", e => { if (e.target === fltBg) closeColFlt(); });
 tableWrap.addEventListener("click", e => { const b = e.target.closest(".th-flt"); if (b){ e.stopPropagation(); openColFlt(b.dataset.flt); } });
 
-// ---- 篩選清單:拖曳排序(沿用類別的握把 + pointer 事件,手機可用) ----
-let fltDrag = null;
-// 進/退篩選排序模式:切換 editing class,並把左下鈕文字在「清除此欄篩選」與「返回」之間切換
-function enterFltEditing(){ const fb=document.getElementById("fltBody"); if(fb) fb.classList.add("editing"); const c=document.getElementById("fltClear"); if(c) c.textContent="返回"; }
-function exitFltEditing(){ const fb=document.getElementById("fltBody"); if(fb) fb.classList.remove("editing"); const c=document.getElementById("fltClear"); if(c) c.textContent="清除此欄篩選"; }
-// 篩選清單:長按進排序模式(才顯示握把);長按當下不勾選
-(function(){
-  const fb = document.getElementById("fltBody");
-  let lpTimer=null, lpRow=null, lpX=0, lpY=0;
-  fb.addEventListener("pointerdown", e => {
-    fb.__lp = false;
-    if (e.target.closest(".fopt-drag")) return;               // 握把交給拖曳
-    const row = e.target.closest(".fopt.fopt-draggable"); if (!row) return;
-    lpRow = row; lpX = e.clientX; lpY = e.clientY; clearTimeout(lpTimer);
-    lpTimer = setTimeout(() => { fb.__lp = true; lpRow = null; enterFltEditing(); try{navigator.vibrate&&navigator.vibrate(12);}catch(_){} }, 400);
-  });
-  fb.addEventListener("pointermove", e => { if (lpRow && (Math.abs(e.clientX-lpX)>10||Math.abs(e.clientY-lpY)>10)){ clearTimeout(lpTimer); lpRow=null; } });
-  const lpEnd = () => { clearTimeout(lpTimer); lpRow=null; };
-  fb.addEventListener("pointerup", lpEnd);
-  fb.addEventListener("pointercancel", lpEnd);
-  fb.addEventListener("click", e => { if (fb.__lp){ fb.__lp = false; e.preventDefault(); e.stopPropagation(); } }, true);  // 長按後吞掉這次點擊,不勾選
-})();
-document.getElementById("fltBody").addEventListener("pointerdown", e => {
-  const handle = e.target.closest(".fopt-drag");
-  if (!handle) return;
-  const row = handle.closest(".fopt.fopt-draggable");
-  if (!row) return;
-  e.preventDefault();
-  const body = document.getElementById("fltBody");
-  const rows = Array.from(body.querySelectorAll(".fopt.fopt-draggable"));
-  const index = rows.indexOf(row);
-  const rowH = rows.length > 1
-    ? (rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top)
-    : row.offsetHeight + 1;
-  fltDrag = { row, index, target: index, startY: e.clientY, rowH, rows, f: fltField };
-  row.classList.add("dragging");
-  document.body.style.userSelect = "none";
-});
-document.addEventListener("pointermove", e => {
-  if (!fltDrag) return;
-  const dy = e.clientY - fltDrag.startY;
-  fltDrag.row.style.transform = `translateY(${dy}px)`;
-  let target = fltDrag.index + Math.round(dy / fltDrag.rowH);
-  target = Math.max(0, Math.min(fltDrag.rows.length - 1, target));
-  if (target !== fltDrag.target){
-    fltDrag.target = target;
-    const from = fltDrag.index;
-    fltDrag.rows.forEach((r, j) => {
-      if (r === fltDrag.row) return;
-      let shift = 0;
-      if (from < target && j > from && j <= target) shift = -fltDrag.rowH;
-      else if (from > target && j >= target && j < from) shift = fltDrag.rowH;
-      r.style.transform = shift ? `translateY(${shift}px)` : "";
-    });
-  }
-});
-function endFltDrag(){
-  if (!fltDrag) return;
-  const from = fltDrag.index, to = fltDrag.target, rows = fltDrag.rows, row = fltDrag.row, f = fltDrag.f;
-  rows.forEach(r => { r.style.transform = ""; r.classList.remove("dragging"); });
-  row.style.transform = "";
-  document.body.style.userSelect = "";
-  fltDrag = null;
-  if (from !== to && f){
-    const order = rows.map(r => r.dataset.val);
-    const moved = order.splice(from, 1)[0];
-    order.splice(to, 0, moved);
-    if(f==="line"){
-      const next=packLinePreference({...unpackLinePreference(filterOrder),line:order});
-      if(!storeCurrentState(null,{fltorder:next})){
-        toast("LINE 篩選排序未儲存，已恢復原順序");
-        renderFltBody();
-        return;
-      }
-      filterOrder=next;
-      saveFltOrder();
-      window.touchSettings();
-      window.scheduleSync();
-    }else{
-      filterOrder[f] = order;
-      saveFltOrder();
-      onLocalChange("settings");
-    }
-    renderFltBody();             // 依新順序重繪
-    if (f === "status" && currentSort === "priority") applyFilter();
-  }
+// Nested order editor. Drag and keyboard movement only edit the window's copy.
+const orderDialog=document.createElement("dialog");
+orderDialog.id="fieldOrder";
+orderDialog.setAttribute("aria-labelledby","fieldOrderTitle");
+orderDialog.innerHTML='<header><div id="fieldOrderTitle" data-order-title></div><button type="button" data-order-close aria-label="關閉排序">×</button></header>'+
+ '<div id="fieldOrderList"></div><div role="alert"></div><footer><button type="button" data-order-cancel>取消</button><button type="button" data-order-done>完成</button></footer>';
+document.body.append(orderDialog);
+const orderList=orderDialog.querySelector("#fieldOrderList");
+let orderEditor=null;
+function optionKeyFor(f){return f==="pNum"?"pnum":f==="pType"?"ptype":f;}
+function fieldTitle(node,first,last){
+ const label=document.createElement("span");
+ label.dataset.filterKind="";label.textContent=last;
+ node.replaceChildren(first+" ",label);
 }
-document.addEventListener("pointerup", endFltDrag);
-document.addEventListener("pointercancel", endFltDrag);
+function orderValues(f){
+ return f==="cat"?cats.map(c=>c.key):optList(optionKeyFor(f));
+}
+function commitFieldOrder(d){
+ const {field:f,origin,values}=d,key=optionKeyFor(f);
+ if(f==="cat"){
+  const next=values.map(v=>cats.find(c=>c.key===v));
+  if(!persistCategories(next))return false;
+  cats=next;saveCats();window.touchCats?.();renderCover();renderTabs();
+ }else{
+  // Do not overwrite an order received in another window while this editor was open.
+  try{
+   const current=readOptionRenameState(key);
+   if(!DataCore.equal(current.settings.optorder,optOrder)||!DataCore.equal(current.names,d.original))return false;
+  }catch(_){return false;}
+  const next={...optOrder,[key]:values};
+  if(!storeCurrentState(null,{optorder:next}))return false;
+  optOrder=next;saveOptOrder();
+ }
+ window.touchSettings();window.scheduleSync();return true;
+}
+function orderSource(el){
+ if(!el?.closest||orderEditor)return;
+ const filter=el.closest("#fltBody .fopt-draggable");
+ if(filter&&fltField)return {field:fltField,origin:"filter",row:filter,v:filter.dataset.val};
+ if(el.closest(".pri-pin,.opt-del,[data-rename-option],[data-status-color],[data-category-color],.opt-rename-btn,.choice-staged,.topt-empty"))return;
+ const row=el.closest(".opt-rename-row");
+ if(!row)return;
+ const d=cardChoice?.menu.contains(row)?cardChoice:tableChoice?.panel.contains(row)?tableChoice:null;
+ if(!d||d.composing||d.dialog||statusColorDraft)return;
+ const btn=row.querySelector(".cselect-opt,.catmenu-opt");
+ const v=btn?.dataset.key??btn?.dataset.v;
+ if(!v||d.added.has(v))return;
+ return {field:d.field,origin:"content",picker:d,row,v};
+}
+function drawOrderList(active){
+ const d=orderEditor,frag=document.createDocumentFragment(),key=optionKeyFor(d.field);
+ const counts=columnOptionCounts(d.field);
+ for(const value of d.values){
+  const name=optionDisplayName(key,value),row=document.createElement("div");
+  row.className="opt-line";row.dataset.v=value;row.dataset.orderValue=value;
+  row.innerHTML='<button type="button" class="opt-drag" data-order-handle><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 5H15M3 9H15M3 13H15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><span class="order-text"></span><small></small>';
+  row.querySelector(".order-text").textContent=name;
+  row.title=name;
+  row.querySelector("button").setAttribute("aria-label",name+"，拖曳或按上下方向鍵排序");
+  row.querySelector("small").textContent=(counts.get(value)||0)+" 筆";
+  row.classList.toggle("fopt-unused",!counts.get(value));
+  frag.append(row);
+ }
+ orderList.replaceChildren(frag);
+ if(active!==undefined){
+  const btn=orderList.children[d.values.indexOf(active)]?.firstElementChild;
+  btn?.focus({preventScroll:true});btn?.scrollIntoView({block:"nearest"});
+ }
+}
+function openFieldOrder(source){
+ if(!source?.row.isConnected||orderEditor||!source.row.getClientRects().length)return;
+ const {field,origin,v}=source,original=orderValues(field,origin);
+ if(!original.includes(v))return;
+ orderEditor={...source,original,values:original.slice()};
+ fieldTitle(orderDialog.querySelector("[data-order-title]"),FLT_NAME[field],"排序");
+ orderDialog.querySelector('[role=alert]').textContent="";
+ drawOrderList();
+ orderDialog.showModal();orderList.scrollTop=0;
+ const btn=orderList.children[original.indexOf(v)]?.firstElementChild;
+ btn?.focus({preventScroll:true});btn?.scrollIntoView({block:"nearest"});
+}
+function finishFieldOrder(save){
+ const d=orderEditor;if(!d)return;
+ if(orderList.querySelector(".dragging"))window.dispatchEvent(new Event("orderdragcancel"));
+ const changed=save&&!DataCore.equal(d.original,d.values);
+ if(changed&&(!DataCore.equal(d.original,orderValues(d.field,d.origin))||!commitFieldOrder(d))){
+  orderDialog.querySelector('[role=alert]').textContent="順序未儲存，請取消後重新開啟。";return;
+ }
+ orderEditor=null;orderDialog.close();
+ const p=d.picker;
+ if(d.origin==="filter"){
+  const body=document.getElementById("fltBody"),y=body.scrollTop;
+  if(changed){renderFltBody();body.scrollTop=y;}
+  const row=Array.from(body.children).find(r=>r.dataset.val===d.v);
+  row?.querySelector("input")?.focus({preventScroll:true});
+  if(changed&&d.field==="status"&&currentSort==="priority")applyFilter();
+ }else if(p===cardChoice||p===tableChoice){
+  const menu=p.menu||p.panel,y=menu.scrollTop;
+  if(changed&&(d.field==="cat"||d.field==="status"&&currentSort==="priority"))p.refreshOrder=true;
+  if(changed){
+   const frag=document.createDocumentFragment(),rows=new Map();
+   for(const v of d.values){
+    const ref=p.rows.get(v);
+    if(ref){rows.set(v,ref);frag.append(ref.row);}
+   }
+   menu.insertBefore(frag,menu.querySelector(".opt-add"));
+   p.rows=new Map([...p.rows].filter(([v])=>!rows.has(v)).concat([...rows]));
+   menu.scrollTop=y;
+  }
+  const r=p.rows.get(d.v);(r?.btn||r?.el)?.focus({preventScroll:true});
+ }
+ orderList.replaceChildren();
+}
+orderDialog.addEventListener("click",e=>{
+ e.stopPropagation();
+ if(e.target.closest("[data-order-close],[data-order-cancel]"))finishFieldOrder(false);
+ else if(e.target.closest("[data-order-done]"))finishFieldOrder(true);
+});
+orderDialog.addEventListener("cancel",e=>{e.preventDefault();finishFieldOrder(false);});
+orderDialog.addEventListener("keydown",e=>{
+ e.stopPropagation();
+ const d=orderEditor;
+ if(e.key==="Escape"){e.preventDefault();finishFieldOrder(false);return;}
+ const row=e.target.closest("[data-order-value]");
+ if(!row||!d||orderList.querySelector(".dragging"))return;
+ const i=d.values.indexOf(row.dataset.v);
+ const to={ArrowUp:i-1,ArrowDown:i+1,Home:0,End:d.values.length-1}[e.key];
+ if(to==null)return;
+ e.preventDefault();
+ if(i!==to&&to>=0&&to<d.values.length){
+  d.values.splice(to,0,d.values.splice(i,1)[0]);drawOrderList(row.dataset.v);
+ }
+});
+bindOptionReorder(orderList,order=>{orderEditor.values=order;drawOrderList();},()=>orderEditor);
+(function bindOrderEntry(){
+ let hold=null,swallow=null;
+ const reset=()=>{if(hold)clearTimeout(hold.timer);hold=null;};
+ document.addEventListener("pointerdown",e=>{
+  reset();swallow=null;
+  if(e.button!==0||!e.isPrimary)return;
+  const source=orderSource(e.target);if(!source)return;
+  hold={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+   hold=null;swallow=source.row;
+   openFieldOrder(source);
+  },440)};
+ },true);
+ document.addEventListener("pointermove",e=>{
+  if(hold&&(e.pointerId!==hold.id||Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10))reset();
+ },true);
+ for(const type of ["pointerup","pointercancel","blur"])window.addEventListener(type,reset);
+ window.addEventListener("mousedown",e=>{if(swallow){e.preventDefault();e.stopImmediatePropagation();}},true);
+ window.addEventListener("click",e=>{
+  if(swallow&&e.detail){swallow=null;e.preventDefault();e.stopImmediatePropagation();}
+ },true);
+ window.addEventListener("keydown",e=>{
+  if(!e.altKey||e.key!=="ArrowUp"||e.isComposing)return;
+  const source=orderSource(e.target);
+  if(source){e.preventDefault();e.stopImmediatePropagation();openFieldOrder(source);}
+ },true);
+ document.addEventListener("contextmenu",e=>{if(hold||swallow||orderSource(e.target))e.preventDefault();},true);
+})();
 
 // 搜尋用的比對字串。舊寫法是把欄位直接相加,缺欄位的資料(舊備份、其他裝置用舊版寫入的紀錄)會出事:
 //   · undefined + undefined → 走「數值相加」得到 NaN → 比對字串變成 "NaN2000萬",搜「nan」誤中
@@ -11228,6 +11466,7 @@ function closeCardChoice(restore=false){
   const d=cardChoice;
   if(!d)return;
   cardChoice=null;
+  if(d.refreshOrder)queueMicrotask(()=>{if(!cardChoice)applyFilter();});
   if(d.dialog){d.dialog.close();d.dialog.remove();d.dialog=null;}
   d.sel.classList.remove("open");
   d.btn.setAttribute("aria-expanded","false");
@@ -12185,8 +12424,8 @@ function optList(key,options=customOpts,records=items,order=optOrder){
   const present = candidates.map(String).filter(v => { if (!v || seen.has(v) || hid.has(v)) return false; seen.add(v); return true; });
   const ord = order[key];
   if (ord && ord.length){
-    const inOrd = ord.filter(v => present.includes(v));
-    return inOrd.concat(present.filter(v => !inOrd.includes(v)));   // 自訂順序在前,未排序/新選項接後面
+    const inOrd = new Set(ord.filter(v => seen.has(v)));
+    return [...inOrd,...present.filter(v => !inOrd.has(v))];   // 自訂順序在前,未排序/新選項接後面
   }
   return present;
 }
@@ -12269,31 +12508,6 @@ function makeOptSel(key, emptyLabel, multi){
   function set(v){ vals = asFieldVals(v); if (!multi && vals.length > 1) vals = [vals[0]]; show(); }
   function get(){return packFieldVals(vals);}
   bindCardChoice(sel,btn,menu,key,multi,get,set);
-  // 長按選項才顯示該列 ✕(觸發後擋掉這次點擊,避免長按完誤選)
-  let _lpTimer = null, _lpRow = null, _lpX = 0, _lpY = 0;
-  const clearReveal = () => { menu.querySelectorAll(".opt-line.reveal").forEach(x => x.classList.remove("reveal")); };
-  menu.addEventListener("pointerdown", e => {
-    menu.__lp = false;
-    if (e.target.closest("[data-status-color],[data-rename-option]") || e.target.closest(".opt-del") || e.target.closest(".opt-add") || e.target.closest(".opt-drag") || e.target.closest(".pri-pin")) return;
-    const row = e.target.closest(".opt-line"); if (!row) return;
-    _lpRow = row; _lpX = e.clientX; _lpY = e.clientY; clearTimeout(_lpTimer);
-    _lpTimer = setTimeout(() => { menu.__lp = true; _lpRow = null; menu.classList.add("opt-editing"); try { navigator.vibrate && navigator.vibrate(12); } catch(_){} }, 400);
-  });
-  menu.addEventListener("pointermove", e => { if (_lpRow && (Math.abs(e.clientX - _lpX) > 10 || Math.abs(e.clientY - _lpY) > 10)){ clearTimeout(_lpTimer); _lpRow = null; } });
-  const endLp = () => { clearTimeout(_lpTimer); _lpRow = null; };
-  menu.addEventListener("pointerup", endLp);
-  menu.addEventListener("pointercancel", endLp);
-  menu.addEventListener("touchstart", e => {
-    menu.__lp = false;
-    if (e.target.closest("[data-status-color],[data-rename-option]") || e.target.closest(".opt-del") || e.target.closest(".opt-add") || e.target.closest(".opt-drag")) return;
-    const row = e.target.closest(".opt-line"); if (!row) return;
-    const tc = e.touches[0]; _lpX = tc.clientX; _lpY = tc.clientY; _lpRow = row; clearTimeout(_lpTimer);
-    _lpTimer = setTimeout(() => { menu.__lp = true; _lpRow = null; menu.classList.add("opt-editing"); try { navigator.vibrate && navigator.vibrate(12); } catch(_){} }, 380);
-  }, {passive:true});
-  menu.addEventListener("touchmove", e => { if (_lpRow){ const tc = e.touches[0]; if (Math.abs(tc.clientX - _lpX) > 12 || Math.abs(tc.clientY - _lpY) > 12){ clearTimeout(_lpTimer); _lpRow = null; } } }, {passive:true});
-  menu.addEventListener("touchend", endLp, {passive:true});
-  menu.addEventListener("touchcancel", endLp, {passive:true});
-  bindOptionReorder(menu, renderMenu, () => key);
   set("");
   return { get, set };
 }
@@ -13282,7 +13496,7 @@ function tabModeToggleAllowed(){
 }
 document.addEventListener("keydown", e => {
   if (e.key !== "Tab") return;
-  if (e.target.closest?.("#columnTextDialog,#mark-color-dialog,#optionDeleteDialog")) return;
+  if (e.target.closest?.("#fieldOrder,#columnTextDialog,#mark-color-dialog,#optionDeleteDialog")) return;
   if(needOrderBusy&&e.target.closest(".need-order-menu,.need-order-mini"))return;
   if (!e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && tabModeToggleAllowed()){
     e.preventDefault();
@@ -13310,7 +13524,7 @@ document.addEventListener("keydown", e => {
   else if (catBg.classList.contains("open")) closeCatManager();
   else if (catSel.classList.contains("open")) closeCatSel();
   else if (sortSel.classList.contains("open")) closeSortSel();
-  else if (fltBg.classList.contains("open")){ if (document.getElementById("fltBody").classList.contains("editing")) exitFltEditing(); else closeColFlt(); }   // 篩選:排序模式先退出,否則關彈窗
+  else if (fltBg.classList.contains("open")){ closeColFlt(); }   // 篩選:排序模式先退出,否則關彈窗
   else if (catmenu.classList.contains("show")) closeCatMenu();                                   // 桌面 ESC:表格類型選單
   else if (toptmenu.classList.contains("show")) closeOptMenu();                                  // 桌面 ESC:先關表格格子下拉
   else if (lpop.classList.contains("show")){ e.preventDefault(); closeLinkPop(); }              // 連結編輯(只關面板,不收合需求展開)
@@ -14141,6 +14355,7 @@ catListEl.addEventListener("keydown",e=>{
 
   document.addEventListener("touchstart", function(e){
     picker?.removeEventListener("touchmove", trackPickerMove);
+    if(orderDialog.open){picker=null;track=false;return;}
     picker = mobilePicker(e.target);
     if (picker){
       track = false;
@@ -14755,7 +14970,7 @@ function planOptionDelete(snapshot,key,from,to){
     const pref=key==="line"&&group!=="optorder"?unpackLinePreference(settings[group]):settings[group];
     const name=group==="optorder"?key:field;
     if(!pref[name]?.includes(from))continue;
-    const list=asFieldVals(pref[name].map(v=>v===from?(group==="colFilter"?to:""):v).filter(Boolean));
+    const list=[...new Set(pref[name].flatMap(v=>v!==from?[v]:group==="colFilter"&&to?[to]:[]))];
     const updated={...pref,[name]:list.length||group!=="colFilter"?list:null};
     next.settings[group]=key==="line"&&group!=="optorder"?packLinePreference(updated):updated;
   }
@@ -16703,7 +16918,7 @@ const mountCustomerColorPalette = (() => {
     preview.classList.toggle('search-hint',tableWrap.classList.contains('search-hint'));
     table.className=th.closest('table').className;
     const sampleHead=th.cloneNode(true);
-    sampleHead.querySelectorAll('.col-resize,.gen-caret').forEach(el=>el.remove());
+    sampleHead.querySelectorAll('.col-resize').forEach(el=>el.remove());
     table.tHead.rows[0].replaceChildren(sampleHead);
     const row=source?.cloneNode(false)||document.createElement('tr');row.dataset.id='';
     if(source)row.append(sampleCell.closest('td').cloneNode(true));
@@ -16795,7 +17010,7 @@ const mountCustomerColorPalette = (() => {
   }
   window.addEventListener('pointerdown',e=>{
     cancelHold();consumeRelease=false;
-    if(e.pointerType!=='touch'||!e.isPrimary||e.button!==0)return;
+    if(!e.isPrimary||e.button!==0)return;
     const th=touchHeading(e.target);
     if(!th)return;
     window.addEventListener('scroll',cancelHold,{capture:true,passive:true});
