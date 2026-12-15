@@ -1090,6 +1090,7 @@
   #calBg.over-modal{background:rgba(255,255,255,.99);}
   [data-theme="dark"] #calBg.over-modal{background:rgba(6,10,13,.99);}
   .cal{background:var(--card);width:100%;max-width:420px;border-radius:26px;padding:20px 22px 22px;box-shadow:0 22px 60px rgba(22,34,42,.32);}
+  #calBg .cal,#modalBg [data-card-picker]{touch-action:pan-y pinch-zoom;overscroll-behavior-x:contain;}
   #calBg .cal{max-height:100%;overflow-y:auto;overscroll-behavior:contain;}
   .cal-fmt{display:flex;justify-content:flex-end;margin-bottom:2px;}
   .cal-fmt button{border:1px solid var(--line);background:var(--surface-1);color:var(--ink-soft);font-size:.82rem;font-weight:700;padding:8px 14px;border-radius:999px;cursor:pointer;}
@@ -3769,7 +3770,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15E";
+const APP_VERSION = "2026.12.15F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13782,10 +13783,18 @@ catListEl.addEventListener("keydown",e=>{
   // Native dialogs can also be added after startup; this collection stays live.
   const dialogs = document.getElementsByTagName("dialog");
   const openDialog = () => Array.prototype.find.call(dialogs, dialog => dialog.open);
+  const calendar = document.getElementById("calBg");
   function mobilePicker(target){
-    if (!matchMedia("(max-width:819px)").matches) return null;
+    // Capture the top layer for the whole gesture, including on wide touch screens.
+    const compact = matchMedia("(max-width:819px)").matches;
+    const calendarOpen = calendar.classList.contains("open");
+    if (!compact && !calendarOpen && !cardChoice) return null;
     const dialog = target?.closest("dialog[open]") || openDialog();
-    if (dialog) return dialog;
+    if (dialog) return compact ? dialog : null;
+    if (calendarOpen) return calendar;
+    if (cardChoice && modalBg.classList.contains("open") && !statusColorDraft)
+      return cardChoice.menu;
+    if (!compact) return null;
     if(catBg.classList.contains("open") && target?.closest("#catBg > .modal") &&
        !document.querySelector("#confirmBg.open,#dataSafetyPanel,#cpick.show,#catInkMenu:not([hidden])"))return catBg;
     const tint = document.getElementById("tint-panel");
@@ -13795,7 +13804,9 @@ catListEl.addEventListener("keydown",e=>{
   }
   function dismissPicker(layer){
     const expanded=layer.matches("#optionDeleteDialog") && layer.querySelector('[aria-expanded="true"]');
-    if (expanded) expanded.click();
+    if (layer === calendar) window.closeCal();
+    else if (layer === cardChoice?.menu) closeCardChoice(true);
+    else if (expanded) expanded.click();
     else if (layer===catBg) closeCatManager();
     else if (layer.matches("#tint-panel")) closeStatusColor(true);
     else if (layer.matches("dialog")){
@@ -13838,8 +13849,6 @@ catListEl.addEventListener("keydown",e=>{
     }
     if (show("linkpop")){ if (typeof commitLink === "function") commitLink(); closed = true; }   // 連結面板:滑動視同「完成」
     if (show("cpick")){ if (typeof cpClose === "function") cpClose(true); closed = true; }       // 調色盤:套用並關閉
-    const cal = document.getElementById("calBg");
-    if (cal && cal.classList.contains("open")){ cal.classList.remove("open"); closed = true; }
     return closed;
   }
 
@@ -13850,8 +13859,12 @@ catListEl.addEventListener("keydown",e=>{
       track = false;
       finger = null;
       const target = e.target;
-      if (e.touches.length !== 1 || !picker.contains(target) ||
-          target.closest("input:not(.visibility-choices input[type=checkbox]),textarea,select,[contenteditable=true],[role=slider],.clcp-sv,.opt-drag,.cat-drag,#catBg .cat-color,[data-shape]")) return;
+      if (e.touches.length !== 1 || !picker.contains(target)) return;
+      // A short query can be swiped like the list. Leave selection, composition
+      // and horizontally scrollable text to the native input.
+      if (target === cardChoice?.input && (cardChoice.composing ||
+          target.selectionStart !== target.selectionEnd || target.scrollWidth > target.clientWidth + 1)) return;
+      if (target.closest("input:not(.visibility-choices input[type=checkbox],[data-card-query]),textarea,select,[contenteditable=true],[role=slider],.clcp-sv,.opt-drag,.cat-drag,#catBg .cat-color,[data-shape]")) return;
       const touch = e.touches[0];
       finger = touch.identifier; horizontal = false;
       sx = touch.clientX; sy = touch.clientY; st = Date.now();
@@ -13873,8 +13886,6 @@ catListEl.addEventListener("keydown",e=>{
     skip = !!(el.closest && el.closest("#tabs, #listCount, input, textarea, .cselect, .table-wrap, #linkpop, #catmenu, select, #searchHelpBtn, #searchHelpPop"));
     if (modalBg.classList.contains("open")) skip = false;  // 編輯表單開啟時,允許滑動關閉
     if (detailWasOpen) skip = false;  // 詳情頁開啟時,允許滑動關閉(只回列表,不跳封面)
-    const _cb = document.getElementById("calBg");
-    if (_cb && _cb.classList.contains("open")) skip = true;   // 日曆開啟時不攔手勢(日曆有自己的取消/點外關閉)
   }, { passive: true });
 
   function trackPickerMove(e){
