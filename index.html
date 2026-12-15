@@ -2112,8 +2112,11 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 .status-menu-head+.cselect-opt.topt-empty{background:var(--surface-2)}
 .status-color-line>.cselect-opt{justify-content:flex-start;gap:7px}
 .status-color-line>.cselect-opt>.opt-txt{flex:0 1 auto}
-#fltBody .fopt{position:relative}
-#fltBody .fopt+.fopt::before{content:"";position:absolute;inset:-1px 8px auto;height:1px;background:var(--line);pointer-events:none}
+#fltBody:has(>.fopt){gap:0}
+#fltBody .fopt{position:relative;min-height:44px;padding-block:0}
+#fltBody .fopt-main{min-height:44px}
+#fltBody .fopt+.fopt::before,
+#fieldOrderList .opt-line+.opt-line::before{content:"";position:absolute;inset:0 8px auto;height:1px;background:var(--line);pointer-events:none}
 #fltBody .fopt-main input[type="checkbox"]{appearance:auto;box-sizing:border-box;flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:pointer}
 #fltBody .fopt-main input:focus-visible{outline:2px solid var(--accent-deep);outline-offset:2px}
 #fltBody .fopt:not(.fopt-blank) .fopt-count{margin-left:auto}
@@ -2692,10 +2695,13 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 #fieldOrder footer button{flex:1;min-width:0}
 #fieldOrder footer [data-order-done]{background:var(--accent);color:#fff;border:none}
 #fieldOrder [role=alert]:not(:empty){color:var(--ink);margin:4px 14px}
+#fieldOrderList:has(.dragging)+.choice-hints{visibility:hidden}
 #fieldOrderList{overflow:auto;overscroll-behavior:none;min-height:0;padding:3px 8px;overflow-anchor:none}
-#fieldOrderList .opt-line{display:flex;align-items:center;justify-content:flex-start;gap:6px;height:46px;min-height:46px;border-radius:10px;padding:0 6px;font-size:.94rem;user-select:none;-webkit-user-select:none;transition:transform .14s ease}
+#fieldOrderList .opt-line{position:relative;display:flex;line-height:1.5rem;align-items:center;justify-content:flex-start;gap:6px;height:44px;min-height:44px;border-radius:10px;padding:0 6px;font-size:.94rem;user-select:none;-webkit-user-select:none;transition:transform .14s ease}
 #fieldOrderList .opt-line.dragging{position:relative;z-index:3;transition:none;background:var(--card);box-shadow:0 5px 16px #15233038}
-#fieldOrderList .opt-drag{display:grid;place-items:center;cursor:grab;width:42px;height:42px;flex:none;background:none;color:var(--order-ink,var(--ink-soft));border:none;border-radius:9px;touch-action:none}
+#fieldOrderList .opt-line.dragging::before{display:none}
+#fieldOrderList .opt-drag svg{display:block}
+#fieldOrderList .opt-drag{display:grid;padding:0;place-items:center;cursor:grab;width:42px;height:42px;flex:none;background:none;color:var(--order-ink,var(--ink-soft));border:none;border-radius:9px;touch-action:none}
 #fieldOrderList .order-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #fieldOrder button:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px}
 #fieldOrderList:not(:has(.dragging)) .opt-line.order-press,
@@ -2708,7 +2714,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 #fltSearch:empty,.flt-query button[hidden]{display:none}
 .flt-query{position:relative;display:flex;margin:2px 0 5px}
 #fltSearch .flt-stats{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:32px;padding-bottom:5px;margin-bottom:4px;border-bottom:1px solid var(--line)}
-#fltSearch [data-filter-summary]{color:var(--ink-soft);font-size:.8rem;line-height:1.5;font-variant-numeric:tabular-nums}
+#fltSearch [data-filter-summary]{margin-inline-start:8px;color:var(--ink-soft);font-size:.8rem;line-height:1.5;font-variant-numeric:tabular-nums}
 #fltSearch [data-filter-summary]>span{display:inline-block}
 #fltSearch [data-filter-hits]{color:#936500}
 [data-theme="dark"] #fltSearch [data-filter-hits]{color:#ffd65c}
@@ -2720,7 +2726,6 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 #fltSearch:not(:empty)+.choices-frame #fltBody .fopt-blank small{margin-left:auto}
 #fltBody .fopt-main mark{border-radius:3px;background:#fff0ad;color:#483514}
 [data-theme="dark"] #fltBody .fopt-main mark{background:#ffeaa0;color:#33250d}
-@media(max-width:360px){#fltSearch [data-filter-matches]{padding-inline:3px}}
 @media(max-height:390px){#fltBg .fpanel:has(#fltQuery){max-height:calc(100dvh - 12px)}#fltSearch .flt-stats{margin:0;padding-bottom:1px}#fltSearch .flt-query{margin-bottom:0}}
 .flt-query input{width:100%;min-width:0;box-sizing:border-box;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 12px;font:inherit;font-size:14px;height:40px}
 .flt-query input{padding-right:42px}
@@ -3987,7 +3992,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16D";
+const APP_VERSION = "2026.12.16E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10857,9 +10862,10 @@ const orderDialog=document.createElement("dialog");
 orderDialog.id="fieldOrder";
 orderDialog.setAttribute("aria-labelledby","fieldOrderTitle");
 orderDialog.innerHTML='<header><div id="fieldOrderTitle" data-order-title></div><button type="button" data-order-close aria-label="關閉排序">×</button></header>'+
- '<div id="fieldOrderList"></div><div role="alert"></div><footer><button type="button" data-order-cancel>取消</button><button type="button" data-order-done>完成</button></footer>';
+ '<div class="choices-frame"><div id="fieldOrderList"></div></div><div role="alert"></div><footer><button type="button" data-order-cancel>取消</button><button type="button" data-order-done>完成</button></footer>';
 document.body.append(orderDialog);
 const orderList=orderDialog.querySelector("#fieldOrderList");
+bindChoiceHints(orderList);
 // Only touch gets a temporary press state. A drag keeps its own feedback.
 function clearOrderPress(){
  orderList.querySelector(".order-press")?.classList.remove("order-press");
