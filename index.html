@@ -1076,6 +1076,14 @@
     line-height:1.55;letter-spacing:.01em;overflow-wrap:anywhere;word-break:break-word;
     display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;}
   .confirm-desc{font-size:.9rem;color:var(--ink-soft);line-height:1.75;margin-top:11px;}
+  #confirmBg.single-customer-delete .confirm{max-height:100%;overflow:auto;overscroll-behavior:contain;}
+  #confirmTitle [data-delete-kind]{color:var(--ink-soft);white-space:nowrap;}
+  .confirm-subject{color:var(--ink);font-weight:650;overflow-wrap:anywhere;background:var(--surface-2);
+    border-radius:9px;padding:8px 12px;margin-top:12px;max-height:clamp(calc(2lh + 16px),100dvh - 281px,calc(6lh + 16px));overflow:auto;}
+  #confirmBg.single-customer-delete .confirm-desc{text-align:center;}
+  #confirmBg.single-customer-delete .confirm-foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;}
+  #confirmBg.single-customer-delete .confirm-foot>button{min-width:0;width:100%;padding-inline:6px;}
+  #confirmDesc [data-delete-undo]{color:var(--accent-deep);white-space:nowrap;}
   .confirm-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:24px;}
   .btn-danger{background:var(--danger);color:#fff;border:none;font-family:inherit;font-weight:700;font-size:.95rem;
     padding:11px 20px;border-radius:11px;cursor:pointer;transition:filter .15s ease;}
@@ -2925,8 +2933,9 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 
   <!-- ===== Confirm dialog ===== -->
   <div class="modal-bg center" id="confirmBg">
-    <div class="confirm">
+    <div class="confirm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmSubject confirmDesc">
       <p class="confirm-title" id="confirmTitle"></p>
+      <p class="confirm-subject" id="confirmSubject" hidden></p>
       <p class="confirm-desc" id="confirmDesc"></p>
       <div class="confirm-foot">
         <button class="btn-ghost" id="confirmCancel">取消</button>
@@ -3844,7 +3853,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15O";
+const APP_VERSION = "2026.12.15P";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8409,7 +8418,7 @@ tableWrap.addEventListener("click", e=>{
     closeNeedOrderUI(); hideNeedHover();
     const expanded = tableWrap.querySelector("tr.needexp");
     if (expanded) commitAllSegs(expanded);
-    askConfirm(customerDeleteTitle(it), customerDeleteMessage, ()=>{
+    askCustomerDelete(it, ()=>{
       const currentExp = tableWrap.querySelector("tr.needexp");
       if (currentExp) commitAllSegs(currentExp);
       if(!commitCustomerDeletion([it.id])){
@@ -11097,19 +11106,28 @@ function tabTrapTarget(){
 }
 const confirmBg = document.getElementById("confirmBg");
 let confirmCb = null, confirmCancelCb = null, _confirmDownOnBg = false;
-function askConfirm(title, detail, onYes){
-  document.getElementById("confirmTitle").textContent = title;
+function askConfirm(title, detail, onYes, {subject="",singleCustomer=false}={}){
+  confirmBg.classList.toggle("single-customer-delete",singleCustomer);
+  const subjectEl=document.getElementById("confirmSubject");
+  subjectEl.textContent=subject;
+  subjectEl.hidden=!subject;
+  document.getElementById("confirmTitle").replaceChildren(title);
   const descEl = document.getElementById("confirmDesc");
-  descEl.textContent = detail || "";
+  descEl.replaceChildren(detail || "");
   descEl.style.display = detail ? "block" : "none";
   const ok = document.getElementById("confirmOk"), cancel = document.getElementById("confirmCancel");
-  ok.textContent = "確定"; ok.className = "btn-danger"; cancel.textContent = "取消";
+  ok.textContent = singleCustomer ? "刪除客戶" : "確定"; ok.className = "btn-danger"; cancel.textContent = "取消";
   confirmCb = onYes; confirmCancelCb = null;
   lockOverlay();
   confirmBg.classList.add("open");
   focusTrapEl(cancel);
 }
-function closeConfirm(){ confirmBg.classList.remove("open"); unlockOverlay(); confirmCb = null; confirmCancelCb = null; applyPendingMergeIfAny(); }
+function closeConfirm(){
+  confirmBg.classList.remove("open","single-customer-delete");
+  const subjectEl=document.getElementById("confirmSubject");
+  subjectEl.textContent="";subjectEl.hidden=true;
+  unlockOverlay(); confirmCb = null; confirmCancelCb = null; applyPendingMergeIfAny();
+}
 document.getElementById("confirmOk").addEventListener("click", () => { const cb = confirmCb; closeConfirm(); if (cb) cb(); });
 document.getElementById("confirmCancel").addEventListener("click", () => { const cb = confirmCancelCb; closeConfirm(); if (cb) cb(); });
 confirmBg.addEventListener("pointerdown", e => { _confirmDownOnBg = e.target === confirmBg; });
@@ -12702,15 +12720,24 @@ function commitCustomerDeletion(ids){
   if(saveItems()===false){items=previousItems;deleted=previousDeleted;return false;}
   saveDeleted();return true;
 }
-function customerDeleteTitle(item){
-  const name=String(item?.cust??"").trim();
-  return name ? `刪除「${name}」？` : "刪除未填稱呼的客戶？";
+function askCustomerDelete(item,onYes){
+  const subject=discreet.on && discreet.fields.includes("cust") ? "" :
+    String(item?.cust??"").trim() || "（未填稱呼）";
+  const title=document.createDocumentFragment(),desc=document.createDocumentFragment();
+  const kind=document.createElement("span"),undo=document.createElement("span");
+  kind.dataset.deleteKind="";kind.textContent="這筆客戶";
+  undo.dataset.deleteUndo="";undo.textContent="還原";
+  title.append("刪除 ",kind," ？");
+  const tail=document.createElement("span");
+  tail.style.display="inline-block";tail.textContent="找回最近刪除的客戶。";
+  desc.append("刪除後可用 ",undo," ",tail);
+  askConfirm(title,desc,onYes,{subject,singleCustomer:true});
 }
 const customerDeleteMessage="刪除後可用「還原」找回最近刪除的客戶。";
 function deleteItem(id){
   const d = items.find(x => x.id === id);
   if (!d) return;
-  askConfirm(customerDeleteTitle(d), customerDeleteMessage, () => {
+  askCustomerDelete(d, () => {
     if(!commitCustomerDeletion([id])){toast("刪除尚未儲存，原客戶已保留，請稍後重試");return;}
     if (editingId === id) closeForm();
     applyFilter();
@@ -13180,8 +13207,7 @@ selCancel.addEventListener("click", cancelCardSelection);
 selDelete.addEventListener("click", () => {
   if (!selected.size) return;
   const n = selected.size;
-  const title=n===1?customerDeleteTitle(items.find(item=>selected.has(item.id))):`刪除所選 ${n} 筆客戶？`;
-  askConfirm(title, customerDeleteMessage, () => {
+  const removeSelected = () => {
     if(!commitCustomerDeletion(selected)){toast("刪除尚未儲存，原客戶與選取已保留，請稍後重試");return;}
     if (openNeedId && selected.has(openNeedId) && typeof closeNeedExp === "function") closeNeedExp();
     exitSelectMode();
@@ -13189,7 +13215,9 @@ selDelete.addEventListener("click", () => {
     applyFilter();
     onLocalChange("data");
     toast(`已刪除 ${n} 筆需求`);
-  });
+  };
+  if(n===1)askCustomerDelete(items.find(item=>selected.has(item.id)),removeSelected);
+  else askConfirm('刪除所選 '+n+' 筆客戶？',customerDeleteMessage,removeSelected);
 });
 document.getElementById("modalSave").addEventListener("click", saveForm);
 document.getElementById("modalCancel").addEventListener("click", closeForm);
