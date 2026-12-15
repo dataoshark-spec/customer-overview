@@ -2721,9 +2721,6 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 #fltSearch [data-filter-matches]{flex:none;border:0;padding:0 8px;min-height:32px;background:transparent;color:var(--accent-deep);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;border-radius:8px}
 #fltSearch [data-filter-matches]:disabled{color:var(--text-faint);cursor:default}
 #fltSearch [data-filter-matches]:focus-visible{outline:2px solid var(--accent-deep)}
-#fltSearch:not(:empty)+.choices-frame #fltBody .fopt-blank .fopt-main{justify-content:flex-start}
-#fltSearch:not(:empty)+.choices-frame #fltBody .fopt-blank :is(input,small){position:static}
-#fltSearch:not(:empty)+.choices-frame #fltBody .fopt-blank small{margin-left:auto}
 #fltBody .fopt-main mark{border-radius:3px;background:#fff0ad;color:#483514}
 [data-theme="dark"] #fltBody .fopt-main mark{background:#ffeaa0;color:#33250d}
 @media(max-height:390px){#fltBg .fpanel:has(#fltQuery){max-height:calc(100dvh - 12px)}#fltSearch .flt-stats{margin:0;padding-bottom:1px}#fltSearch .flt-query{margin-bottom:0}}
@@ -3992,7 +3989,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16E";
+const APP_VERSION = "2026.12.16F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
