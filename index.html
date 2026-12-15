@@ -3806,7 +3806,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15H";
+const APP_VERSION = "2026.12.15I";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8833,7 +8833,7 @@ function choiceText(d,value){return d.key==="line"?normalizeLineSymbols(value.tr
 function drawTableChoice(it){
   const d=tableChoice, {key,field,multi,panel,values}=d;
   const cat=field==="cat",label=FLT_NAME[field];
-  const inputValue=d.input?.value??(multi?"":choiceLabel(d,values[0]||""));
+  const inputValue=d.input?.value??"";
   const empty=`<button type="button" class="${cat?"catmenu-opt":"cselect-opt"} topt-empty" ${cat?"data-key":"data-v"}="" aria-label="清空這筆${label}">—</button>`;
   const rows=cat?cats.map(c=>categoryChoiceRow(c,values)):optList(key).map(v=>{
     if(key==="status")return buildStatusColorMenuRow(v,values[0]);
@@ -11159,9 +11159,9 @@ function cardOptionRow(d,v){
     namedOptionRow(buildOptMenuRowHTML(v,{multi:d.multi,curArr:d.values,curSingle:d.values[0],optKey:d.key,table:false}),d.key,v);
 }
 function drawCardChoice(d){
-  const {key,menu,multi,label,values}=d;
+  const {key,menu,label}=d;
   const scroll=menu.scrollTop;
-  const text=d.input?.value??(multi?"":optionDisplayName(key,values[0]||""));
+  const text=d.input?.value??"";
   const list=key==="cat"?cats.map(c=>c.key):optList(key);
   menu.innerHTML='<div class="card-search"><input type="text" data-card-query autocomplete="off" spellcheck="false" placeholder="輸入或搜尋'+label+'" aria-label="輸入或搜尋'+label+'">'+
     '<button type="button" data-card-clear aria-label="清空輸入" hidden><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m2 2 12 12m0-12L2 14"/></svg></button></div>'+
