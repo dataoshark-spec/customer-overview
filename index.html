@@ -3908,7 +3908,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15T";
+const APP_VERSION = "2026.12.15U";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11226,7 +11226,10 @@ updateSortLabel();
 const toastEl = document.getElementById("toast");
 let toastTimer = null;
 function showPickerResult(action,count){
-  toast(action+(count?"，已更新 "+count+" 位客戶":""),undefined,true);
+  const message = action==="已重新命名"
+    ? (count ? action+"，並更新"+count+"位客戶" : action+"，並無更新客戶")
+    : action+(count?"，已更新 "+count+" 位客戶":"");
+  toast(message,undefined,true);
 }
 function toast(msg, copiedText, pickerResult=false){
   toastEl.classList.toggle("picker-result",pickerResult===true);
