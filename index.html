@@ -2695,11 +2695,12 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 #fieldOrderList{overflow:auto;overscroll-behavior:none;min-height:0;padding:3px 8px;overflow-anchor:none}
 #fieldOrderList .opt-line{display:flex;align-items:center;justify-content:flex-start;gap:6px;height:46px;min-height:46px;border-radius:10px;padding:0 6px;font-size:.94rem;user-select:none;-webkit-user-select:none;transition:transform .14s ease}
 #fieldOrderList .opt-line.dragging{position:relative;z-index:3;transition:none;background:var(--card);box-shadow:0 5px 16px #15233038}
-#fieldOrderList .opt-drag{display:grid;place-items:center;cursor:grab;width:42px;height:42px;flex:none;background:none;color:var(--ink-soft);border:none;border-radius:9px;touch-action:none}
+#fieldOrderList .opt-drag{display:grid;place-items:center;cursor:grab;width:42px;height:42px;flex:none;background:none;color:var(--order-ink,var(--ink-soft));border:none;border-radius:9px;touch-action:none}
 #fieldOrderList .order-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #fieldOrder button:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px}
-#fieldOrderList .opt-line:focus-within{background:var(--surface-2)}
-#fieldOrderList .opt-line small{font-size:.84em;color:var(--ink-soft)}
+#fieldOrderList:not(:has(.dragging)) .opt-line.order-press,
+#fieldOrderList:not(:has(.dragging))[data-order-hover] .opt-line:hover{background:var(--accent-tint);border-radius:8px;--order-ink:var(--ink);--order-weight:700}
+#fieldOrderList .opt-line small{font-size:.84em;color:var(--order-ink,var(--ink-soft));font-weight:var(--order-weight,400)}
 @media(max-height:330px){#fieldOrder{max-height:calc(100dvh - 12px)}#fieldOrder header,#fieldOrder footer{padding-block:4px}}
 </style>
 <style>
@@ -3986,7 +3987,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16C";
+const APP_VERSION = "2026.12.16D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10859,6 +10860,21 @@ orderDialog.innerHTML='<header><div id="fieldOrderTitle" data-order-title></div>
  '<div id="fieldOrderList"></div><div role="alert"></div><footer><button type="button" data-order-cancel>取消</button><button type="button" data-order-done>完成</button></footer>';
 document.body.append(orderDialog);
 const orderList=orderDialog.querySelector("#fieldOrderList");
+// Only touch gets a temporary press state. A drag keeps its own feedback.
+function clearOrderPress(){
+ orderList.querySelector(".order-press")?.classList.remove("order-press");
+}
+orderList.addEventListener("pointerover",e=>{
+ if(e.isPrimary)orderList.toggleAttribute("data-order-hover",e.pointerType==="mouse");
+});
+orderList.addEventListener("pointerdown",e=>{
+ if(!e.isPrimary||e.pointerType!=="touch"||e.target.closest(".opt-drag"))return;
+ clearOrderPress();
+ e.target.closest("[data-order-value]")?.classList.add("order-press");
+});
+for(const type of ["pointerup","pointercancel","lostpointercapture","scroll"])orderList.addEventListener(type,clearOrderPress);
+orderDialog.addEventListener("close",()=>orderList.removeAttribute("data-order-hover"));
+window.addEventListener("blur",clearOrderPress);
 let orderEditor=null;
 function optionKeyFor(f){return f==="pNum"?"pnum":f==="pType"?"ptype":f;}
 function fieldTitle(node,first,last){
