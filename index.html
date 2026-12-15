@@ -1704,7 +1704,7 @@
     border:1.7px solid var(--line);border-radius:7px;padding:4px;font-family:inherit;font-size:.77rem;font-weight:700;
     color:var(--ink);cursor:pointer;transition:background .13s;overflow:hidden;}
   .ptable.ro td:not([data-quick-edit])>.tcat-trigger{cursor:default;background:transparent;}
-  @media (hover:hover){ .tcat-trigger:hover{background:var(--surface-2);} }
+  @media (hover:hover){ .tcat-trigger:hover:not(:has(> .tcat-label:empty)){background:var(--surface-2);} }
   @media (hover:none){ :is(.ptable:not(.ro),.ptable.ro td[data-quick-edit]) .tcat-trigger:active{outline:1px solid currentColor;outline-offset:-3px;} }
   @media (hover:hover){ .exp-open .tcat-trigger:hover,.exp-open .segcell .seg:hover{background:transparent;} }
   /* 編輯模式的 .tcat-trigger 內多包了一層 .tcat-label,正常模式的 .tcat-badge 沒有。
@@ -1770,7 +1770,7 @@
   .catmenu.show{display:block;}
   .topt-trigger{display:block;width:100%;max-width:100%;height:var(--cell-height);line-height:var(--cell-line);background:transparent;border:0;border-radius:6px;padding:var(--cell-pad) 10px;margin:0;font-family:inherit;font-size:.85rem;color:var(--ink);text-align:center;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .topt-trigger[data-field="date"]{font-size:.66rem;font-weight:600;color:var(--ink-soft);font-variant-numeric:tabular-nums;}
-  @media (hover:hover){ .topt-trigger:hover{background:var(--surface-2);} }
+  @media (hover:hover){ .topt-trigger:hover:not(:has(> .topt-label:empty)){background:var(--surface-2);} }
   @media (hover:hover){ .exp-open .topt-trigger:hover{background:transparent;} }
   /* 狀態欄(A/S/C 等):表格內一律粗體;空值「—」仍由下方 empty::before 鎖 font-weight:400 */
   .tcell[data-field="status"],.topt-trigger[data-field="status"]{font-weight:700;}
@@ -2604,6 +2604,14 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 
 :is(#toptmenu,#catmenu).show{display:flex;flex-direction:column}
 :is(#toptmenu,#catmenu).show>*{flex-shrink:0}
+/* Filtering can shorten the list. Keep the input at its original top edge. */
+:is(#toptmenu,#catmenu).show:not(.has-query){height:var(--choice-height,auto)}
+@media(max-width:819px){
+  :is(#toptmenu,#catmenu).show.has-query{transform:translate(-50%,min(-50%,calc(min(var(--choice-height,100%),var(--choice-limit,100%)) / -2)))}
+}
+@media(min-width:820px){
+  :is(#toptmenu,#catmenu).show.has-query>.status-menu-head{border-bottom:1px solid var(--line)}
+}
 /* Keep the option controls on the same axis even when filtering leaves one result. */
 :is(#catmenu,#toptmenu).show,#modalBg .opt-menu[data-card-picker]{
   --choice-font:14px;--choice-manage:30px;--choice-action:40px
@@ -3855,7 +3863,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.15Q";
+const APP_VERSION = "2026.12.15R";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8748,7 +8756,7 @@ function cycleTablePickerFocus(e){
 document.addEventListener("keydown",cycleTablePickerFocus,true);
 function pickerHeading(label, record, menuId){
   const showName = record && !(discreet.on && discreet.fields.includes("cust"));
-  const name = showName ? String(record.cust ?? "").trim() || "（未填稱呼）" : "";
+  const name = showName ? String(record.cust ?? "").trim() || "未填稱呼" : "";
   return '<div class="status-menu-head"><strong id="'+menuId+'Heading" class="picker-heading"><span>'+esc(label)+'</span>'+
     (name ? ' <span class="picker-heading-name">'+esc(name)+'</span>' : '')+
     '</strong><button type="button" data-close-picker aria-label="關閉'+esc(label)+'選單">×</button></div>';
@@ -8818,6 +8826,7 @@ function centerTablePicker(panel){
   panel.style.top=((vv?.offsetTop??0)+h/2)+"px";
   panel.style.setProperty("--picker-width",Math.min(400,w-24)+"px");
   panel.style.maxHeight=Math.min(h*.9,h-24)+"px";
+  if(panel===catmenu||panel===toptmenu)panel.style.setProperty("--choice-limit",panel.style.maxHeight);
   if(panel.classList.contains("table-tint")){
     panel.style.setProperty("--picker-left",panel.style.left);
     panel.style.setProperty("--picker-top",panel.style.top);
@@ -8848,7 +8857,7 @@ function startTableChoice(panel,trigger,field,key){
   const values=fieldVals(it,field);
   tableChoice={panel,trigger,id:it.id,key,field,label:FLT_NAME[field],multi:!!MULTI_OPT_FIELDS[field],
     original:values,values:values.slice(),added:new Set(),query:"",composing:false};
-  panel.style.height="";
+  panel.style.removeProperty("--choice-height");
   panel.__lp=false;
   drawTableChoice(it);
   return true;
@@ -8868,7 +8877,7 @@ function sizeTableChoice(panel){
   positionTableOptionMenu();
   const min=panel.querySelector(".status-menu-head").offsetHeight+panel.querySelector(".opt-add").offsetHeight+118;
   const height=panel.offsetHeight;
-  panel.style.height=Math.max(height,min)+"px";
+  panel.style.setProperty("--choice-height",Math.max(height,min)+"px");
   if(height<min)positionTableOptionMenu();
 }
 function endTableChoice(panel){
@@ -8876,7 +8885,7 @@ function endTableChoice(panel){
   const dialog=tableChoice.dialog;
   tableChoice=null;
   if(dialog){dialog.close();dialog.remove();}
-  panel.style.height="";
+  panel.style.removeProperty("--choice-height");
   panel.classList.remove("has-query");
   verifyAbandonedStatus();
 }
@@ -9002,13 +9011,15 @@ function refreshTableChoice(d){
   const novel=!!query&&!exact;
   d.newBox.hidden=!novel;
   const add=d.newBox.querySelector("button"),hint=d.newBox.querySelector("p");
-  add.hidden=!multi&&!matches;
+  // A complete miss can be added with Save. Never append a partial search term.
+  d.newValue=novel&&!matches?query:"";
+  add.hidden=!matches;
   add.disabled=d.composing;
   renderNewChoiceButton(add,novel&&!add.hidden?query:"");
   if(novel&&add.hidden)hint.replaceChildren("儲存後新增 ",pickerNewValue(query)," 並填入。");
   else hint.replaceChildren();
   // Emptying the search box never means clearing a saved single value.
-  d.save.disabled=d.composing||(!multi&&!input&&!d.cleared)||(novel&&(multi?!matches:!!matches));
+  d.save.disabled=d.composing||(!multi&&((!input&&!d.cleared)||(novel&&!!matches)));
   d.single=query?(exact||query):values[0]||"";
 }
 function pickTableChoice(e){
@@ -9050,9 +9061,11 @@ function saveTableChoice(d){
   if(!item||id!==item.id||!DataCore.equal(d.original,fieldVals(item,field))){
     toast("客戶資料已變更，請重新開啟選單");return;
   }
-  const values=multi?d.values:asFieldVals(d.single);
+  const values=multi
+    ? (d.newValue&&!d.values.includes(d.newValue)?[...d.values,d.newValue]:d.values)
+    : asFieldVals(d.single);
   if(values.length>500){toast("每位客戶最多選擇 500 個"+FLT_NAME[field]);return;}
-  const added=values.filter(v=>d.added.has(v)||(!multi&&!!d.query&&!d.rows.has(v)));
+  const added=values.filter(v=>d.added.has(v)||v===d.newValue);
   if(!added.every(v=>validateChoiceValue(d,v)))return;
   let nextCats=null,opts=null;
   if(added.length && field==="cat"){
@@ -9125,7 +9138,7 @@ function tableChoiceKey(e){
   const sameRow=current && picked && (current.dataset.key??current.dataset.v)===d.picked;
   if(e.key==="Enter" && (e.target===d.input || sameRow || (outside && picked))){
     e.preventDefault();e.stopImmediatePropagation();
-    if(!e.repeat && (picked||!d.multi))saveTableChoice(d);
+    if(!e.repeat && (picked||!d.multi||d.newValue))saveTableChoice(d);
     return;
   }
   if(e.key==="ArrowDown"||e.key==="ArrowUp"||e.key==="F2"){
