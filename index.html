@@ -1424,6 +1424,9 @@
   .opt-add button{width:100%;font-family:inherit;font-size:.88rem;font-weight:700;color:#fff;background:var(--accent);border:1px solid var(--accent);border-radius:9px;padding:9px 13px;cursor:pointer;}
   .th-flt{position:absolute;inset:0;display:flex;width:100%;height:100%;align-items:center;justify-content:center;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;}
   .th-flt:focus-visible{outline:1px solid currentColor;outline-offset:-2px;}
+  @media(forced-colors:none){
+    .th-flt[data-pointer-focus]:focus-visible{outline:none;box-shadow:none;}
+  }
   .th-flt .fmk{display:none;position:absolute;top:3px;right:3px;width:5px;height:5px;background:#FFCB47;clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none;}
   .th-flt.on .fmk{display:block;}
   .thead-wrap th:last-child .th-flt.on .fmk{top:5px;right:5px;}
@@ -3986,7 +3989,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16A";
+const APP_VERSION = "2026.12.16B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10752,10 +10755,17 @@ function columnOptionCounts(f){
   return counts;
 }
 const fltBg = document.getElementById("fltBg");
-function openColFlt(f){
+let filterOpenedByPointer=false;
+function clearFilterPointerFocus(e){
+  e.target.closest?.(".th-flt[data-pointer-focus]")?.removeAttribute("data-pointer-focus");
+}
+tableWrap.addEventListener("focusout",clearFilterPointerFocus);
+tableWrap.addEventListener("keydown",clearFilterPointerFocus,true);
+function openColFlt(f, byPointer=false){
   if(!visibleTableFields().includes(f))return;
   closeOtherOverlays("flt");   // 只留篩選彈窗,關掉其他浮層
   fltField = f;
+  filterOpenedByPointer=byPointer;
   fieldTitle(document.getElementById("fltTitle"),"篩選",(FLT_NAME[f]||f)+"選擇");
   document.getElementById("fltBody").classList.remove("editing"); document.getElementById("fltClear").textContent = "清除此欄篩選";   // 每次開啟回乾淨(長按才進排序)
   renderFltBody();
@@ -10766,13 +10776,19 @@ function openColFlt(f){
 }
 function closeColFlt(){
   if(!fltBg.classList.contains("open"))return;
-  const field=fltField;
+  const field=fltField, byPointer=filterOpenedByPointer;
+  filterOpenedByPointer=false;
   dateFilterEditor?.dispose();dateFilterEditor=null;
   fltBg.classList.remove("open"); fltField=null;
   document.getElementById("fltSearch").replaceChildren();
   document.getElementById("fltBody").replaceChildren();
   unlockOverlay(); applyPendingMergeIfAny();
-  tableWrap.querySelector(`button[data-flt="${field}"]`)?.focus({preventScroll:true});
+  focusFilterHeader(field,byPointer);
+}
+function focusFilterHeader(field,byPointer){
+  const trigger=tableWrap.querySelector(`button[data-flt="${field}"]`);
+  trigger?.toggleAttribute("data-pointer-focus",byPointer);
+  trigger?.focus({preventScroll:true});
 }
 function renderFltBody(){
   dateFilterEditor?.dispose();dateFilterEditor=null;
@@ -10836,7 +10852,7 @@ document.getElementById("fltClear").addEventListener("click", () => {
   renderFltBody(); applyFilter();
 });
 fltBg.addEventListener("click", e => { if (e.target === fltBg) closeColFlt(); });
-tableWrap.addEventListener("click", e => { const b = e.target.closest(".th-flt"); if (b){ e.stopPropagation(); openColFlt(b.dataset.flt); } });
+tableWrap.addEventListener("click", e => { const b = e.target.closest(".th-flt"); if (b){ e.stopPropagation(); openColFlt(b.dataset.flt, e.detail>0); } });
 
 // Nested order editor. Drag and keyboard movement only edit the window's copy.
 const orderDialog=document.createElement("dialog");
@@ -11073,7 +11089,15 @@ function applyFilter(options){
     if(tableWrap.inert)tableWrap.inert=false;
     cardsEl.style.display = "none"; tableWrap.style.display = "";
     cancelRowPrep?.();
+    // A merge may replace the header just after the filter closes. Never revive focus from an earlier task.
+    const focused=document.activeElement;
+    const field=focused?.matches(".th-flt[data-flt]") && tableWrap.contains(focused) ? focused.dataset.flt : null;
+    const byPointer=field && focused.hasAttribute("data-pointer-focus");
     renderTable(list,reuseView,options?.modeChange===true,options?.visibilityChange===true);
+    if(field && !focused.isConnected && document.activeElement===document.body &&
+       viewMode==="table" && !_overlayLock && !tselMode && !document.querySelector("dialog[open]") && tabModeToggleAllowed()){
+      focusFilterHeader(field,byPointer);
+    }
     prepareScrollRows();
   } else {
     tableWrap.style.display = tableWrap.hasAttribute("aria-hidden") ? "" : "none"; cardsEl.style.display = "";
