@@ -1412,7 +1412,8 @@
   #catmenu:has(.opt-rename-row){max-width:min(300px,calc(100vw - 20px));}
   #ptypeMenu{left:50%;right:auto;transform:translateX(-50%);}
   @media(pointer:coarse){.opt-rename-btn,.opt-del{min-height:44px;}}
-  .opt-del:hover{background:var(--danger-tint);color:var(--danger);}
+  [data-row-mouse] > .opt-rename-row > .opt-rename-btn:enabled:not([aria-disabled="true"]):hover{background:var(--accent-tint);color:var(--accent-deep);}
+  [data-row-mouse] > .opt-rename-row > .opt-del:enabled:not([aria-disabled="true"]):hover{background:var(--danger-tint);color:var(--danger);}
   .opt-restore{width:100%;text-align:center;font-family:inherit;font-size:.8rem;font-weight:600;color:var(--accent-deep);background:var(--surface-1);border:0;border-top:1px solid var(--line);padding:9px;cursor:pointer;}
   .opt-restore:active{background:var(--surface-2);}
   .opt-add{display:flex;flex-direction:column;gap:7px;padding:9px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--card);}
@@ -4035,7 +4036,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16T";
+const APP_VERSION = "2026.12.16U";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
