@@ -2116,7 +2116,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #fltBody .fopt{position:relative;min-height:44px;padding-block:0}
 #fltBody .fopt-main{min-height:44px}
 #fltBody .fopt+.fopt::before,
-#fieldOrderList .opt-line+.opt-line::before{content:"";position:absolute;inset:0 8px auto;height:1px;background:var(--line);pointer-events:none}
+#fieldOrderList .opt-line+.opt-line::before{content:"";position:absolute;inset:0 8px auto;height:1px;transform:translateY(-50%);background:var(--line);pointer-events:none}
 #fltBody .fopt-main input[type="checkbox"]{appearance:auto;box-sizing:border-box;flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:pointer}
 #fltBody .fopt-main input:focus-visible{outline:2px solid var(--accent-deep);outline-offset:2px}
 #fltBody .fopt:not(.fopt-blank) .fopt-count{margin-left:auto}
@@ -3990,7 +3990,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16I";
+const APP_VERSION = "2026.12.16J";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
