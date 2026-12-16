@@ -3990,7 +3990,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16H";
+const APP_VERSION = "2026.12.16I";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10865,6 +10865,10 @@ orderDialog.innerHTML='<header><div id="fieldOrderTitle" data-order-title></div>
 document.body.append(orderDialog);
 const orderList=orderDialog.querySelector("#fieldOrderList");
 bindChoiceHints(orderList);
+// A quick drag on the grip must not start a fling that consumes the first Done tap.
+orderList.addEventListener("touchmove",e=>{
+ if(e.touches.length===1 && e.target.closest("[data-order-handle]") && e.cancelable)e.preventDefault();
+},{passive:false});
 // Only touch gets a temporary press state. A drag keeps its own feedback.
 function clearOrderPress(){
  orderList.querySelector(".order-press")?.classList.remove("order-press");
@@ -10986,10 +10990,42 @@ function finishFieldOrder(save){
  }
  orderList.replaceChildren();
 }
+// A second tap at Done now hits the picker underneath. Guard only that gesture.
+function guardOrderRepeat({isTrusted,detail,button,timeStamp,clientX,clientY}){
+ if(!isTrusted || !detail || button!==0)return;
+ const events=new AbortController(), options={capture:true,passive:false,signal:events.signal};
+ let pointer=null, timer;
+ function stop(){clearTimeout(timer);events.abort();}
+ function intercept(e){
+  if(e.type==="pointerdown"){
+   // Check input timestamps, since a redraw can delay delivery of an already queued tap.
+   const elapsed=e.timeStamp-timeStamp;
+   if(orderDialog.open || !e.isPrimary || e.button!==0 || elapsed<0 || elapsed>350 ||
+      Math.hypot(e.clientX-clientX,e.clientY-clientY)>24){stop();return;}
+   if(pointer===null){
+    for(const type of ["pointerup","pointercancel","touchstart","touchend","touchcancel","mousedown","mouseup","click","dblclick"])
+     window.addEventListener(type,intercept,options);
+   }
+   pointer=e.pointerId;
+   clearTimeout(timer);
+  }
+  if(e.type==="click" && !e.detail)return;
+  if(e.type.startsWith("pointer") && e.pointerId!==pointer)return;
+  if(e.cancelable)e.preventDefault();
+  e.stopImmediatePropagation();
+  // Also consume the matching release and click if the second press was held.
+  if(e.type==="pointerup" || e.type==="pointercancel")timer=setTimeout(stop,350);
+ }
+ window.addEventListener("pointerdown",intercept,options);
+ for(const type of ["keydown","blur","pagehide"])window.addEventListener(type,stop,{signal:events.signal});
+}
 orderDialog.addEventListener("click",e=>{
  e.stopPropagation();
  if(e.target.closest("[data-order-close],[data-order-cancel]"))finishFieldOrder(false);
- else if(e.target.closest("[data-order-done]"))finishFieldOrder(true);
+ else if(e.target.closest("[data-order-done]")){
+  finishFieldOrder(true);
+  if(!orderDialog.open)guardOrderRepeat(e);
+ }
 });
 orderDialog.addEventListener("cancel",e=>{e.preventDefault();finishFieldOrder(false);});
 orderDialog.addEventListener("keydown",e=>{
