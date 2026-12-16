@@ -2723,13 +2723,13 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 #fltSearch [data-filter-matches]:disabled{color:var(--text-faint);cursor:default}
 #fltSearch [data-filter-matches]:focus-visible{outline:2px solid var(--accent-deep)}
 #fltBody .fopt-main mark{border-radius:3px;background:#fff0ad;color:#483514}
-[data-theme="dark"] #fltBody .fopt-main mark{background:#ffeaa0;color:#33250d}
+[data-theme="dark"] #fltBody .fopt-main mark{background:#856517;color:#fff}
 @media(max-height:390px){#fltBg .fpanel:has(#fltQuery){max-height:calc(100dvh - 12px)}#fltSearch .flt-stats{margin:0;padding-bottom:1px}#fltSearch .flt-query{margin-bottom:0}}
 .flt-query input{width:100%;min-width:0;box-sizing:border-box;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 12px;font:inherit;font-size:14px;height:40px}
 .flt-query input{padding-right:42px}
 .flt-query button{position:absolute;inset:0 0 0 auto;display:grid;place-items:center;width:40px;font:inherit;font-size:20px;color:var(--ink-soft);background:none;cursor:pointer;border:none;border-radius:9px}
 .flt-query input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-tint)}
-#fltSearch:not(:empty)+.choices-frame .fopt-main span{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#fltSearch:not(:empty)+.choices-frame .fopt-main span{min-width:0}
 .fdates{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);align-items:center;text-align:center;color:var(--ink-soft);margin:4px 2px}
 .fdates button{font:inherit;font-size:15px;display:flex;align-items:center;justify-content:space-between;min-width:0;height:46px;gap:4px;border-radius:10px;padding:0 10px;background:var(--card);color:var(--ink-soft);border:1px solid var(--line);cursor:pointer;font-variant-numeric:tabular-nums}
 .fdates button.filled span{font-weight:600;color:var(--ink)}
@@ -3990,7 +3990,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16G";
+const APP_VERSION = "2026.12.16H";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10520,6 +10520,7 @@ function addFilterSearch(field,body,container){
       wrap.dataset.val=value;
       wrap.innerHTML='<label class="fopt-main"><input type="checkbox"><span></span><small class="fopt-count"></small></label>';
       const name=wrap.querySelector("span");
+      if(!blank&&!notes)name.title=label;
       if(pattern){
         let start=0;
         for(const hit of label.matchAll(pattern)){
