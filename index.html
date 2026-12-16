@@ -4014,7 +4014,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16M";
+const APP_VERSION = "2026.12.16N";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10544,11 +10544,17 @@ function paintColumnHits(node,label,text,{term,fold}){
 
 function addFilterSearch(field,body,container,options=null){
   const notes=field==="need";
-  container.innerHTML='<div class="flt-query"><input id="fltQuery" data-filter-query maxlength="2000" autocomplete="off"><button type="button" aria-label="清除關鍵字">×</button></div>'+
+  // All option lists share counts and selection. Only the search input is conditional.
+  const searchable=!options||optionFilterSession.search;
+  container.innerHTML=(searchable?'<div class="flt-query"><input id="fltQuery" data-filter-query maxlength="2000" autocomplete="off"><button type="button" aria-label="清除關鍵字">×</button></div>':"")+
     '<div class="flt-stats"><span data-filter-summary role="status"></span>'+(notes?'':'<button type="button" data-filter-matches>全選符合</button>')+'</div>';
-  const input=container.querySelector("input"),clear=container.querySelector("button");
+  const input=container.querySelector("input"),clear=container.querySelector(".flt-query button");
   const summary=container.querySelector("[data-filter-summary]"), matches=container.querySelector("[data-filter-matches]");
-  input.placeholder=notes?"搜尋三段註欄內容":"搜尋"+FLT_NAME[field];input.setAttribute("aria-label",input.placeholder);input.value=options ? optionFilterSession.query : filterKeywords[field];
+  if(input){
+    input.placeholder=notes?"搜尋三段註欄內容":"搜尋"+FLT_NAME[field];
+    input.setAttribute("aria-label",input.placeholder);
+    input.value=options?optionFilterSession.query:filterKeywords[field];
+  }
   const records=options?null:applyColFilters(customersMatchingSearch(),field),counts=options?.counts??new Map();
   if(!notes&&!options)for(const d of records){
     const v=columnFilterValues(d,field)[0]||"";
@@ -10559,9 +10565,9 @@ function addFilterSearch(field,body,container,options=null){
     value,label:options?optionDisplayName(field,value):value,count:counts.get(value)||0
   }));
   // Keep the height of the original 44px rows, including the blank option and list padding.
-  if(!notes)body.style.height=((entries.length+1)*44+4)+"px";
+  if(input&&!notes)body.style.height=((entries.length+1)*44+4)+"px";
   const blankRow={value:options?.blank??"",label:"—",count:counts.get("")||0,blank:true};
-  const active=()=>fltField===field && input.isConnected;
+  const active=()=>fltField===field && summary.isConnected;
   let composing=false,shown=[],total=0,lastDraw;
   function updateSummary(){
     const picked=colFilter[field];
@@ -10601,10 +10607,11 @@ function addFilterSearch(field,body,container,options=null){
     Object.assign(row,{wrap,cb,name});
   }
   function draw(){
-    if(!notes && input.value===lastDraw){updateSummary();return;}
-    lastDraw=input.value;
-    const word=input.value.trim(),keyword=word.toLowerCase();
-    clear.hidden=!input.value;
+    const raw=input?.value??"";
+    if(!notes && raw===lastDraw){updateSummary();return;}
+    lastDraw=raw;
+    const word=raw.trim(),keyword=word.toLowerCase();
+    if(clear)clear.hidden=!raw;
     if(notes){
       let has=0,empty=0;
       for(const d of records){
@@ -10613,6 +10620,8 @@ function addFilterSearch(field,body,container,options=null){
         if(parts.some(Boolean))has++;else empty++;
       }
       shown=[{value:"has",label:"有內容",count:has},{value:"empty",label:"無內容",count:empty}];
+    }else if(!input){
+      shown=[...entries,blankRow];
     }else{
       const query=columnSearchTerm(field,word);
       shown=[];
@@ -10660,6 +10669,7 @@ function addFilterSearch(field,body,container,options=null){
     colFilter[field]=picked.size?picked:null;
     updateSummary();applyCheckedFilter();
   });
+  if(!input){draw();return;}
   // During composition only the local list and counts follow the input.
   function update(){
     if(!active())return;
@@ -10941,32 +10951,9 @@ function renderFltBody(){
   const values=vals.concat(missing).filter(v=>v!==blank&&v.trim());
   // Counts respect other filters. The threshold uses the complete option set, including unused values.
   optionFilterSession??={search:values.length>=15,query:""};
-  const memberships=optionFilterSession.search&&MULTI_OPT_FIELDS[f]?[]:null;
+  const memberships=MULTI_OPT_FIELDS[f]?[]:null;
   const counts=columnOptionCounts(f,memberships);
-  if(optionFilterSession.search)return addFilterSearch(f,body,search,{values,counts,blank,available,memberships});
-  const GRIP = `<span class="fopt-drag" aria-label="拖曳排序" title="拖曳排序"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><g stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><line x1="3.5" y1="5" x2="12.5" y2="5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/><line x1="3.5" y1="11" x2="12.5" y2="11"/></g></svg></span>`;
-  const rowValues = [];
-  const row = (v, label, drag, countKey=v) => {
-    rowValues.push(v);
-    const amount = counts ? `<small class="fopt-count">${counts.get(countKey)||0} 筆</small>` : "";
-    return `<div class="fopt${drag ? " fopt-draggable" : ""}">${drag ? GRIP : `<span class="fopt-drag-sp"></span>`}<label class="fopt-main"><input type="checkbox"${st && st.has(v) ? " checked" : ""}><span>${esc(label)}</span>${amount}</label></div>`;
-  };
-  body.innerHTML = vals.map(v => row(v, optionDisplayName(f,v), available.has(v))).join("")
-    + missing.map(v => row(v, optionDisplayName(f,v), false)).join("")
-    + row(blank, "—", false, "");
-  body.querySelectorAll("input[type=checkbox]").forEach((cb,i) => {
-    // The HTML parser would rewrite CR/LF in an attribute for pasted LINE text.
-    cb.value = rowValues[i];
-    cb.closest(".fopt").dataset.val = cb.value;
-    cb.closest(".fopt").classList.toggle("fopt-unused",cb.value!==blank&&!counts.get(cb.value));
-    if(cb.value===blank){cb.closest(".fopt").classList.add("fopt-blank");cb.setAttribute("aria-label","空白");}
-    cb.addEventListener("change", () => {
-      const selected = colFilter[f] || new Set();
-      if (cb.checked) selected.add(cb.value); else selected.delete(cb.value);
-      colFilter[f] = selected.size ? selected : null;
-      applyCheckedFilter();
-    });
-  });
+  return addFilterSearch(f,body,search,{values,counts,blank,available,memberships});
 }
 document.getElementById("fltX").addEventListener("click", closeColFlt);
 document.getElementById("fltDone").addEventListener("click", () => {
