@@ -2677,6 +2677,12 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 :is(#catmenu.show,#toptmenu.show,#modalBg [data-card-picker]) .opt-rename-row>:is(.cselect-opt,.catmenu-opt){
   font-size:var(--choice-font);text-align:left;gap:7px;padding-inline-start:9px
 }
+/* Align the visible glyphs with the 12px ring without moving the row or its controls. */
+:where(#catmenu,#toptmenu,[data-card-picker]) .opt-rename-row>:is(.cselect-opt,.catmenu-opt)>:is(.opt-txt,.nm){
+  translate:0 -1px;font-weight:400
+}
+:where(#catmenu,#toptmenu,[data-card-picker]) .opt-rename-row>.sel>:is(.opt-txt,.nm){font-weight:600}
+:where(#catmenu,#toptmenu,[data-card-picker]) .opt-rename-row>.sel.is-pri>:is(.opt-txt,.nm){font-weight:700}
 :is(#catmenu.show,#toptmenu.show,#modalBg [data-card-picker]) .opt-rename-row>:is(.opt-del,.opt-rename-btn){
   display:grid;place-items:center;box-sizing:border-box;height:var(--choice-manage);font-size:12px;min-height:0;padding-block:0;line-height:1.4
 }
@@ -4036,7 +4042,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16U";
+const APP_VERSION = "2026.12.16V";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");

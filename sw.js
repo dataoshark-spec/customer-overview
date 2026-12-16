@@ -1,7 +1,7 @@
 /* 客戶總覽：只維護自己作用範圍內的版本快取。 */
 const SCOPE = self.registration.scope;
 const PREFIX = "customer-shell:" + SCOPE + ":";
-const BUILD = "20261216U";
+const BUILD = "20261216V";
 const CACHE = PREFIX + BUILD;
 const INDEX = new URL("./index.html", SCOPE).href;
 const ASSETS = ["./index.html", "./icon-192.png", "./icon-180.png", "./icon-512.png"]
