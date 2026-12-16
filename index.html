@@ -4014,7 +4014,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16N";
+const APP_VERSION = "2026.12.16O";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5530,7 +5530,7 @@ function tCellExitEdit(cell, opts){
   if (opts.defer) requestAnimationFrame(run);
   else run();
 }
-function tCellSelect(cell, skipExit){
+function tCellSelect(cell, skipExit, keyboard=false){
   if (!cell || !cell.classList.contains("tcell") || !cell.dataset.field || !editMode) return;
   const active = document.activeElement;
   if (!skipExit && active && active !== cell && tCellIsEditing(active)) tCellExitEdit(active, {flash: false, defer: true});
@@ -5538,7 +5538,7 @@ function tCellSelect(cell, skipExit){
   if (!cell.hasAttribute("tabindex")) cell.tabIndex = 0;
   cell.focus({ preventScroll: true });
   try { const s = window.getSelection(); if (s) s.removeAllRanges(); } catch(e){}
-  tScrollFieldIntoView(cell);
+  tScrollFieldIntoView(cell,keyboard);
 }
 function tPlaceCaretAtPoint(el, x, y){
   try {
@@ -5635,22 +5635,32 @@ function tDataRowSibling(tr, dir){
 function tCommitIfCell(el){
   if (tCellIsEditing(el)) tCellExitEdit(el);
 }
-function tScrollFieldIntoView(el){
+function tScrollFieldIntoView(el,keyboard=false){
   const bw = tableWrap.querySelector(".tbody-wrap");
   if (!bw || !el || !el.getBoundingClientRect) return;
   const er = el.getBoundingClientRect(), br = bw.getBoundingClientRect();
-  if (er.top < br.top + 4) bw.scrollTop -= (br.top - er.top) + 8;
+  let top=br.top;
+  if(keyboard){
+    const mark=bw.querySelector("#mark-outside.native-mark-scroll");
+    const left=Math.max(br.left+bw.clientLeft,mark?.getBoundingClientRect().right??br.left);
+    const right=br.left+bw.clientLeft+bw.clientWidth;
+    const head=bw.querySelector(".thead-wrap");
+    if(head)top=Math.max(top,head.getBoundingClientRect().bottom);
+    if(er.left<left || er.width>right-left)bw.scrollLeft+=er.left-left-4;
+    else if(er.right>right)bw.scrollLeft+=er.right-right+4;
+  }
+  if (er.top < top + 4) bw.scrollTop -= (top - er.top) + 8;
   else if (er.bottom > br.bottom - 4) bw.scrollTop += (er.bottom - br.bottom) + 8;
 }
 function tFocusFieldEl(el){
   if (!el) return false;
   if (el.classList.contains("tcell") && el.dataset.field){
-    tCellSelect(el);
+    tCellSelect(el,false,true);
     return true;
   }
   if (el.classList.contains("tneed") && !el.hasAttribute("tabindex")) el.tabIndex = 0;
-  el.focus();
-  tScrollFieldIntoView(el);
+  el.focus({preventScroll:true});
+  tScrollFieldIntoView(el,true);
   return true;
 }
 function tNavGrid(fromEl, dRow, dCol){
@@ -5984,8 +5994,8 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    row.onpointerup=e=>finish(e,true);
    row.onpointercancel=row.onlostpointercapture=e=>finish(e,false);
   }
-  node(footer,"cancel","button","取消").onclick=cancel;
-  node(footer,"done","button","完成").onclick=e=>{if(!lift){stop();apply(order,btn,!e.detail);}};
+  node(footer,"cancel","button","取消").onclick=e=>{cancel(e);guardOrderRepeat(e);};
+  node(footer,"done","button","完成").onclick=e=>{if(!lift){stop();apply(order,btn,!e.detail);guardOrderRepeat(e);}};
   box.oncancel=e=>{e.preventDefault();if(!cancelMiniLift())cancel();};
   shade.onclick=e=>{if(e.target===shade)cancel(e);};
   const blockBackground=e=>{if(e.target===shade)e.preventDefault();};
@@ -6269,8 +6279,12 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     // Restore the full notes before positioning the moved section. No scroll on cancel.
     if(d.vertical && scope.isConnected && sequence().join()!==d.order.join()){
      const p=rect(pane),top=p.top+d.reserved+6;
-     const dest=clamp(d.y-d.grabY,top,p.top+pane.clientHeight-92);
-     pane.scrollTop+=rect(section.get(sg)).top-dest;pane.scrollLeft=d.scrollX;
+     const row=section.get(sg),y=rect(row).top,editor=row.querySelector(".needexp-ed,.fneed-ed");
+     const css=getComputedStyle(editor);
+     const firstLine=editor.clientTop+parseFloat(css.paddingTop)+parseFloat(css.lineHeight);
+     const room=Math.max(92,rect(editor).top-y+Math.max(52,Math.ceil(firstLine+8)));
+     const dest=clamp(d.y-d.grabY,top,p.top+pane.clientHeight-room);
+     pane.scrollTop+=y-dest;pane.scrollLeft=d.scrollX;
     }
    }
   };
@@ -6342,7 +6356,7 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
    titleText.textContent=targetTitle;
    title.append("「",titleText,"」");
    option.append("與 ",position," ",title," 交換");
-   option.onclick=e=>{e.stopPropagation();cleanup();swap(sg,target,!e.detail);};
+   option.onclick=e=>{e.stopPropagation();cleanup();swap(sg,target,!e.detail);guardOrderRepeat(e);};
    option.onkeydown=e=>{
     if(e.key==="ArrowDown"||e.key==="ArrowUp"){
      e.preventDefault();const choices=Array.from(menu.children),i=choices.indexOf(option);
@@ -9989,7 +10003,7 @@ function restoreSwitchCardPosition(previousTop){
 // Chrome can consume a tap to stop inertial scrolling without dispatching click.
 // Only claim a short, stationary tap on these list controls while scrolling.
 (() => {
-  const controls = ["viewBtn","discreetBtn","statusHideBtn"].map(id => document.getElementById(id));
+  const controls = ["viewBtn","discreetBtn","statusHideBtn","expFocusBtn","modeBtn"].map(id => document.getElementById(id));
   let lastScroll = -Infinity, press = null;
   document.addEventListener("scroll", e => {
     if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
@@ -10003,21 +10017,21 @@ function restoreSwitchCardPosition(previousTop){
     const button = controls.find(b => b.contains(e.target));
     if(!button)return;
     const t = e.touches[0];
-    press = {button, id:t.identifier, x:t.clientX, y:t.clientY, time:e.timeStamp};
+    press = {button, id:t.identifier, x:t.clientX, y:t.clientY, time:e.timeStamp, limit:button.id==="modeBtn"?8:9};
   }, {capture:true, passive:true});
   for(const button of controls){
     button.addEventListener("touchcancel", cancel, {passive:true});
     button.addEventListener("pointercancel", cancel);
     button.addEventListener("touchmove", e => {
       const t = e.touches[0];
-      if(press && (e.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > 9)) cancel();
+      if(press && (e.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > press.limit)) cancel();
     }, {passive:true});
     button.addEventListener("touchend", e => {
       const start = press, t = e.changedTouches[0];
       cancel();
       if(!start || start.button !== button || !e.cancelable || e.defaultPrevented || e.touches.length ||
           !t || t.identifier !== start.id || e.timeStamp - start.time > 450 ||
-          Math.hypot(t.clientX - start.x, t.clientY - start.y) > 9 ||
+          Math.hypot(t.clientX - start.x, t.clientY - start.y) > start.limit ||
           !button.contains(document.elementFromPoint(t.clientX,t.clientY))) return;
       e.preventDefault();
       button.click();
@@ -13237,7 +13251,7 @@ function closeDetail(){
   applyPendingMergeIfAny();
   if (window.refreshLed) window.refreshLed();   // 關詳情後刷新燈(避免殘留 pending 顯示)
 }
-document.getElementById("detailClose").addEventListener("click", closeDetail);
+document.getElementById("detailClose").addEventListener("click",e=>{closeDetail();guardOrderRepeat(e);});
 // 詳情頁:水平滑動(左滑或右滑)返回。只在「水平位移明顯大於垂直」時觸發,避免和內容的垂直捲動衝突
 (function(){
   let sx = 0, sy = 0, st = 0, tracking = false;
@@ -13934,9 +13948,13 @@ selDelete.addEventListener("click", () => {
   if(n===1)askCustomerDelete(items.find(item=>selected.has(item.id)),removeSelected);
   else askConfirm('刪除所選 '+n+' 筆客戶？',customerDeleteMessage,removeSelected);
 });
-document.getElementById("modalSave").addEventListener("click", saveForm);
-document.getElementById("modalCancel").addEventListener("click", closeForm);
-document.getElementById("modalClose").addEventListener("click", closeForm);
+document.getElementById("modalSave").addEventListener("click", e=>{
+  saveForm();
+  if(!modalBg.classList.contains("open"))guardOrderRepeat(e);
+});
+for(const id of ["modalCancel","modalClose"]){
+  document.getElementById(id).addEventListener("click",e=>{closeForm();guardOrderRepeat(e);});
+}
 document.getElementById("modalDelete").addEventListener("click", () => { if (editingId) deleteItem(editingId); });
 // 只有「在遮罩上按下、也在遮罩上放開」才算點空白處關閉;
 // 若是在彈窗內開始選字、拖到遮罩上才放開,起點不是遮罩 → 不關閉(避免選字時誤關)
@@ -13978,7 +13996,7 @@ document.addEventListener("keydown", e => {
 }, true);
 document.addEventListener("keydown", e => {
   if (statusHideDialog.open || discreetDialog.open || e.target.closest?.("#columnTextDialog,#mark-color-dialog,#optionDeleteDialog")) return;
-  if (e.key === "Enter" && confirmBg.classList.contains("open")){ e.preventDefault(); document.getElementById("confirmOk").click(); return; }
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === "Tab") return;   // Tab 已由 capture 階段 trapFocusKey 處理
   if (e.key !== "Escape") return;
   if(catInkAnchor){e.preventDefault();closeCatInkMenu(true);return;}
@@ -15982,8 +16000,31 @@ let syncConnected = false, syncEmail = null;
   // ---- GIS token flow ----
   function gisReady(){ return !!(window.google && google.accounts && google.accounts.oauth2); }
   function whenGis(cb){
-    if (gisReady()){ cb(); return; }
-    let n = 0; const t = setInterval(function(){ if (gisReady()){ clearInterval(t); cb(); } else if (++n > 120){ clearInterval(t); } }, 100);
+    if (!navigator.onLine || gisReady()){ cb(); return; }
+    let n = 0;
+    const t = setInterval(function(){
+      if (gisReady() || !navigator.onLine || ++n > 120){ clearInterval(t); cb(); }
+    }, 100);
+  }
+  let gisReload = null;
+  function reloadGis(){
+    if (gisReload) return gisReload;
+    gisReload = new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      const finish=()=>{
+        clearTimeout(timer);
+        script.onload=script.onerror=null;
+        script.remove();
+        if(gisReady()) resolve();
+        else reject(new Error("Google 服務尚未載入，稍後重試"));
+      };
+      const timer=setTimeout(finish,12000);
+      script.onload=script.onerror=finish;
+      script.src="https://accounts.google.com/gsi/client";
+      script.async=true;
+      document.head.appendChild(script);
+    }).finally(()=>{gisReload=null;});
+    return gisReload;
   }
   function initClient(){
     if (tokenClient || !gisReady()) return;
@@ -16281,7 +16322,10 @@ let syncConnected = false, syncEmail = null;
     else if (syncConnected && !needReauth && syncHasSucceeded && !dirty && !syncError && !snapshotError && !window._saveError && !window._storageCorrupt && !window._autoApplyError) cls = "ok";
     else if (syncConnected && !syncError && !needReauth && !window._storageCorrupt) cls = "pending";
     else cls = "warn";
-    setLed(cls);
+    // While a local change is queued, the settings page must not show the last successful sync.
+    if(cls==="pending" && dirty && syncConnected && navigator.onLine && !checkHasError() && !displayErrorText){
+      setStatus("新修改等待同步","pending");
+    }else setLed(cls);
   }
   window.refreshLed = refreshLed;
   window.ledAction = function(){ if (!syncConnected || needReauth) connect(); else syncNow(); };
@@ -16324,7 +16368,7 @@ let syncConnected = false, syncEmail = null;
       return;
     }
     bootSyncPending = false;
-    syncNow().then(function(){ if (!needReauth) startPolling(); });
+    syncNow().then(function(){ if (syncConnected && !needReauth) startPolling(); });
   }
   function waitSyncIdle(ms){
     const deadline = Date.now() + (ms || 45000);
@@ -16351,6 +16395,12 @@ let syncConnected = false, syncEmail = null;
     const watchdog=setTimeout(()=>runAbort.abort(),SYNC_WATCHDOG_MS);
     let complete=false;
     try{
+      if(!tokenClient){
+        if(!gisReady())await reloadGis();
+        guard();
+        if(!navigator.onLine)return {ok:false,reason:"offline"};
+        initClient();
+      }
       // Only reuse the last acknowledged checkpoint while the live view, durable
       // storage and sync session still match it. Check again across the Drive read.
       const localCheckpointCurrent=()=>quietCheck && storageOK && !applyingDataState &&
@@ -16510,12 +16560,15 @@ let syncConnected = false, syncEmail = null;
     retryMs = 5000; clearTimeout(pushTimer); pushTimer = null;
     if (bootSyncPending){
       bootSyncPending = false;
-      syncNow().then(function(){ if (!needReauth) startPolling(); });
+      syncNow().then(function(){ if (syncConnected && !needReauth) startPolling(); });
       return;
     }
     syncNow();
   });
-  window.addEventListener("offline", function(){ if (window.refreshLed) window.refreshLed(); });   // 斷網:燈轉離線灰
+  window.addEventListener("offline", function(){
+    if(syncConnected && !checkHasError() && !displayErrorText) setStatus("目前離線，連線後重試","offline");
+    refreshLed();
+  });
 
   // 開檔先依「上次的連結狀態」渲染同步卡片(純讀本機 localStorage,不等 GIS client 從網路載入完成),
   // 避免視窗長時間背景後恢復/開啟時,「連結 Google 帳號」登入介面因枯等 GIS 載入而先露出、隨後才被隱藏(閃一下)。
