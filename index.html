@@ -890,6 +890,31 @@
   .row2.name-row select{padding:10px 8px;font-size:.95rem;}
   .row2.tel-row{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);}
   .row3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:10px;}
+  #modalBg .filing-row{grid-template-columns:minmax(0,7fr) minmax(0,13fr);}
+  #modalBg .customer-row{grid-template-columns:minmax(0,3fr) minmax(0,2fr);}
+  #modalBg .row4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
+  #modalBg .modal-body > :is(.row2,.row3) > label > input,
+  #modalBg .cselect-btn{min-height:46px;}
+  #modalBg .modal-body > :is(.row2,.row3) > label > input:not(:focus){text-overflow:ellipsis;}
+  /* Limit the prompt to 選擇 when the longest field hint would be clipped. */
+  #modalBg .cselect-txt.ph:not(.choice-blank){container:field-hint / inline-size;}
+  @container field-hint (width < 4.15rem){
+    #modalBg .row4 .hint-field{display:none;}
+  }
+  @container field-hint (width < 3.75rem){
+    #modalBg .row3 .hint-field{display:none;}
+  }
+  @media(max-width:819px){
+    #modalBg .modal-body > :is(.row2,.row4){gap:7px;}
+  }
+  @media(max-width:420px){
+    #modalBg .row4 .cselect-btn{padding-inline:5px;gap:3px;}
+    #modalBg .row4 .cselect-btn.is-multi .cselect-txt{gap:3px;}
+  }
+  @media(max-width:370px){
+    #modalBg #f_date{padding-inline:5px 23px;background-position:right 5px center;}
+    #modalBg #f_tel{padding-inline:5px;}
+  }
   .row-343{grid-template-columns:minmax(0,3fr) minmax(0,4fr) minmax(0,3fr);}
   .f-need{flex:1 1 auto;min-height:0;}
   .f-need textarea{flex:1;}
@@ -1399,7 +1424,7 @@
   .opt-menu > *{flex-shrink:0;}
   .opt-menu.opens-up{top:auto;bottom:calc(100% + 6px);}
   .opt-menu.scroll-footer > .opt-add{position:static;}
-  #pnumMenu,#sharedMenu,#lineMenu{left:auto;right:0;}
+  #pnumMenu,#sharedMenu,#sourceMenu{left:auto;right:0;}
   .opt-menu .opt-add{margin:0 -6px;padding:9px 15px;border-radius:0 0 12px 12px;} /* 底部圓角補滿,不露底 */
   .pk-num .opt-menu{left:auto;right:0;}
   .opt-line{display:flex;align-items:center;gap:8px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
@@ -1417,7 +1442,7 @@
   .opt-editing .opt-rename-btn{display:none;}
   #areaMenu{left:50%;transform:translateX(-50%);width:max-content;min-width:min(272px,calc(100vw - 50px));max-width:min(320px,calc(100vw - 50px));}
   #toptmenu:has(.opt-rename-row),#catmenu:has(.opt-rename-row){min-width:min(248px,calc(100vw - 20px));}
-  #catSelMenu{left:auto;min-width:min(248px,calc(100vw - 30px));right:0;}
+  #catSelMenu{min-width:min(248px,calc(100vw - 30px));}
   #catmenu:has(.opt-rename-row){max-width:min(300px,calc(100vw - 20px));}
   #ptypeMenu{left:50%;right:auto;transform:translateX(-50%);}
   @media(pointer:coarse){.opt-rename-btn,.opt-del{min-height:44px;}}
@@ -3074,37 +3099,37 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
         <button class="x" id="modalClose" aria-label="關閉">×</button>
       </div>
       <div class="modal-body">
-        <div class="row2">
+        <div class="row2 filing-row">
           <label>建檔<input id="f_date" inputmode="numeric" readonly></label>
-          <label>類型
-          <div class="cselect" id="catSel">
-            <button type="button" class="cselect-btn" id="catSelBtn" aria-haspopup="listbox" aria-expanded="false">
-              <span class="cselect-txt" id="catSelTxt"></span>
-              <span class="cselect-chev" aria-hidden="true"></span>
-            </button>
-            <div class="cselect-menu opt-menu" id="catSelMenu" role="listbox"></div>
-          </div>
-        </label>
+          <label>詢問<input id="f_ask"></label>
         </div>
-        <div class="row3">
+        <div class="row4">
+          <label>狀態
+            <div class="cselect opt-sel" id="statusSel"><button type="button" class="cselect-btn" id="statusBtn" aria-haspopup="listbox"><span class="cselect-txt" id="statusTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="statusMenu" role="listbox" aria-label="狀態"></div></div>
+          </label>
+          <label>LINE
+            <div class="cselect opt-sel" id="lineSel"><button type="button" class="cselect-btn" id="lineBtn" aria-haspopup="listbox" aria-label="選擇 LINE"><span class="cselect-txt" id="lineTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="lineMenu" role="listbox"></div></div>
+          </label>
           <label>來源
             <div class="cselect opt-sel" id="sourceSel"><button type="button" class="cselect-btn" id="sourceBtn" aria-haspopup="listbox" aria-label="選擇來源"><span class="cselect-txt" id="sourceTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="sourceMenu" role="listbox"></div></div>
           </label>
-          <label>詢問<input id="f_ask"></label>
           <label>共有
             <div class="cselect opt-sel" id="sharedSel"><button type="button" class="cselect-btn" id="sharedBtn" aria-haspopup="listbox" aria-label="選擇共有"><span class="cselect-txt" id="sharedTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="sharedMenu" role="listbox" aria-multiselectable="true"></div></div>
           </label>
         </div>
-        <div class="row3">
+        <div class="row2 customer-row">
           <label>客戶<input id="f_cust"></label>
           <label>電話<input id="f_tel" inputmode="tel"></label>
-          <label>LINE
-            <div class="cselect opt-sel" id="lineSel"><button type="button" class="cselect-btn" id="lineBtn" aria-haspopup="listbox" aria-label="選擇 LINE"><span class="cselect-txt" id="lineTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="lineMenu" role="listbox"></div></div>
-          </label>
         </div>
         <div class="row3">
-          <label>狀態
-            <div class="cselect opt-sel" id="statusSel"><button type="button" class="cselect-btn" id="statusBtn" aria-haspopup="listbox"><span class="cselect-txt" id="statusTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="statusMenu" role="listbox" aria-label="狀態"></div></div>
+          <label>類型
+            <div class="cselect" id="catSel">
+              <button type="button" class="cselect-btn" id="catSelBtn" aria-haspopup="listbox" aria-expanded="false">
+                <span class="cselect-txt" id="catSelTxt"></span>
+                <span class="cselect-chev" aria-hidden="true"></span>
+              </button>
+              <div class="cselect-menu opt-menu" id="catSelMenu" role="listbox"></div>
+            </div>
           </label>
           <label>區域
             <div class="cselect opt-sel" id="areaSel"><button type="button" class="cselect-btn" id="areaBtn" aria-haspopup="listbox"><span class="cselect-txt" id="areaTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="areaMenu" role="listbox"></div></div>
@@ -4102,7 +4127,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.17B";
+const APP_VERSION = "2026.12.17C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -12633,13 +12658,20 @@ document.addEventListener("click",e=>{
 });
 let formCats=[];
 bindCardChoice(catSel,catSelBtn,catSelMenu,"cat",true,()=>formCats,setFormCat,paintFormCat);
+function paintFormHint(txt,emptyLabel,blank){
+  if(blank){txt.textContent="—";return;}
+  const suffix=document.createElement("span");
+  suffix.className="hint-field";
+  suffix.textContent=emptyLabel.slice(2);
+  txt.replaceChildren("選擇",suffix);
+}
 function paintFormCat(formCats,blank=!formCats.length&&catSelBtn.hasAttribute("data-choice-blank")){
   const p = formCats[0] || "";
   if (formCats.length){
     catSelTxt.innerHTML = formCats.length > 1
       ? `<span class="multi-wrap"><span class="multi-pri">${esc(optionDisplayName("cat",p))}</span><span class="multi-dot" aria-hidden="true"></span></span>`
       : esc(optionDisplayName("cat",p));
-  } else catSelTxt.textContent = blank?"—":"選擇類型";
+  } else paintFormHint(catSelTxt,"選擇類型",blank);
   catSelTxt.classList.toggle("choice-blank",blank);
   catSelTxt.classList.toggle("ph", !formCats.length);
   catSelBtn.classList.toggle("is-multi", formCats.length > 1);
@@ -13313,7 +13345,7 @@ function makeOptSel(key, emptyLabel, multi){
       txt.classList.remove("ph");
       if (orphan) txt.title = "已從下拉選單移除（資料仍保留）";
       else txt.removeAttribute("title");
-    } else { txt.textContent = blank?"—":emptyLabel; txt.classList.add("ph"); txt.removeAttribute("title"); }
+    } else { paintFormHint(txt,emptyLabel,blank); txt.classList.add("ph"); txt.removeAttribute("title"); }
     btn.classList.toggle("is-multi", multi && vals.length > 1);
     if (multi && vals.length > 1){ btn.setAttribute("data-multifield", key); btn.setAttribute("data-multivals", vals.join("\u001f")); btn.setAttribute("data-optkey", key); }
     else { btn.removeAttribute("data-multifield"); btn.removeAttribute("data-multivals"); btn.removeAttribute("data-optkey"); }
