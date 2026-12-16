@@ -2118,6 +2118,26 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #fltBody .fopt+.fopt::before,
 #fieldOrderList .opt-line+.opt-line::before{content:"";position:absolute;inset:0 8px auto;height:1px;transform:translateY(-50%);background:var(--line);pointer-events:none}
 #fltBody .fopt-main input[type="checkbox"]{appearance:auto;box-sizing:border-box;flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:pointer}
+#fltBody .fopt-main{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#fltBody .fopt:active{background:transparent}
+/* Align Noto Sans TC ink with the checkbox without moving the control or its hit area. */
+@media(min-resolution:1.5dppx){
+  #fltBody .fopt-main>span,#fltBody .fopt-count{transform:translateY(-.3px)}
+}
+@media(forced-colors:none){
+  #fltBody .fopt-main input[type="checkbox"]{
+    appearance:none;display:grid;place-items:center;padding:0;
+    border:1px solid var(--ink-soft);border-radius:3px;background:transparent;
+    box-shadow:none;transition:none;animation:none
+  }
+  #fltBody .fopt-main input[type="checkbox"]:checked{
+    background:var(--accent);border-color:var(--accent)
+  }
+  #fltBody .fopt-main input[type="checkbox"]:checked::after{
+    content:"";width:12px;height:10px;background:#fff;
+    clip-path:polygon(0 48%,13% 32%,39% 60%,87% 0,100% 15%,40% 93%)
+  }
+}
 #fltBody .fopt-main input:focus-visible{outline:2px solid var(--accent-deep);outline-offset:2px}
 #fltBody .fopt:not(.fopt-blank) .fopt-count{margin-left:auto}
 .option-ring{position:relative;box-sizing:border-box;flex:none;width:12px;height:12px;border:1px solid var(--ink-soft);border-radius:50%}
@@ -3994,7 +4014,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16K";
+const APP_VERSION = "2026.12.16L";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5138,7 +5158,7 @@ function updateVisibleTable(list,fields,head,cols){
   }
   return true;
 }
-function renderTable(list,reuseView=false,modeChange=false,visibilityChange=false){
+function renderTable(list,reuseView=false,modeChange=false,visibilityChange=false,checkboxChange=false){
   if(!commitOpenNeedEditors())return false;
   closeNeedOrderUI();
   const fields = visibleTableFields();
@@ -5166,9 +5186,14 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
   // The selection, hint, edit state and empty message are not part of the record data.
   const contentKey=signature===null||openNeedId||tselMode?null:
     JSON.stringify([signature,cols,head,editMode,items.length===0,[...historyHighlightIds]]);
-  const patched=visibilityChange && signature!==null && updateVisibleTable(list,fields,head,cols);
+  const patched=(visibilityChange||checkboxChange) && signature!==null && updateVisibleTable(list,fields,head,cols);
   renderedModeSignature=signature;
   if(patched){
+    if(checkboxChange){
+      for(const btn of tableWrap.querySelectorAll(".th-flt[data-flt]"))
+        btn.classList.toggle("on",colFilterOn(btn.dataset.flt));
+      requestAnimationFrame(syncTableChrome);
+    }
     tableMarkupCache.remember(contentKey);
     return;
   }
@@ -10543,7 +10568,7 @@ function addFilterSearch(field,body,container){
         const picked=new Set(colFilter[field]);
         if(cb.checked)picked.add(value);else picked.delete(value);
         colFilter[field]=picked.size?picked:null;
-        updateSummary();commitColFilterState();applyFilter();
+        updateSummary();applyCheckedFilter();
       });
       fragment.append(wrap);
     }
@@ -10575,7 +10600,7 @@ function addFilterSearch(field,body,container){
       if(add)picked.add(value);else picked.delete(value);
     }
     colFilter[field]=picked.size?picked:null;
-    updateSummary();commitColFilterState();applyFilter();
+    updateSummary();applyCheckedFilter();
   });
   // During composition only the local list and counts follow the input.
   function update(){
@@ -10675,10 +10700,15 @@ function saveColFilterState(){
   if (!storageOK) return;
   try { localStorage.setItem(FILTER_STATE_KEY, JSON.stringify(serializeColFilterState())); } catch(e){}
 }
-function commitColFilterState(){
+function commitColFilterState(checkbox=false){
   const filters = serializeColFilterState(), previous = savedPreferenceView.settings;
   if (DataCore.equal(filters.colFilter,previous.colFilter) && DataCore.equal(filters.fltB,previous.fltB)) return true;
-  if (!storeCurrentState(null,filters)){
+  // A checkbox only changes one preference. Keep validation, concurrent edits
+  // and failed writes on the existing guarded list-preference path.
+  const simple=checkbox && !applyingDataState && DataCore.equal(filters.fltB,previous.fltB) &&
+    DataCore.equal(dataState.prefs["setting:colFilter"]??null,savedViewState.prefs["setting:colFilter"]??null) &&
+    !(dataState.prefs["setting:colFilter"]?.choices.length>1);
+  if (!(simple ? persistListPreference("colFilter",filters.colFilter) : storeCurrentState(null,filters))){
     applyColFilterState(previous);
     if (fltField) renderFltBody();
     toast("篩選未儲存，已恢復原設定");
@@ -10767,6 +10797,26 @@ function clearFilterPointerFocus(e){
 }
 tableWrap.addEventListener("focusout",clearFilterPointerFocus);
 tableWrap.addEventListener("keydown",clearFilterPointerFocus,true);
+// Persist on change, then let the checkbox paint before rebuilding the table.
+let filterPaintFrame=0,filterPaintTask=0;
+function cancelFilterPaint(){
+  if(filterPaintFrame)cancelAnimationFrame(filterPaintFrame);
+  if(filterPaintTask)clearTimeout(filterPaintTask);
+  filterPaintFrame=filterPaintTask=0;
+}
+function flushFilterPaint(){
+  if(filterPaintFrame||filterPaintTask)applyFilter({checkboxChange:true});
+}
+function applyCheckedFilter(){
+  if(!commitColFilterState(true)||document.hidden){applyFilter();return;}
+  if(filterPaintFrame||filterPaintTask)return;
+  filterPaintFrame=requestAnimationFrame(()=>{
+    filterPaintFrame=0;
+    filterPaintTask=setTimeout(flushFilterPaint,0);
+  });
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flushFilterPaint();});
+window.addEventListener("pagehide",flushFilterPaint);
 function openColFlt(f, byPointer=false){
   if(!visibleTableFields().includes(f))return;
   closeOtherOverlays("flt");   // 只留篩選彈窗,關掉其他浮層
@@ -10782,6 +10832,7 @@ function openColFlt(f, byPointer=false){
 }
 function closeColFlt(){
   if(!fltBg.classList.contains("open"))return;
+  flushFilterPaint();
   const field=fltField, byPointer=filterOpenedByPointer;
   filterOpenedByPointer=false;
   dateFilterEditor?.dispose();dateFilterEditor=null;
@@ -10841,8 +10892,7 @@ function renderFltBody(){
       const selected = colFilter[f] || new Set();
       if (cb.checked) selected.add(cb.value); else selected.delete(cb.value);
       colFilter[f] = selected.size ? selected : null;
-      commitColFilterState();
-      applyFilter();
+      applyCheckedFilter();
     });
   });
 }
@@ -11137,6 +11187,7 @@ function customersMatchingSearch(){
   return list;
 }
 function applyFilter(options){
+  cancelFilterPaint();
   const reuseView = options?.reuseView === true;
   syncToggleUI();
   { const sc = document.getElementById("searchClear"); if (sc) sc.classList.toggle("show", !!searchEl.value); }
@@ -11156,7 +11207,7 @@ function applyFilter(options){
     const focused=document.activeElement;
     const field=focused?.matches(".th-flt[data-flt]") && tableWrap.contains(focused) ? focused.dataset.flt : null;
     const byPointer=field && focused.hasAttribute("data-pointer-focus");
-    renderTable(list,reuseView,options?.modeChange===true,options?.visibilityChange===true);
+    renderTable(list,reuseView,options?.modeChange===true,options?.visibilityChange===true,options?.checkboxChange===true);
     if(field && !focused.isConnected && document.activeElement===document.body &&
        viewMode==="table" && !_overlayLock && !tselMode && !document.querySelector("dialog[open]") && tabModeToggleAllowed()){
       focusFilterHeader(field,byPointer);
@@ -15216,7 +15267,7 @@ function persistCategories(nextCats){
     toast(error.name==="QuotaExceededError"?"本機儲存空間不足，類別未儲存":"類別未儲存："+error.message);return false;
   }
 }
-// Only primitive list settings. Keep the same full-merge fallback as sorting.
+// Single list settings. A filter snapshot contains fresh arrays from serializeColFilterState.
 function persistListPreference(name,value){
   const key="setting:"+name;
   const mergeAndSave=()=>storeCurrentState(null,{[name]:value});
@@ -15228,6 +15279,7 @@ function persistListPreference(name,value){
        raw!==JSON.stringify(dataState)){
       return mergeAndSave();
     }
+    if(name==="colFilter")DataCore.settings({colFilter:value},true);
     const next=DataCore.capturePreference(dataState,key,value,editActor);
     const encoded=JSON.stringify(next);
     if(localStorage.getItem(DATA_V6_KEY)!==raw)return mergeAndSave();
