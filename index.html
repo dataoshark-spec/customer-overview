@@ -2721,8 +2721,9 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 #fieldOrder footer [data-order-done]{background:var(--accent);color:#fff;border:none}
 #fieldOrder [role=alert]:not(:empty){color:var(--ink);margin:4px 14px}
 #fieldOrderList:has(.dragging)+.choice-hints{visibility:hidden}
-#fieldOrderList{overflow:auto;overscroll-behavior:none;min-height:0;padding:3px 8px;overflow-anchor:none}
-#fieldOrderList .opt-line{position:relative;display:flex;line-height:1.5rem;align-items:center;justify-content:flex-start;gap:6px;height:44px;min-height:44px;border-radius:10px;padding:0 6px;font-size:.94rem;user-select:none;-webkit-user-select:none;transition:transform .14s ease}
+#fieldOrderList{overflow:auto;scroll-padding-block:min(44px,22%);overscroll-behavior:none;min-height:0;padding:3px 8px;overflow-anchor:none}
+#fieldOrderList .opt-line{cursor:grab;position:relative;display:flex;line-height:1.5rem;align-items:center;justify-content:flex-start;gap:6px;height:44px;min-height:44px;border-radius:10px;padding:0 6px;font-size:.94rem;user-select:none;-webkit-user-select:none;transition:transform .14s ease}
+#fieldOrderList .opt-line.dragging,#fieldOrderList .opt-line.dragging .opt-drag{cursor:grabbing}
 #fieldOrderList .opt-line.dragging{position:relative;z-index:3;transition:none;background:var(--card);box-shadow:0 5px 16px #15233038}
 #fieldOrderList .opt-line.dragging::before{display:none}
 #fieldOrderList .opt-drag svg{display:block}
@@ -4014,7 +4015,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16O";
+const APP_VERSION = "2026.12.16P";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -9489,21 +9490,44 @@ function bindOptionReorder(menu, renderMenu, getKey){
     if (e.target.closest(".opt-drag")){ e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   menu.addEventListener("pointerdown", down => {
-    const handle = down.target.closest(".opt-drag");
-    if (!handle || !down.isPrimary || down.button !== 0) return;
-    const row = handle.closest(".opt-line");
-    const rows = Array.from(menu.querySelectorAll(".opt-line"));
-    const from = rows.indexOf(row);
-    if (from < 0 || rows.length < 2) return;
-    down.preventDefault();
-    down.stopPropagation();
+    if (!down.isPrimary || down.button !== 0) return;
+    const row = down.target.closest("[data-order-value]");
+    if (!row || menu.children.length < 2) return;
+    const handle = down.target.closest("[data-order-handle]") || row;
     const key = getKey();
+    if (down.pointerType !== "touch" || handle !== row){
+      down.preventDefault();
+      down.stopPropagation();
+      begin(down, row, handle, key);
+      return;
+    }
+    // On a scrollable list, only a held row may take a vertical gesture from native pan.
+    const holdMs = menu.scrollHeight > menu.clientHeight ? 180 : 0;
+    const events = new AbortController(), opts = {signal:events.signal, capture:true};
+    function stopWaiting(){ events.abort(); }
+    document.addEventListener("pointermove", e => {
+      if (e.pointerId !== down.pointerId) return;
+      const dx = Math.abs(e.clientX-down.clientX), dy = Math.abs(e.clientY-down.clientY);
+      if (Math.max(dx,dy) < 6) return;
+      stopWaiting();
+      if (dy > dx && e.timeStamp-down.timeStamp >= holdMs && getKey() === key && menu.contains(row))
+        begin(down, row, handle, key, e);
+    }, opts);
+    for (const type of ["pointerup","pointercancel","pointerdown","orderdragcancel","blur"])
+      window.addEventListener(type, stopWaiting, opts);
+  });
+
+  function begin(down, row, handle, key, firstMove){
+    const rows = Array.from(menu.children);
+    const from = rows.indexOf(row);
     const tops = rows.map(el => el.getBoundingClientRect().top);
     const startScroll = menu.scrollTop;
     const previousSelect = document.body.style.userSelect;
     const footer = menu.querySelector(".opt-add");
     let x = down.clientX, y = down.clientY, target = from, frame = 0, lastTime = 0;
-    handle.setPointerCapture(down.pointerId);
+    // Touch already captures the original child. Transferring it after a hold would fire lostpointercapture.
+    if (!firstMove) handle.setPointerCapture(down.pointerId);
+    clearOrderPress();
     row.classList.add("dragging");
     document.body.style.userSelect = "none";
 
@@ -9555,6 +9579,7 @@ function bindOptionReorder(menu, renderMenu, getKey){
       document.removeEventListener("pointerup", up);
       document.removeEventListener("pointercancel", cancel);
       document.removeEventListener("lostpointercapture", cancel);
+      document.removeEventListener("pointerdown", interrupt, true);
       window.removeEventListener("orderdragcancel", cancel); window.removeEventListener("blur", cancel);
       if (handle.hasPointerCapture(down.pointerId)) handle.releasePointerCapture(down.pointerId);
       rows.forEach(el => { el.style.transform = ""; });
@@ -9576,8 +9601,11 @@ function bindOptionReorder(menu, renderMenu, getKey){
     document.addEventListener("pointerup", up);
     document.addEventListener("pointercancel", cancel);
     document.addEventListener("lostpointercapture", cancel);
+    function interrupt(e){ if(e.pointerId!==down.pointerId)finish(false); }
+    document.addEventListener("pointerdown", interrupt, true);
     window.addEventListener("orderdragcancel", cancel); window.addEventListener("blur", cancel);
-  });
+    if (firstMove) move(firstMove);
+  }
 }
 
 function addTableRow(){
@@ -10993,9 +11021,9 @@ orderDialog.innerHTML='<header><div id="fieldOrderTitle" data-order-title></div>
 document.body.append(orderDialog);
 const orderList=orderDialog.querySelector("#fieldOrderList");
 bindChoiceHints(orderList);
-// A quick drag on the grip must not start a fling that consumes the first Done tap.
+// Cancel native panning only after a row takes the drag. Quick scrolling remains native.
 orderList.addEventListener("touchmove",e=>{
- if(e.touches.length===1 && e.target.closest("[data-order-handle]") && e.cancelable)e.preventDefault();
+ if(e.touches.length===1 && orderList.querySelector(".dragging") && e.cancelable)e.preventDefault();
 },{passive:false});
 // Only touch gets a temporary press state. A drag keeps its own feedback.
 function clearOrderPress(){
@@ -11044,7 +11072,7 @@ function orderSource(el){
  if(!el?.closest||orderEditor)return;
  const filter=el.closest("#fltBody .fopt-draggable");
  if(filter&&fltField)return {field:fltField,origin:"filter",row:filter,v:filter.dataset.val};
- if(el.closest(".pri-pin,.opt-del,[data-rename-option],[data-status-color],[data-category-color],.opt-rename-btn,.choice-staged,.topt-empty"))return;
+ if(el.closest(".pri-pin,.opt-del,[data-rename-option],[data-status-color],[data-category-color],[data-cat-tint],.category-option-dot,.opt-rename-btn,.choice-staged,.topt-empty"))return;
  const row=el.closest(".opt-rename-row");
  if(!row)return;
  const d=cardChoice?.menu.contains(row)?cardChoice:tableChoice?.panel.contains(row)?tableChoice:null;
@@ -11074,7 +11102,7 @@ function drawOrderList(active){
   btn?.focus({preventScroll:true});btn?.scrollIntoView({block:"nearest"});
  }
 }
-function openFieldOrder(source){
+function openFieldOrder(source,block="nearest"){
  if(!source?.row.isConnected||orderEditor||!source.row.getClientRects().length)return;
  const {field,origin,v}=source,original=orderValues(field,origin);
  if(!original.includes(v))return;
@@ -11084,11 +11112,11 @@ function openFieldOrder(source){
  drawOrderList();
  orderDialog.showModal();orderList.scrollTop=0;
  const btn=orderList.children[original.indexOf(v)]?.firstElementChild;
- btn?.focus({preventScroll:true});btn?.scrollIntoView({block:"nearest"});
+ btn?.focus({preventScroll:true});btn?.scrollIntoView({block});
 }
 function finishFieldOrder(save){
  const d=orderEditor;if(!d)return;
- if(orderList.querySelector(".dragging"))window.dispatchEvent(new Event("orderdragcancel"));
+ window.dispatchEvent(new Event("orderdragcancel"));
  const changed=save&&!DataCore.equal(d.original,d.values);
  if(changed&&(!DataCore.equal(d.original,orderValues(d.field,d.origin))||!commitFieldOrder(d))){
   orderDialog.querySelector('[role=alert]').textContent="順序未儲存，請取消後重新開啟。";return;
@@ -11177,10 +11205,16 @@ bindOptionReorder(orderList,(order,to)=>{
  orderList.children[to]?.querySelector("[data-order-handle]")?.focus({preventScroll:true});
 },()=>orderEditor);
 (function bindOrderEntry(){
- let hold=null,swallow=null;
+ let hold=null,swallow=null,rightRow=null;
  const reset=()=>{if(hold)clearTimeout(hold.timer);hold=null;};
  document.addEventListener("pointerdown",e=>{
-  reset();swallow=null;
+  reset();swallow=null;rightRow=null;
+  // A secondary mouse press must not toggle a label or move the search caret.
+  if(e.button===2&&e.pointerType==="mouse"){
+   rightRow=orderSource(e.target)?.row;
+   if(rightRow)e.preventDefault();
+   return;
+  }
   if(e.button!==0||!e.isPrimary)return;
   const source=orderSource(e.target);if(!source)return;
   hold={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
@@ -11201,7 +11235,15 @@ bindOptionReorder(orderList,(order,to)=>{
   const source=orderSource(e.target);
   if(source){e.preventDefault();e.stopImmediatePropagation();openFieldOrder(source);}
  },true);
- document.addEventListener("contextmenu",e=>{if(hold||swallow||orderSource(e.target))e.preventDefault();},true);
+ document.addEventListener("contextmenu",e=>{
+  const source=orderSource(e.target),pressed=rightRow;
+  rightRow=null;
+  if(hold||swallow||source)e.preventDefault();
+  // Long touches can also dispatch contextmenu. Open only once, on the original mouse row.
+  if(!source||source.row!==pressed||e.button!==2||(e.pointerType&&e.pointerType!=="mouse"))return;
+  e.stopImmediatePropagation();
+  openFieldOrder(source,"center");
+ },true);
 })();
 
 // 搜尋用的比對字串。舊寫法是把欄位直接相加,缺欄位的資料(舊備份、其他裝置用舊版寫入的紀錄)會出事:
@@ -14879,6 +14921,7 @@ catListEl.addEventListener("keydown",e=>{
 
   function trackPickerMove(e){
     if (!picker || finger === null) return;
+    if (picker === orderDialog && orderList.querySelector(".dragging")){ finger = null; return; }
     const touch = e.touches[0];
     const dx=Math.abs(touch.clientX-sx), dy=Math.abs(touch.clientY-sy);
     if (e.touches.length !== 1 || touch.identifier !== finger) finger = null;
