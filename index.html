@@ -2776,7 +2776,8 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 .fdates{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);align-items:center;text-align:center;color:var(--ink-soft);margin:4px 0 8px;flex:none}
 #fltBody .fdates ~ .fopt-blank .fopt-main>span{color:var(--text-faint)}
 .fdates button{font:inherit;font-size:15px;display:flex;align-items:center;justify-content:space-between;min-width:0;height:46px;gap:4px;border-radius:10px;padding:0 10px;background:var(--card);color:var(--ink-soft);border:1px solid var(--line);cursor:pointer;font-variant-numeric:tabular-nums}
-.fdates button.filled span{font-weight:600;color:var(--ink)}
+.fdates button.filled{padding-left:0;gap:0}
+.fdates button.filled span{flex:1;min-width:0;margin-left:-1px;text-align:center;white-space:nowrap;font-weight:600;color:var(--ink)}
 .fdates svg{width:17px;height:17px;flex:none}
 .fdates button:focus-visible,#filterRange button:focus-visible{outline:2px solid var(--accent-deep);outline-offset:-2px}
 #fltBg:has(#filterRange[open]) .fpanel{visibility:hidden}
@@ -4034,7 +4035,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16S";
+const APP_VERSION = "2026.12.16T";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
