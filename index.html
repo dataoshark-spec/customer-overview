@@ -2761,7 +2761,8 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 .flt-query button{position:absolute;inset:0 0 0 auto;display:grid;place-items:center;width:40px;font:inherit;font-size:20px;color:var(--ink-soft);background:none;cursor:pointer;border:none;border-radius:9px}
 .flt-query input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-tint)}
 #fltSearch:not(:empty)+.choices-frame .fopt-main span{min-width:0}
-.fdates{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);align-items:center;text-align:center;color:var(--ink-soft);margin:4px 2px}
+.fdates{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);align-items:center;text-align:center;color:var(--ink-soft);margin:4px 0 8px;flex:none}
+#fltBody .fdates ~ .fopt-blank .fopt-main>span{color:var(--text-faint)}
 .fdates button{font:inherit;font-size:15px;display:flex;align-items:center;justify-content:space-between;min-width:0;height:46px;gap:4px;border-radius:10px;padding:0 10px;background:var(--card);color:var(--ink-soft);border:1px solid var(--line);cursor:pointer;font-variant-numeric:tabular-nums}
 .fdates button.filled span{font-weight:600;color:var(--ink)}
 .fdates svg{width:17px;height:17px;flex:none}
@@ -4021,7 +4022,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16Q";
+const APP_VERSION = "2026.12.16R";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10423,7 +10424,17 @@ document.getElementById("fltClearAll").addEventListener("click", () => {
 // Text picks keep their exact values across searches. With no checked rows,
 // the keyword itself filters the table. Notes combine a keyword and a presence filter.
 const filterKeywords = {cust:"",tel:"",ask:"",need:""};
-const filterDates = {lo:"",hi:""};
+// A range implies "有時間". Remember an explicit check separately so clearing
+// the calendar removes only the automatic check, including after reopening.
+const filterDates = {lo:"",hi:"",manual:false,blank:false};
+function includesDated(range){
+  return range.manual || !!(range.lo || range.hi);
+}
+function dateOption(raw,range){
+  if(!String(raw??"").trim())return "blank";
+  const date=filterDateKey(raw);
+  return date && (!range.lo || date>=range.lo) && (!range.hi || date<=range.hi) ? "dated" : "";
+}
 const isTextFilter = f => f==="cust" || f==="tel" || f==="ask";
 function filterDateKey(raw){
   const value=String(raw??"").trim();
@@ -10448,6 +10459,9 @@ function restoreFilterExtras(saved){
   const valid=v=>typeof v==="string" && /^\d{4}-\d\d-\d\d$/.test(v) && filterDateKey(v.replaceAll("-",""))===v;
   filterDates.lo=valid(dates?.[0]) ? dates[0] : "";
   filterDates.hi=valid(dates?.[1]) ? dates[1] : "";
+  const kinds=Array.isArray(saved["date:kinds"])?saved["date:kinds"]:[];
+  filterDates.manual=kinds.includes("dated");
+  filterDates.blank=kinds.includes("blank");
 }
 let dateFilterEditor=null;
 function dateFilterPanel(body){
@@ -10469,8 +10483,28 @@ function dateFilterPanel(body){
   }
   const icon='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2" y="4" width="16" height="14" rx="2"/><path d="M6 2v4m8-4v4M2 9h16"/></svg>';
   const outer=k=>'<button type="button" data-range-open="'+k+'" aria-haspopup="dialog"><span></span>'+icon+'</button>';
-  body.innerHTML='<div class="fdates">'+outer("start")+'<span aria-hidden="true">–</span>'+outer("end")+'</div>'+
-    '<div class="fbud-hint">可只填起日或迄日，包含當天。</div>';
+  body.innerHTML='<div class="fdates">'+outer("start")+'<span aria-hidden="true">–</span>'+outer("end")+'</div>';
+  const customers=applyColFilters(customersMatchingSearch(),"date");
+  const choices={};
+  for(const key of ["dated","blank"]){
+    const row=document.createElement("div");
+    row.className=key==="blank"?"fopt fopt-blank":"fopt";
+    row.dataset.val=key;
+    row.innerHTML='<label class="fopt-main"><input type="checkbox"><span></span><small class="fopt-count"></small></label>';
+    const cb=row.querySelector("input");
+    cb.value=key;
+    row.querySelector("span").textContent=key==="blank"?"—":"有時間";
+    if(key==="blank")cb.setAttribute("aria-label","空白");
+    cb.addEventListener("change",()=>{
+      if(key==="blank")staged.blank=cb.checked;
+      else{
+        staged.manual=cb.checked;
+        if(!cb.checked){staged.lo=staged.hi="";refreshOuter();}
+      }
+    });
+    choices[key]={row,cb,count:row.querySelector("small")};
+    body.append(row);
+  }
   const cal=document.createElement("dialog");
   cal.id="filterRange";cal.dataset.rangeCalendar="";cal.setAttribute("aria-labelledby","filterMonth");
   const nav=next=>'<button type="button" data-range-'+(next?'next':'prev')+' aria-label="'+(next?'下個月':'上個月')+'"><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path d="'+(next?'M8 4l5 6-5 6':'M12 4l-5 6 5 6')+'" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/></svg></button>';
@@ -10482,6 +10516,16 @@ function dateFilterPanel(body){
   fltBg.append(cal);
   const part=key=>cal.querySelector("[data-range-"+key+"]"),grid=cal.querySelector(".range-grid");
   function refreshOuter(){
+    const counts={dated:0,blank:0};
+    for(const customer of customers){
+      const key=dateOption(customer.date,staged);
+      if(key)counts[key]++;
+    }
+    for(const [key,{row,cb,count}] of Object.entries(choices)){
+      cb.checked=key==="dated"?includesDated(staged):staged.blank;
+      count.textContent=counts[key]+" 筆";
+      row.classList.toggle("fopt-unused",!counts[key]);
+    }
     for(const button of body.querySelectorAll("[data-range-open]")){
       const k=edges[button.dataset.rangeOpen],v=staged[k];
       button.classList.toggle("filled",!!v);
@@ -10527,7 +10571,7 @@ function dateFilterPanel(body){
     }
   }
   function open(button){
-    opener=button;draft={...staged};roc=stagedRoc;error="";
+    opener=button;draft={lo:staged.lo,hi:staged.hi};roc=stagedRoc;error="";
     active=edges[button.dataset.rangeOpen];
     const value=draft[active]||draft.lo||draft.hi;
     month=value?monthOf(timeOf(value)):thisMonth;
@@ -10536,7 +10580,7 @@ function dateFilterPanel(body){
   }
   function back(accept){
     if(!cal.open || (accept && part("done").disabled))return;
-    if(accept){staged={...draft};stagedRoc=roc;refreshOuter();}
+    if(accept){Object.assign(staged,draft);stagedRoc=roc;refreshOuter();}
     cal.close();opener.focus({preventScroll:true});
   }
   function choose(value){
@@ -10581,10 +10625,10 @@ function dateFilterPanel(body){
     grid.querySelector('[data-range-day="'+dateKey(time)+'"]').focus();
   });
   dateFilterEditor={
-    clear(){staged={lo:"",hi:""};refreshOuter();},
+    clear(){staged={lo:"",hi:"",manual:false,blank:false};refreshOuter();},
     apply(){
       if(cal.open)return false;
-      if(filterDates.lo===staged.lo && filterDates.hi===staged.hi)return true;
+      if(DataCore.equal(filterDates,staged))return true;
       Object.assign(filterDates,staged);
       const saved=commitColFilterState();applyFilter();return saved;
     },
@@ -10783,7 +10827,7 @@ function addFilterSearch(field,body,container,options=null){
 const colFilter = { cust:null,tel:null,ask:null,need:null,area:null, cat:null, rooms:null, pType:null, pNum:null, status:null, line:null, source:null, shared:null };
 // 是否有任何欄位篩選生效(含預算上下限);供工具列的「清除所有欄位篩選」鈕顯示與清除
 function anyColFilter(){
-  if(filterDates.lo || filterDates.hi || Object.values(filterKeywords).some(v=>v.trim()))return true;
+  if(colFilterOn("date") || Object.values(filterKeywords).some(v=>v.trim()))return true;
   if (typeof fltB !== "undefined" && (fltB.lo != null || fltB.hi != null)) return true;
   return Object.keys(colFilter).some(k => colFilter[k] && colFilter[k].size);
 }
@@ -10833,6 +10877,10 @@ function serializeColFilterState(){
     if(filterKeywords[key].trim())o["query:"+key]=[filterKeywords[key]];
   }
   if(filterDates.lo || filterDates.hi)o["date:range"]=[filterDates.lo,filterDates.hi];
+  const kinds=[];
+  if(filterDates.manual)kinds.push("dated");
+  if(filterDates.blank)kinds.push("blank");
+  if(kinds.length)o["date:kinds"]=kinds;
   const packed=["line","cust","tel","ask"].reduce((out,key)=>packLinePreference(out,key),o);
   return { colFilter: packed, fltB: { lo: fltB.lo, hi: fltB.hi } };
 }
@@ -10907,15 +10955,16 @@ let fltField = null;
 let optionFilterSession=null;
 const FLT_NAME = Object.fromEntries(T_FIELDS.map((key,i)=>[key,T_COLS[i]]));
 function colFilterOn(f){
-  if(f==="date")return !!(filterDates.lo||filterDates.hi);
+  if(f==="date")return includesDated(filterDates)||filterDates.blank;
   if(f==="budget")return fltB.lo!=null||fltB.hi!=null;
   return !!(filterKeywords[f]?.trim()||colFilter[f]?.size);
 }
 function applyColFilters(list,skipField){
-  if(skipField!=="date" && (filterDates.lo||filterDates.hi)){
+  if(skipField!=="date" && colFilterOn("date")){
+    const dated=includesDated(filterDates);
     list=list.filter(d=>{
-      const date=filterDateKey(d.date);
-      return date && (!filterDates.lo || date>=filterDates.lo) && (!filterDates.hi || date<=filterDates.hi);
+      const key=dateOption(d.date,filterDates);
+      return key==="blank"?filterDates.blank:key==="dated"&&dated;
     });
   }
   for(const [field,raw] of Object.entries(filterKeywords)){
