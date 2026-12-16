@@ -4014,7 +4014,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16L";
+const APP_VERSION = "2026.12.16M";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -10507,21 +10507,62 @@ function dateFilterPanel(body){
   };
   refreshOuter();
 }
-function addFilterSearch(field,body,container){
+// Fold only for comparisons. The original value remains the key for saving and sorting.
+function columnSearchTerm(field,word){
+  const phone=field==="tel" && /\d/.test(word.normalize("NFKC"));
+  function fold(raw){
+    const text=String(raw??"").normalize("NFKC").toLowerCase();
+    return phone?text.replace(/[\s()\-\u2010-\u2015\u2212]/g,""):text;
+  }
+  return {term:fold(word),fold};
+}
+let columnSearchGraphemes;
+function paintColumnHits(node,label,text,{term,fold}){
+  if(!term){node.textContent=label;return;}
+  // A phone separator or a composed glyph can change the offsets in the search key.
+  let offsets;
+  if(text.length!==label.length){
+    offsets=[];
+    columnSearchGraphemes??=new Intl.Segmenter("zh-Hant",{granularity:"grapheme"});
+    for(const {segment,index} of columnSearchGraphemes.segment(label)){
+      const n=fold(segment).length;
+      for(let i=0;i<n;i++)offsets.push([index,index+segment.length]);
+    }
+  }
+  const nodes=[];
+  let start=0;
+  for(let i=text.indexOf(term);i>=0;i=text.indexOf(term,i+term.length)){
+    const a=offsets?.[i]?.[0]??i,b=offsets?.[i+term.length-1]?.[1]??i+term.length;
+    if(a<start)continue;
+    if(a>start)nodes.push(label.slice(start,a));
+    const mark=document.createElement("mark");mark.textContent=label.slice(a,b);nodes.push(mark);
+    start=b;
+  }
+  if(start<label.length)nodes.push(label.slice(start));
+  node.replaceChildren(...nodes);
+}
+
+function addFilterSearch(field,body,container,options=null){
   const notes=field==="need";
   container.innerHTML='<div class="flt-query"><input id="fltQuery" data-filter-query maxlength="2000" autocomplete="off"><button type="button" aria-label="清除關鍵字">×</button></div>'+
     '<div class="flt-stats"><span data-filter-summary role="status"></span>'+(notes?'':'<button type="button" data-filter-matches>全選符合</button>')+'</div>';
   const input=container.querySelector("input"),clear=container.querySelector("button");
   const summary=container.querySelector("[data-filter-summary]"), matches=container.querySelector("[data-filter-matches]");
-  input.placeholder=notes?"搜尋三段註欄內容":"搜尋"+FLT_NAME[field];input.setAttribute("aria-label",input.placeholder);input.value=filterKeywords[field];
-  const records=applyColFilters(customersMatchingSearch(),field),counts=new Map();
-  if(!notes)for(const d of records){
+  input.placeholder=notes?"搜尋三段註欄內容":"搜尋"+FLT_NAME[field];input.setAttribute("aria-label",input.placeholder);input.value=options ? optionFilterSession.query : filterKeywords[field];
+  const records=options?null:applyColFilters(customersMatchingSearch(),field),counts=options?.counts??new Map();
+  if(!notes&&!options)for(const d of records){
     const v=columnFilterValues(d,field)[0]||"";
     counts.set(v,(counts.get(v)||0)+1);
   }
-  const values=notes?[]:[...new Set([...counts.keys(),...colFilter[field]||[]])].filter(Boolean).sort(compareFilterValues);
+  const values=options?.values??(notes?[]:[...new Set([...counts.keys(),...colFilter[field]||[]])].filter(Boolean).sort(compareFilterValues));
+  const entries=notes?[]:values.map(value=>({
+    value,label:options?optionDisplayName(field,value):value,count:counts.get(value)||0
+  }));
+  // Keep the height of the original 44px rows, including the blank option and list padding.
+  if(!notes)body.style.height=((entries.length+1)*44+4)+"px";
+  const blankRow={value:options?.blank??"",label:"—",count:counts.get("")||0,blank:true};
   const active=()=>fltField===field && input.isConnected;
-  let composing=false,shown=[],total=0;
+  let composing=false,shown=[],total=0,lastDraw;
   function updateSummary(){
     const picked=colFilter[field];
     if(notes){
@@ -10537,41 +10578,33 @@ function addFilterSearch(field,body,container){
       summary.replaceChildren(hits," ",sum);
     }
   }
+  function makeRow(row){
+    const {value,label,count,blank}=row;
+    const wrap=document.createElement("div");
+    wrap.className="fopt"+(blank?" fopt-blank":count?"":" fopt-unused");
+    if(!blank&&options?.available.has(value))wrap.classList.add("fopt-draggable");
+    wrap.dataset.val=value;
+    wrap.innerHTML='<label class="fopt-main"><input type="checkbox"><span></span><small class="fopt-count"></small></label>';
+    const name=wrap.querySelector("span"),cb=wrap.querySelector("input");
+    name.textContent=label;
+    if(!blank&&!notes)name.title=label;
+    wrap.querySelector("small").textContent=count+" 筆";
+    cb.value=value;
+    if(blank)cb.setAttribute("aria-label","空白");
+    cb.addEventListener("change",()=>{
+      if(!active() || !cb.isConnected || composing){cb.checked=!!colFilter[field]?.has(value);return;}
+      const picked=new Set(colFilter[field]);
+      if(cb.checked)picked.add(value);else picked.delete(value);
+      colFilter[field]=picked.size?picked:null;
+      updateSummary();applyCheckedFilter();
+    });
+    Object.assign(row,{wrap,cb,name});
+  }
   function draw(){
+    if(!notes && input.value===lastDraw){updateSummary();return;}
+    lastDraw=input.value;
     const word=input.value.trim(),keyword=word.toLowerCase();
-    const pattern=keyword&&!notes ? new RegExp(word.replace(/[.*+?^${}|[\]\\]/g,"\\$&"),"giu") : null;
     clear.hidden=!input.value;
-    const fragment=document.createDocumentFragment();
-    shown=[];total=0;
-    function row(value,label,count,blank=false){
-      const wrap=document.createElement("div");
-      wrap.className="fopt"+(blank?" fopt-blank":count?"":" fopt-unused");
-      wrap.dataset.val=value;
-      wrap.innerHTML='<label class="fopt-main"><input type="checkbox"><span></span><small class="fopt-count"></small></label>';
-      const name=wrap.querySelector("span");
-      if(!blank&&!notes)name.title=label;
-      if(pattern){
-        let start=0;
-        for(const hit of label.matchAll(pattern)){
-          const mark=document.createElement("mark");mark.textContent=hit[0];
-          name.append(label.slice(start,hit.index),mark);start=hit.index+hit[0].length;
-        }
-        name.append(label.slice(start));
-      }else name.textContent=label;
-      wrap.querySelector("small").textContent=count+" 筆";
-      const cb=wrap.querySelector("input");
-      cb.value=value;cb.checked=!!colFilter[field]?.has(value);
-      if(blank)cb.setAttribute("aria-label","空白");
-      shown.push({value,count,cb});total+=count;
-      cb.addEventListener("change",()=>{
-        if(!active() || !cb.isConnected || composing){cb.checked=!!colFilter[field]?.has(value);return;}
-        const picked=new Set(colFilter[field]);
-        if(cb.checked)picked.add(value);else picked.delete(value);
-        colFilter[field]=picked.size?picked:null;
-        updateSummary();applyCheckedFilter();
-      });
-      fragment.append(wrap);
-    }
     if(notes){
       let has=0,empty=0;
       for(const d of records){
@@ -10579,18 +10612,43 @@ function addFilterSearch(field,body,container){
         if(keyword && !parts.some(v=>filterMatch(v,keyword)))continue;
         if(parts.some(Boolean))has++;else empty++;
       }
-      row("has","有內容",has);row("empty","無內容",empty);
+      shown=[{value:"has",label:"有內容",count:has},{value:"empty",label:"無內容",count:empty}];
     }else{
-      for(const value of values)if(!keyword || filterMatch(value,keyword))row(value,value,counts.get(value)||0);
-      if(!keyword)row("","—",counts.get("")||0,true);
-      if(!shown.length){
-        const empty=document.createElement("div");
-        empty.className="fbud-hint";empty.textContent="沒有符合的選項";fragment.append(empty);
+      const query=columnSearchTerm(field,word);
+      shown=[];
+      for(const row of entries){
+        const text=query.fold(row.label);
+        if(query.term&&!text.includes(query.term))continue;
+        if(!row.wrap)makeRow(row);
+        if(query.term||row.name.firstElementChild)paintColumnHits(row.name,row.label,text,query);
+        shown.push(row);
       }
+      if(!word)shown.push(blankRow);
     }
-    body.replaceChildren(fragment);body.scrollTop=0;
+    total=0;
+    // Reuse the checkbox and its listener during the current search session.
+    for(const row of shown){
+      if(!row.wrap)makeRow(row);
+      row.cb.checked=!!colFilter[field]?.has(row.value);
+      total+=row.count;
+    }
+    if(options?.memberships){
+      // A customer can match multiple options in this column.
+      const visible=new Set(shown.map(r=>r.value));
+      total=options.memberships.reduce((n,vs)=>n+(vs.length?vs.some(v=>visible.has(v)):!keyword),0);
+    }
+    if(!shown.length){
+      const empty=document.createElement("div");
+      empty.className="fbud-hint";empty.textContent="沒有符合的選項";body.replaceChildren(empty);
+    }else if(body.childElementCount!==shown.length||shown.some((r,i)=>body.children[i]!==r.wrap)){
+      const fragment=document.createDocumentFragment();
+      for(const row of shown)fragment.append(row.wrap);
+      body.replaceChildren(fragment);
+    }
+    body.scrollTop=0;
     updateSummary();
   }
+
   matches?.addEventListener("click",()=>{
     if(!active() || composing || !shown.length)return;
     const picked=new Set(colFilter[field]);
@@ -10606,6 +10664,8 @@ function addFilterSearch(field,body,container){
   function update(){
     if(!active())return;
     draw();
+    // A list query only narrows the picker. The checkboxes own the actual filter.
+    if(options){if(!composing)optionFilterSession.query=input.value;return;}
     if(composing || input.value===filterKeywords[field])return;
     filterKeywords[field]=input.value;
     commitColFilterState();applyFilter();
@@ -10748,6 +10808,8 @@ function orderedFilterVals(f,primary=orderValues(f)){
 const fltB = { lo:null, hi:null };
 loadColFilterState();
 let fltField = null;
+// Only for the current option dialog. Never stored as a customer filter.
+let optionFilterSession=null;
 const FLT_NAME = Object.fromEntries(T_FIELDS.map((key,i)=>[key,T_COLS[i]]));
 function colFilterOn(f){
   if(f==="date")return !!(filterDates.lo||filterDates.hi);
@@ -10764,7 +10826,11 @@ function applyColFilters(list,skipField){
   for(const [field,raw] of Object.entries(filterKeywords)){
     const term=raw.trim().toLowerCase();
     if(!term || field===skipField || (isTextFilter(field)&&colFilter[field]?.size))continue;
-    list=list.filter(d=>field==="need" ? filterNoteParts(d).some(v=>filterMatch(v,term)) : filterMatch(d[field],term));
+    if(field==="need")list=list.filter(d=>filterNoteParts(d).some(v=>filterMatch(v,term)));
+    else{
+      const query=columnSearchTerm(field,raw.trim());
+      list=list.filter(d=>query.fold(d[field]).includes(query.term));
+    }
   }
   Object.keys(colFilter).forEach(f => {
     const st = colFilter[f]; if (f === skipField || !st || !st.size) return;
@@ -10780,10 +10846,11 @@ function applyColFilters(list,skipField){
   }
   return list;
 }
-function columnOptionCounts(f){
+function columnOptionCounts(f,memberships=null){
   const counts = new Map();
   for (const customer of applyColFilters(customersMatchingSearch(),f)){
     const values = columnFilterValues(customer,f);
+    memberships?.push(values);
     for (const value of values.length ? values : [""]){
       counts.set(value,(counts.get(value)||0)+1);
     }
@@ -10821,6 +10888,7 @@ function openColFlt(f, byPointer=false){
   if(!visibleTableFields().includes(f))return;
   closeOtherOverlays("flt");   // 只留篩選彈窗,關掉其他浮層
   fltField = f;
+  optionFilterSession=null;
   filterOpenedByPointer=byPointer;
   fieldTitle(document.getElementById("fltTitle"),"篩選",(FLT_NAME[f]||f)+"選擇");
   document.getElementById("fltBody").classList.remove("editing"); document.getElementById("fltClear").textContent = "清除此欄篩選";   // 每次開啟回乾淨(長按才進排序)
@@ -10836,7 +10904,7 @@ function closeColFlt(){
   const field=fltField, byPointer=filterOpenedByPointer;
   filterOpenedByPointer=false;
   dateFilterEditor?.dispose();dateFilterEditor=null;
-  fltBg.classList.remove("open"); fltField=null;
+  fltBg.classList.remove("open"); fltField=null;optionFilterSession=null;
   document.getElementById("fltSearch").replaceChildren();
   document.getElementById("fltBody").replaceChildren();
   unlockOverlay(); applyPendingMergeIfAny();
@@ -10851,7 +10919,7 @@ function renderFltBody(){
   dateFilterEditor?.dispose();dateFilterEditor=null;
   const body = document.getElementById("fltBody"), search=document.getElementById("fltSearch");
   document.getElementById("fltDone").disabled=false;
-  search.replaceChildren();
+  search.replaceChildren();body.style.removeProperty("height");
   if(fltField==="date")return dateFilterPanel(body);
   if(fltField==="need"||isTextFilter(fltField))return addFilterSearch(fltField,body,search);
   if (fltField === "budget"){
@@ -10865,13 +10933,17 @@ function renderFltBody(){
   const f = fltField;
   const primary=orderValues(f),available=new Set(primary);
   const vals = orderedFilterVals(f,primary);
-  const counts = columnOptionCounts(f);
-  const showBlank = counts !== null || items.some(d => !columnFilterValues(d,f).length);
   const st = colFilter[f];
   const blank = blankFilterValue(f);
   const present = new Set(vals);
   // A checked condition can outlive its last matching customer. Keep it available to uncheck.
   const missing = st ? [...st].filter(v => v !== blank && !present.has(v)) : [];
+  const values=vals.concat(missing).filter(v=>v!==blank&&v.trim());
+  // Counts respect other filters. The threshold uses the complete option set, including unused values.
+  optionFilterSession??={search:values.length>=15,query:""};
+  const memberships=optionFilterSession.search&&MULTI_OPT_FIELDS[f]?[]:null;
+  const counts=columnOptionCounts(f,memberships);
+  if(optionFilterSession.search)return addFilterSearch(f,body,search,{values,counts,blank,available,memberships});
   const GRIP = `<span class="fopt-drag" aria-label="拖曳排序" title="拖曳排序"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><g stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><line x1="3.5" y1="5" x2="12.5" y2="5"/><line x1="3.5" y1="8" x2="12.5" y2="8"/><line x1="3.5" y1="11" x2="12.5" y2="11"/></g></svg></span>`;
   const rowValues = [];
   const row = (v, label, drag, countKey=v) => {
@@ -10881,7 +10953,7 @@ function renderFltBody(){
   };
   body.innerHTML = vals.map(v => row(v, optionDisplayName(f,v), available.has(v))).join("")
     + missing.map(v => row(v, optionDisplayName(f,v), false)).join("")
-    + (showBlank || st?.has(blank) ? row(blank, "—", false, "") : "");
+    + row(blank, "—", false, "");
   body.querySelectorAll("input[type=checkbox]").forEach((cb,i) => {
     // The HTML parser would rewrite CR/LF in an attribute for pasted LINE text.
     cb.value = rowValues[i];
@@ -10901,6 +10973,7 @@ document.getElementById("fltDone").addEventListener("click", () => {
   if(!dateFilterEditor || dateFilterEditor.apply())closeColFlt();
 });
 document.getElementById("fltClear").addEventListener("click", () => {
+  if(optionFilterSession)optionFilterSession.query="";
   if(fltField in filterKeywords)filterKeywords[fltField]="";
   if(dateFilterEditor){dateFilterEditor.clear();return;}
   if (fltField === "budget"){ fltB.lo = null; fltB.hi = null; } else if (fltField){ colFilter[fltField] = null; }
