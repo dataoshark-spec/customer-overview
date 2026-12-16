@@ -2158,14 +2158,12 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 .status-color-line{--option-row-gap:3px;gap:3px;position:relative;padding-inline:4px}
 .status-color-line>.cselect-opt{flex:1;min-width:0;margin:0}
 .status-color-line>.status-color-button{width:38px;height:38px;padding:0;display:grid;place-items:center;flex:none;border:0;background:transparent;cursor:pointer;border-radius:50%}
-.status-color-button:hover{background:var(--surface-2)}
+@media(hover:hover){.status-color-button:hover{background:var(--surface-2)}}
 .status-color-button:focus,.status-color-button:focus-visible{outline:none;box-shadow:none}
 :root.status-keyboard-focus .status-color-button:focus .status-color-dot{outline:2px solid var(--accent);outline-offset:3px}
 :root:not(.status-keyboard-focus) #toptmenu:has(>.status-color-line) .cselect-opt.kb{outline:none}
 .status-color-dot,.category-option-dot{display:block;width:18px;height:18px;border-radius:50%;background:var(--dot);border:2px solid var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--dot) 30%,var(--line));box-sizing:border-box}
 .status-color-dot.none,.category-option-dot.none{background:linear-gradient(135deg,transparent 43%,var(--text-faint) 44%,var(--text-faint) 55%,transparent 56%);box-shadow:0 0 0 1px var(--line)}
-#catSelMenu .category-option-dot:not(.none){width:14px;height:14px;margin:2px;border:0;box-shadow:none}
-#catSelMenu .category-option-dot.is-white{border:1px solid var(--line)}
 .status-color-line>.opt-del{flex:none;position:static;margin-left:1px}
 #tint-panel{display:none;position:fixed;z-index:450;width:min(310px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;box-sizing:border-box;padding:14px;border:1px solid var(--line);border-radius:19px;background:var(--card);color:var(--ink);box-shadow:0 18px 50px -14px rgba(28,48,77,.25),0 3px 10px rgba(28,48,77,.05);font-family:inherit}
 #tint-panel>h3{font-size:17px;font-weight:700;line-height:1.4;margin:0 0 14px;overflow-wrap:anywhere}
@@ -2445,9 +2443,17 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 
 :is(#catmenu,#toptmenu).show>.topt-empty{display:flex;align-items:center;justify-content:center;width:calc(100% - 8px);margin:3px 4px 5px;padding:10px;min-height:38px;box-sizing:border-box;border:0;border-radius:8px;color:var(--ink-soft);text-align:center}
 :is(#catmenu,#toptmenu)>.opt-rename-row{gap:5px;padding-inline:4px;min-height:43px}
-#catmenu .cat-dot-button{flex:none;display:grid;place-items:center;width:30px;min-height:38px;padding:0;border:0;border-radius:8px;background:transparent;cursor:pointer}
-#catmenu .cat-dot-button:hover{background:var(--surface-2)}
-#catmenu .cat-dot-button:focus-visible{outline:2px solid var(--accent)}
+:is(#catmenu,#catSelMenu) .cat-dot-button{flex:none;display:grid;place-items:center;width:30px;min-height:38px;padding:0;border:0;border-radius:8px;background:transparent;cursor:pointer}
+@media(hover:hover){:is(#catmenu,#catSelMenu) .cat-dot-button:hover{background:var(--surface-2)}}
+:is(#catmenu,#catSelMenu) .cat-dot-button:focus-visible{outline:2px solid var(--accent)}
+@media(pointer:coarse){
+  #catSelMenu .cat-dot-button{width:38px;min-height:44px}
+  #catSelMenu .opt-rename-row>.cselect-opt{padding-inline-end:6px}
+  #statusMenu .status-color-button{height:44px;margin-block:0}
+}
+#tablePickerShade:has(~ #tint-panel.card-tint){display:block;position:fixed;inset:0;background:#10192340;z-index:449;touch-action:none}
+#tint-panel.card-tint [data-close-tint]{display:grid;place-items:center;float:right;width:32px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink-soft);font-size:22px;cursor:pointer}
+@media(max-width:819px){#tint-panel.card-tint [data-close-tint]{width:44px;height:44px}}
 @media(min-width:820px){
   :is(#catmenu,#toptmenu).show{width:320px;max-width:calc(100vw - 20px);box-sizing:border-box;padding:8px 8px 0;scroll-padding-block:62px 100px}
   #catmenu.show:has(.opt-rename-row){max-width:calc(100vw - 20px)}
@@ -4042,7 +4048,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16V";
+const APP_VERSION = "2026.12.16W";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4391,7 +4397,7 @@ function saveCategoryColor(original,hex){
   if(pickedCategoryColor(current)===next)return true;
   const updated={...current,color:next||"#ffffff"};
   if(next)delete updated.colorUnset;else updated.colorUnset=true;
-  return refreshCategories(cats.map(c=>c===current?updated:c));
+  return refreshCategories(cats.map(c=>c===current?updated:c),true);
 }
 
 // 首頁類別清單:內容超出可捲時,底部顯示淡出+往下箭頭提示;捲到底自動隱藏
@@ -4447,7 +4453,7 @@ function renderTabs(){
   updateActiveCategoryTab();
 }
 categoryMouse.addEventListener("change",positionAllCategoryTab);
-function refreshCategories(nextCats=cats){
+function refreshCategories(nextCats=cats,colorOnly=false){
   // Commit the category list before publishing it to the screen or legacy mirror.
   if(!persistCategories(nextCats))return false;
   cats=nextCats;
@@ -4455,7 +4461,7 @@ function refreshCategories(nextCats=cats){
   if (typeof touchCats === "function") touchCats();
   renderCover();
   renderTabs();
-  renderCatOptions();
+  if(!colorOnly)renderCatOptions();
   applyFilter();
   if (typeof scheduleSync === "function") scheduleSync();
   return true;
@@ -9049,13 +9055,17 @@ function dismissTablePicker(){
 }
 document.getElementById("tablePickerShade").addEventListener("click",e=>{
   e.stopPropagation();
+  if(statusColorPanel.matches(".card-tint"))guardOrderRepeat(e);
   if(statusColorDraft)closeStatusColor(true);else dismissTablePicker();
 });
+function categoryColorButton(c){
+  return `<button type="button" class="cat-dot-button" data-cat-tint="${esc(c.key)}" aria-label="調整「${esc(optionDisplayName("cat",c.key))}」的類型顏色" aria-haspopup="dialog">${categoryDot(c)}</button>`;
+}
 function categoryChoiceRow(c,cur){
     const on = cur.includes(c.key);
     const pri = on && cur[0] === c.key;
     const option=`<button type="button" aria-keyshortcuts="F2" class="catmenu-opt${on?" sel":""}${pri?" is-pri":""}" data-key="${esc(c.key)}" aria-pressed="${on}">${optionRing}<span class="nm">${esc(optionDisplayName("cat",c.key))}</span>${on?(pri?`<span class="pri-pin" data-pin="1" title="目前優先顯示">優</span>`:`<span class="pri-pin is-set" data-pin="1" title="設為優先顯示">優</span>`):""}</button>`;
-    const color=`<button type="button" class="cat-dot-button" data-cat-tint="${esc(c.key)}" aria-label="調整「${esc(optionDisplayName("cat",c.key))}」的類型顏色" aria-haspopup="dialog">${categoryDot(c)}</button>`;
+    const color=categoryColorButton(c);
     return namedOptionRow(option+color,"cat",c.key);
 }
 // Only the table uses a staged selection. Card forms have their own draft.
@@ -12109,10 +12119,12 @@ const catSelTxt = document.getElementById("catSelTxt");
 const catSelMenu = document.getElementById("catSelMenu");
 // One menu draft, independent from the enclosing customer form. Only the outer
 // save commits customer data and any newly selected options to persistent storage.
-let cardChoice=null, formChoiceExtras={};
+let cardChoice=null, formChoiceExtras={}, formChoiceTints={};
 function closeCardChoice(restore=false){
   const d=cardChoice;
   if(!d)return;
+  if(d.menu.contains(statusColorAnchor))closeStatusColor();
+  modalBg.querySelector("#tint-palette-dialog[open]")?.close();
   cardChoice=null;
   if(d.preview)d.paint(asFieldVals(d.get()));
   if(d.refreshOrder)queueMicrotask(()=>{if(!cardChoice)applyFilter();});
@@ -12130,11 +12142,31 @@ function cardOptionRow(d,v){
   if(d.key==="cat"){
     const cat=cats.find(c=>c.key===v);
     const option='<button type="button" aria-keyshortcuts="F2" class="cselect-opt" data-key="'+esc(v)+'" role="option">'+optionRing+
-      formMultiName("nm",name)+optionPriorityPin(false,false,true)+categoryDot(cat)+'</button>';
-    return namedOptionRow(option,"cat",v);
+      formMultiName("nm",name)+optionPriorityPin(false,false,true)+'</button>';
+    return namedOptionRow(option+categoryColorButton(cat),"cat",v);
   }
   return d.key==="status" ? buildStatusColorMenuRow(v,d.values[0]) :
     namedOptionRow(buildOptMenuRowHTML(v,{multi:d.multi,curArr:d.values,curSingle:d.values[0],optKey:d.key,table:false}),d.key,v);
+}
+// A new option belongs to this picker until 選擇, then to the form until 儲存.
+function stagedCategory(d,name){
+  const color=d.tints.get(name);
+  return color ? {key:name,label:"",color} : {key:name,label:"",color:"#ffffff",colorUnset:true};
+}
+function openCardCategoryColor(d,button){
+  const name=button.dataset.catTint, staged=!!button.closest(".choice-staged");
+  const original=staged?stagedCategory(d,name):cats.find(c=>c.key===name);
+  if(!original||d.composing)return;
+  openFieldPalette(modalBg,button,pickedCategoryColor(original),"類型顏色",hex=>{
+    if(cardChoice!==d||!button.isConnected)return false;
+    if(staged){
+      if(!d.added.has(name))return false;
+      d.tints.set(name,hex?.toLowerCase()||null);
+    }else if(!saveCategoryColor(original,hex))return false;
+    const current=staged?stagedCategory(d,name):cats.find(c=>c.key===name);
+    button.innerHTML=categoryDot(current);
+    return true;
+  },true);
 }
 function drawCardChoice(d){
   const {key,menu,label}=d;
@@ -12185,6 +12217,11 @@ function addCardRow(d,v){
   el.setAttribute("aria-keyshortcuts","F2");
   if(d.key==="cat")el.setAttribute("role","option");
   row.append(el);
+  if(d.key==="cat")row.insertAdjacentHTML("beforeend",categoryColorButton(stagedCategory(d,v)));
+  if(d.key==="status"){
+    row.classList.add("status-color-line");
+    row.insertAdjacentHTML("beforeend",statusColorButton(v,d.tints.get(v)));
+  }
   appendDraftActions(row,v);
   d.novel.after(row);
   const text=el.querySelector(".opt-txt");
@@ -12284,6 +12321,10 @@ function editChoiceDraft(d,button,opening){
     if(ok.disabled)return;
     const selected=d.values.includes(old);
     d.added.delete(old);d.rows.delete(old);
+    if(!table&&d.tints.has(old)){
+      if(rename)d.tints.set(next,d.tints.get(old));
+      d.tints.delete(old);
+    }
     if(rename){
       d.added.add(next);if(table)d.addRow(next);else addCardRow(d,next);
       entry.row.before(d.rows.get(next).row);
@@ -12387,7 +12428,7 @@ function refreshCardChoice(d){
     hint.replaceChildren("按 ",action," 將 ",value," 帶入"+d.label+"，",span("儲存","keep-word"),"整頁後才會生效。");
   }else hint.replaceChildren();
   d.single=query?(exact||query):values[0]||"";
-  d.save.disabled=d.composing||(!multi&&!query&&!d.input.value.trim()&&!d.cleared)||(novel&&(multi?!matches:!!matches));
+  d.save.disabled=d.composing||(!multi&&!query&&!d.input.value.trim()&&!d.cleared&&!d.tints.has(d.values[0]))||(novel&&(multi?!matches:!!matches));
   if(fit)sizeFormOptionMenu(d.sel);
 }
 function chooseCardValue(d,button,e){
@@ -12425,13 +12466,16 @@ function chooseNewCardValue(d){
 function applyCardChoice(d){
   if(d!==cardChoice||d.composing||d.save.disabled)return;
   const vals=d.multi?d.values:asFieldVals(d.single);
-  if(DataCore.equal(vals,d.original)){closeCardChoice(true);return;}
+  if(!d.tints.size&&DataCore.equal(vals,d.original)){closeCardChoice(true);return;}
   if(vals.length>500){toast("每位客戶最多選擇 500 個"+d.label);return;}
   const extra=vals.filter(v=>d.added.has(v)||(!d.multi&&d.query&&!d.rows.has(v)&&!d.original.includes(v)));
   if(!extra.every(v=>validateChoiceValue(d,v)))return;
   if(d.key==="cat"&&cats.length+extra.length>200){toast("類別數量已達 200 個");return;}
   if(extra.length)formChoiceExtras[d.key]=extra;
   else delete formChoiceExtras[d.key];
+  const colors=extra.filter(v=>d.tints.has(v)).map(v=>[v,d.tints.get(v)]);
+  if(colors.length)formChoiceTints[d.key]=colors;
+  else delete formChoiceTints[d.key];
   d.preview=false;
   closeCardChoice(true);
   markChoiceBlank(d,!vals.length);
@@ -12449,7 +12493,7 @@ function bindCardChoice(sel,btn,menu,key,multi,get,set,paint){
     if(was)return;
     const original=asFieldVals(get());
     const added=new Set((formChoiceExtras[key]||[]).filter(v=>original.includes(v)));
-    const d=cardChoice={sel,btn,menu,key,multi,field,label,original,values:original.slice(),get,set,paint,added,query:"",composing:false};
+    const d=cardChoice={sel,btn,menu,key,multi,field,label,original,values:original.slice(),get,set,paint,added,tints:new Map(formChoiceTints[key]),query:"",composing:false};
     menu.__lp=false;menu.classList.remove("opt-editing");
     menu.style.removeProperty("height");
     sel.classList.add("open");btn.setAttribute("aria-expanded","true");
@@ -12479,6 +12523,8 @@ function bindCardChoice(sel,btn,menu,key,multi,get,set,paint){
     const d=cardChoice;
     if(d?.menu!==menu)return;
     const target=e.target;
+    const tint=target.closest("[data-cat-tint]");
+    if(tint){e.stopPropagation();openCardCategoryColor(d,tint);if(modalBg.querySelector("#tint-palette-dialog[open]"))guardOrderRepeat(e);return;}
     if(target.closest("[data-close-options]")){e.stopPropagation();closeStatusColor();closeCardChoice(true);return;}
     const draft=target.closest("[data-draft-rename],[data-draft-delete]");
     if(draft){e.stopPropagation();editChoiceDraft(d,draft,e);return;}
@@ -12656,7 +12702,7 @@ function loadStatusColors(){
 function statusColorKey(name){ return "s:"+String(name); }
 function statusColorFor(name, preview=true){
   if (!statusColorsReady || !name || !optList("status").includes(String(name))) return null;
-  if (preview && statusColorDraft && statusColorDraft.name===String(name)) return statusColorDraft.value;
+  if (preview && statusColorDraft && !statusColorDraft.staged && statusColorDraft.name===String(name)) return statusColorDraft.value;
   return statusColors[statusColorKey(name)] || null;
 }
 function statusColorBackground(value){ return "color-mix(in srgb,"+value.hex+" "+value.alpha+"%,var(--card))"; }
@@ -12771,13 +12817,17 @@ function paintStatusColorRows(){
     else {for(const key of STATUS_ROW_STYLE_KEYS)row.style.removeProperty(key);}
   });
   document.querySelectorAll("[data-status-color]").forEach(button=>{
-    const value=statusColorFor(button.dataset.statusColor), dot=button.querySelector(".status-color-dot");
+    const value=button.closest(".choice-staged")?cardChoice?.tints.get(button.dataset.statusColor):statusColorFor(button.dataset.statusColor), dot=button.querySelector(".status-color-dot");
     if(dot){dot.style.setProperty("--dot",value?.hex||"#64748b");dot.classList.toggle("none",!value||!value.alpha);}
   });
 }
+function statusColorButton(v,value){
+  const label=esc(optionDisplayName("status",v));
+  return '<button type="button" class="status-color-button" data-status-color="'+esc(v)+'" title="'+label+' 細部調整" aria-label="'+label+' 細部調整"><span class="status-color-dot'+(!value||!value.alpha?' none':'')+'" style="--dot:'+(value?.hex||'#64748b')+'"></span></button>';
+}
 function buildStatusColorMenuRow(v,curSingle){
   const value=statusColorFor(v), on=v===curSingle, label=esc(optionDisplayName("status",v));
-  return '<div class="opt-line opt-rename-row status-color-line'+(on?' sel':'')+'" data-v="'+esc(v)+'"><span class="opt-drag" aria-label="拖曳排序">☰</span><button type="button" aria-keyshortcuts="F2" class="cselect-opt'+(on?' sel':'')+'" data-v="'+esc(v)+'" aria-pressed="'+on+'">'+optionRing+'<span class="opt-txt">'+label+'</span></button><button type="button" class="status-color-button" data-status-color="'+esc(v)+'" title="'+label+' 細部調整" aria-label="'+label+' 細部調整"><span class="status-color-dot'+(!value||!value.alpha?' none':'')+'" style="--dot:'+(value?.hex||'#64748b')+'"></span></button>'+renameOptionButton("status",v)+deleteOptionButton("status",v)+'</div>';
+  return '<div class="opt-line opt-rename-row status-color-line'+(on?' sel':'')+'" data-v="'+esc(v)+'"><span class="opt-drag" aria-label="拖曳排序">☰</span><button type="button" aria-keyshortcuts="F2" class="cselect-opt'+(on?' sel':'')+'" data-v="'+esc(v)+'" aria-pressed="'+on+'">'+optionRing+'<span class="opt-txt">'+label+'</span></button>'+statusColorButton(v,value)+renameOptionButton("status",v)+deleteOptionButton("status",v)+'</div>';
 }
 const statusColorPanel=document.createElement("section");
 statusColorPanel.id="tint-panel";
@@ -12895,12 +12945,17 @@ function addInkHelp(panel, label, id, message){
 
 function openStatusColor(name,anchor){
   closeStatusColor();
-  if(!optList("status").includes(name))return;
+  const card=cardChoice?.menu.contains(anchor),staged=card&&!!anchor.closest(".choice-staged");
+  if(card&&cardChoice.composing)return;
+  if(staged?!cardChoice.added.has(name):!optList("status").includes(name))return;
   statusColorAnchor=anchor;
-  statusColorPanel.classList.toggle("table-tint",!!anchor.closest("#toptmenu"));
-  statusColorDraft={name,value:{...(statusColorFor(name,false)||{hex:"#7c3aed",alpha:15})}};
+  statusColorPanel.classList.toggle("card-tint",!!card);
+  statusColorPanel.classList.toggle("table-tint",!!card||!!anchor.closest("#toptmenu"));
+  const prior=staged?cardChoice.tints.get(name):statusColorFor(name,false);
+  statusColorDraft={name,staged,value:{...(prior||{hex:"#7c3aed",alpha:15})}};
   const value=statusColorDraft.value;
   statusColorPanel.innerHTML='<h3 id="tint-panel-title">'+esc(optionDisplayName("status",name))+' <span class="detail-caption">細部調整</span><button type="button" data-close-tint aria-label="關閉細部調整">×</button></h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><div class="tint-custom-row"><label for="tint-hex">自訂顏色</label><button type="button" class="tint-swatch" aria-label="自訂狀態底色" aria-haspopup="dialog" aria-expanded="false"></button><input id="tint-hex" class="tint-hex" aria-label="狀態底色 HEX 色號" maxlength="7" spellcheck="false" autocomplete="off"></div><label class="tint-label" for="tint-range">底色濃度 <span class="tint-percent"></span></label><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" aria-label="底色濃度"><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-text-row"><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="status-ink-help"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div></div><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" class="tint-done">完成</button></div>';
+  if(staged)statusColorPanel.querySelector(".tint-done").textContent="套用顏色";
   statusColorPanel.style.display="block";
   statusColorPanel.scrollTop=0;
   stopStatusInkAlignment=addInkHelp(statusColorPanel,statusColorPanel.querySelector(".tint-text-row .tint-label"),"status-ink-help","選黑字或白字，套用到此狀態的整列文字。");
@@ -12970,6 +13025,9 @@ function openFieldPalette(panel,trigger,original,title,applyColor,allowClear=fal
     if(!picker.validate())return;
     if(applyColor(draft)!==false)dialog.close();
   };
+  if(trigger.closest("[data-card-picker],.card-tint"))dialog.addEventListener("click",e=>{
+    if(!dialog.open)guardOrderRepeat(e);
+  });
   dialog.addEventListener("close",()=>{
     abort.abort();picker.destroy();dialog.remove();trigger.setAttribute("aria-expanded","false");
   },{once:true});
@@ -12983,7 +13041,7 @@ function closeStatusColor(restoreFocus=false){
   stopStatusInkAlignment?.();stopStatusInkAlignment=null;
   statusColorDraft=null;statusColorAnchor=null;
   statusColorPanel.style.display="none";
-  statusColorPanel.classList.remove("table-tint");
+  statusColorPanel.classList.remove("table-tint","card-tint");
   paintStatusColorRows();
   if(restoreFocus&&anchor&&anchor.isConnected)anchor.focus({preventScroll:true});
 }
@@ -12992,6 +13050,13 @@ function commitStatusColor(){
   const previous=statusColors, next={...statusColors};
   next[statusColorKey(statusColorDraft.name)]={...statusColorDraft.value};
   if(next[statusColorKey(statusColorDraft.name)].textMode==="auto")delete next[statusColorKey(statusColorDraft.name)].textMode;
+  if(statusColorDraft.staged){
+    const {name}=statusColorDraft;
+    if(cardChoice?.key!=="status"||!cardChoice.added.has(name))return;
+    cardChoice.tints.set(name,next[statusColorKey(name)]);
+    refreshCardChoice(cardChoice);
+    closeStatusColor(true);return;
+  }
   if(JSON.stringify(previous)!==JSON.stringify(next)){
     statusColors=normalizeStatusColors(next);
     if(!storeCurrentState(undefined,{statusColors})){statusColors=previous;toast("顏色設定尚未儲存，請稍後再試");return;}
@@ -13008,13 +13073,13 @@ statusColorPanel.addEventListener("focusout",e=>{
 statusColorPanel.addEventListener("click",e=>{
   e.stopPropagation();if(!statusColorDraft)return;
   const pure=e.target.closest("[data-pure]"),level=e.target.closest("[data-level]"),textMode=e.target.closest("[data-text-mode]");
-  if(e.target.closest("[data-close-tint]")){closeStatusColor(true);return;}
+  if(e.target.closest("[data-close-tint]")){if(statusColorPanel.matches(".card-tint"))guardOrderRepeat(e);closeStatusColor(true);return;}
   if(e.target.closest(".tint-swatch")){openStatusPalette();return;}
   if(pure)setStatusDraftHex(pure.dataset.pure);
   else if(level)statusColorDraft.value.alpha=Number(level.dataset.level);
   else if(textMode)statusColorDraft.value.textMode=textMode.dataset.textMode;
   else if(e.target.closest("[data-tint-clear]"))statusColorDraft.value.alpha=0;
-  else if(e.target.closest(".tint-done")){commitStatusColor();return;}
+  else if(e.target.closest(".tint-done")){const card=statusColorPanel.matches(".card-tint");commitStatusColor();if(card&&!statusColorDraft)guardOrderRepeat(e);return;}
   updateStatusColorPanel();
 });
 statusColorPanel.addEventListener("input",e=>{
@@ -13036,8 +13101,13 @@ document.addEventListener("pointerdown",e=>{
 document.addEventListener("click",e=>{
   const button=e.target.closest("[data-status-color]");if(!button)return;
   e.preventDefault();e.stopImmediatePropagation();openStatusColor(button.dataset.statusColor,button);
+  if(statusColorPanel.matches(".card-tint"))guardOrderRepeat(e);
 },true);
 document.addEventListener("keydown",e=>{
+  // Even after HEX loses focus, Escape belongs to the native palette alone.
+  if(e.key==="Escape"&&document.querySelector("#tint-palette-dialog[open]")){
+    e.stopImmediatePropagation();return;
+  }
   if(e.target.closest("#tint-palette-dialog"))return;
   if(statusColorDraft&&e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();closeStatusColor(true);}
   else if(e.target.closest("[data-status-color]")&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.stopImmediatePropagation();e.target.closest("[data-status-color]").click();}
@@ -13292,7 +13362,7 @@ if(!CSS.supports("container-type","scroll-state")){
 }
 function openForm(id){
   if(!commitOpenNeedEditors())return false;
-  closeCardChoice();formChoiceExtras={};
+  closeCardChoice();formChoiceExtras={};formChoiceTints={};
   modalBg.querySelectorAll("[data-choice-blank]").forEach(btn=>btn.removeAttribute("data-choice-blank"));
   closeNeedOrderUI();
   editingId = id || null;
@@ -13331,6 +13401,16 @@ function openForm(id){
     if(draft.optionDraft)for(const [key,values] of Object.entries(draft.optionDraft)){
       if(Object.hasOwn(RENAME_FIELDS,key)&&Array.isArray(values))formChoiceExtras[key]=asFieldVals(values);
     }
+    for(const key of ["cat","status"]){
+      const entries=draft.tintDraft?.[key];
+      if(!Array.isArray(entries))continue;
+      formChoiceTints[key]=entries.filter(pair=>{
+        if(!Array.isArray(pair)||!formChoiceExtras[key]?.includes(pair[0]))return false;
+        const value=pair[1];
+        if(key==="cat")return value===null||typeof value==="string"&&/^#[0-9a-f]{6}$/i.test(value);
+        try{normalizeStatusColors({[statusColorKey(pair[0])]:value});return !!value;}catch{return false;}
+      });
+    }
     applyFormDraft(draft.rec||draft);
     if(draft.base)formBaseRec={source:formBaseRec.source,shared:formBaseRec.shared,...draft.base,line:normalizeLineSymbols(draft.base.line)};
     toast("已還原未儲存草稿；按儲存才會套用");
@@ -13347,7 +13427,7 @@ function applyPendingMergeIfAny(){
   }
 }
 function closeForm(){
-  closeCardChoice();formChoiceExtras={};
+  closeCardChoice();formChoiceExtras={};formChoiceTints={};
   modalBg.querySelectorAll("[data-choice-blank]").forEach(btn=>btn.removeAttribute("data-choice-blank"));
   closeStatusColor();
   closeNeedOrderUI();
@@ -13523,7 +13603,7 @@ function saveFormDraft(){
   if(!modalBg.classList.contains("open"))return;
   const rec=buildFormRec();
   if(!editingId&&!formDraftHasContent(rec)){clearFormDraft();return;}
-  try{sessionStorage.setItem(FORM_DRAFT_KEY,JSON.stringify({editingId,rec,base:formBaseRec,optionDraft:formChoiceExtras}));}
+  try{sessionStorage.setItem(FORM_DRAFT_KEY,JSON.stringify({editingId,rec,base:formBaseRec,optionDraft:formChoiceExtras,tintDraft:formChoiceTints}));}
   catch(e){toast("草稿暫存失敗，請保持表單開啟並按儲存");}
 }
 
@@ -13571,16 +13651,17 @@ function commitFormIfOpen(){
 // Validate additions once more against the currently loaded settings. Persist
 // them with the customer's outer save, never on a picker click or a search.
 function planFormOptions(rec){
-  let nextCats=null,opts=null;
+  let nextCats=null,opts=null,nextColors=null;
   for(const [key,extra] of Object.entries(formChoiceExtras)){
     const field=renameFieldCode(key),selected=fieldVals(rec,field);
     const added=asFieldVals(extra).filter(v=>selected.includes(v));
     if(!added.length)continue;
     if(!added.every(v=>validateChoiceValue({key,field},v)))return null;
+    const tints=new Map(formChoiceTints[key]);
     if(key==="cat"){
       const values=added.filter(v=>!cats.some(c=>c.key===v));
       if(cats.length+values.length>200){toast("類別數量已達 200 個");return null;}
-      if(values.length)nextCats=cats.concat(values.map(key=>({key,label:"",color:"#ffffff",colorUnset:true})));
+      if(values.length)nextCats=cats.concat(values.map(name=>stagedCategory({tints},name)));
     }else{
       opts ||= DataCore.clone(customOpts);
       const set=new Set(added);
@@ -13589,21 +13670,27 @@ function planFormOptions(rec){
       const values=added.filter(v=>!known.has(v));
       if((opts[key]?.length||0)+values.length>500){toast("自訂"+FLT_NAME[field]+"已達 500 個");return null;}
       if(values.length)(opts[key] ||= []).push(...values);
+      if(key==="status")for(const name of values)if(tints.has(name)){
+        nextColors ||= {...statusColors};
+        nextColors[statusColorKey(name)]=tints.get(name);
+      }
     }
   }
-  return {nextCats,opts};
+  return {nextCats,opts,nextColors};
 }
-function persistFormChoices({nextCats,opts}){
+function persistFormChoices({nextCats,opts,nextColors}){
   if(!nextCats&&!opts)return saveItems();
-  const previous=customOpts;
+  const previous=customOpts,previousColors=statusColors;
   if(opts)customOpts=opts;
-  if(!storeCurrentState(null,null,null,null,nextCats)){customOpts=previous;return false;}
+  if(nextColors)statusColors=nextColors;
+  if(!storeCurrentState(null,null,null,null,nextCats)){customOpts=previous;statusColors=previousColors;return false;}
   // The v6 write above is authoritative. Refresh legacy mirrors only afterwards.
   if(nextCats){cats=nextCats;saveCats();window.touchCats?.();}
   if(opts)window.touchSettings();
   try{
     localStorage.setItem(STORE_KEY,JSON.stringify(items));
     if(opts)localStorage.setItem("customer_app_opts_v1",JSON.stringify(opts));
+    if(nextColors)localStorage.setItem(STATUS_COLORS_KEY,JSON.stringify(statusColors));
   }catch(e){}
   if(nextCats){renderCover();renderTabs();}
   return true;
