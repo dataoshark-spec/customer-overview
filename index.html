@@ -2496,8 +2496,27 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #replacementList > [data-category-option=""]:not(.sel){
   background:var(--blank-bg,var(--card));transition:none;-webkit-tap-highlight-color:transparent
 }
-:is(#toptmenu,#catmenu,#modalBg [data-card-picker]) > .topt-empty.sel{
-  color:var(--accent-deep);box-shadow:inset 0 0 0 2px var(--accent-deep)
+:is(#toptmenu,#catmenu,#modalBg [data-card-picker]) > .topt-empty.sel,
+#replacementList > [data-category-option=""].sel{
+  color:var(--accent-deep);box-shadow:inset 0 0 0 1px var(--accent-deep)
+}
+/* Keep the keyboard cue by the dash, away from the selected edge. */
+:is(#toptmenu,#catmenu,#modalBg [data-card-picker]) > .topt-empty.sel:focus-visible,
+#replacementList > [data-category-option=""].sel:focus-visible{
+  position:relative;outline:var(--blank-focus-outline,none);
+  &::before{
+    content:"";position:absolute;inset:0;margin:auto;width:36px;height:22px;
+    border:2px dashed var(--accent-deep);border-radius:5px;pointer-events:none
+  }
+}
+@media(forced-colors:none){
+  /* These controls already draw an inset keyboard outline. Their outer halo crosses the blank row. */
+  #modalBg [data-card-picker] > .topt-empty.sel:not([hidden]) + .choice-new[hidden] + .opt-rename-row button:focus-visible,
+  #replacementList > [data-category-option=""].sel + [role="option"]:focus-visible{box-shadow:none}
+}
+@media(forced-colors:active){
+  :is(#toptmenu,#catmenu,#modalBg [data-card-picker]) > .topt-empty.sel,
+  #replacementList > [data-category-option=""].sel{--blank-focus-outline:1px solid Highlight;outline:var(--blank-focus-outline);outline-offset:-1px}
 }
 [data-row-mouse] > :is(.topt-empty,[data-category-option=""]):hover,
 :is(.topt-empty,[data-category-option=""])[data-row-press]{--blank-bg:var(--surface-2)}
@@ -2607,7 +2626,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 [data-category-option=""]::after{content:"";height:1px;width:14px;background:currentColor}
 @media(hover:hover){[data-category-option]:not(.sel):hover{background:var(--surface-3)}}
 [data-category-option].sel{background:var(--accent-tint);color:var(--accent-deep);font-weight:600}
-[data-category-option=""].sel{box-shadow:inset 0 0 0 2px var(--accent-deep);border-radius:9px}
+[data-category-option=""].sel{border-radius:9px}
 [data-category-option]:focus-visible{outline-offset:-3px;outline:2px solid var(--accent-deep)}
 [data-category-case="5"] [data-category-tip]{font-size:13px;line-height:1.6;color:var(--ink-soft);margin-top:10px}
 [data-category-tip][data-result=clear]{color:var(--impact);font-weight:600}
@@ -4072,7 +4091,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16X";
+const APP_VERSION = "2026.12.16Y";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
