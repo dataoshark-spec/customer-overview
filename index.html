@@ -2197,7 +2197,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #tint-palette-dialog h2 {font:inherit;font-size:1rem;font-weight:650;color:var(--ink);margin:0;}
 #tint-palette-dialog .mini-palette {padding:12px 16px;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
 #tint-palette-dialog .clcp-inline-head {justify-content:flex-end;}
-#tint-palette-dialog .clcp-inline-head button:first-of-type:not(:last-child) {margin-right:auto;}
+#tint-palette-dialog,#tint-panel,#cpick,#mark-color-dialog,#columnTextDialog:has(.clcp-inline) {touch-action:pan-y pinch-zoom;overscroll-behavior-x:none;}
 #tint-palette-dialog .clcp-sv {height:116px;border-radius:13px;overflow:hidden;}
 #tint-palette-dialog .clcp-presets button {border-radius:9px;}
 #tint-palette-dialog footer {border-top:1px solid var(--line);}
@@ -4091,7 +4091,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16Y";
+const APP_VERSION = "2026.12.17A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13029,7 +13029,6 @@ function openFieldPalette(panel,trigger,original,title,applyColor,allowClear=fal
   dialog.innerHTML='<header><h2 id="tint-palette-title">自訂狀態底色</h2><button type="button" class="mini-close" aria-label="關閉調色盤">×</button></header><div class="mini-palette"></div><footer><button type="button" data-cancel>取消</button><button type="button" data-mini-apply>套用顏色</button></footer>';
   dialog.querySelector("h2").textContent=title;
   panel.append(dialog);
-  const abort=new AbortController();
   let draft=original;
   const picker=mountCustomerColorPalette(dialog.querySelector(".mini-palette"),{
     color:original,resetTo:original,onPreview(color){draft=color||original;}
@@ -13039,19 +13038,6 @@ function openFieldPalette(panel,trigger,original,title,applyColor,allowClear=fal
   head.querySelector("h3").textContent=title;
   head.querySelector("[data-clcp-reset]").textContent="回到開啟時顏色";
   dialog.querySelector(".clcp-hex").placeholder=original||"無底色";
-  if(window.EyeDropper){
-    const sample=document.createElement("button");
-    sample.type="button";sample.className="clcp-reset";sample.textContent="螢幕取色";
-    sample.onclick=async()=>{
-      try{
-        const result=await new EyeDropper().open({signal:abort.signal});
-        if(dialog.open)picker.setColor(result.sRGBHex.toUpperCase());
-      }catch(error){
-        if(dialog.open&&error.name!=="AbortError")dialog.querySelector(".clcp-error").textContent="目前無法從螢幕取色，請使用下方色盤。";
-      }
-    };
-    head.prepend(sample);
-  }
   for(const type of ["input","change","click","keydown","pointerdown"])dialog.addEventListener(type,event=>event.stopPropagation());
   dialog.addEventListener("click",event=>{
     if(event.target!==dialog)return;
@@ -13073,7 +13059,7 @@ function openFieldPalette(panel,trigger,original,title,applyColor,allowClear=fal
     if(!dialog.open)guardOrderRepeat(e);
   });
   dialog.addEventListener("close",()=>{
-    abort.abort();picker.destroy();dialog.remove();trigger.setAttribute("aria-expanded","false");
+    picker.destroy();dialog.remove();trigger.setAttribute("aria-expanded","false");
   },{once:true});
   trigger.setAttribute("aria-expanded","true");dialog.showModal();
 }
@@ -13140,6 +13126,7 @@ statusColorPanel.addEventListener("input",e=>{
   updateStatusColorPanel();
 });
 document.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="touch"&&!e.isPrimary)return;
   if(statusColorDraft&&!e.target.closest("#tint-panel,#tablePickerShade")&&!e.target.closest("[data-status-color]"))closeStatusColor();
 },true);
 document.addEventListener("click",e=>{
@@ -14900,7 +14887,7 @@ function cpPaint(fromHexInput){
 }
 function cpCommit(){ if(cpCb?.onCommit(cpHex6())!==false)cpEdited=false; }
 function cpClose(commit){ if (commit && cpEdited) cpCommit(); else cpCb?.onCancel?.(); cpick.classList.remove("show"); cpCb = null; cpAnchor = null; document.removeEventListener("pointerdown", cpOutside, true); }
-function cpOutside(e){ if (e.target.closest("#cpick") || cpAnchor?.contains(e.target)) return; cpClose(true); }
+function cpOutside(e){ if ((e.pointerType==="touch" && !e.isPrimary) || e.target.closest("#cpick") || cpAnchor?.contains(e.target)) return; cpClose(true); }
 function openColorPick(anchor, hex, cb){
   const rgb = hexToRgb(hex) || [255, 255, 255];
   const hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]); cpH = hsv[0]; cpS = hsv[1]; cpV = hsv[2];
@@ -15102,22 +15089,27 @@ catListEl.addEventListener("keydown",e=>{
   const dialogs = document.getElementsByTagName("dialog");
   const openDialog = () => Array.prototype.find.call(dialogs, dialog => dialog.open);
   const calendar = document.getElementById("calBg");
+  // One gesture belongs to the top colour editor, regardless of viewport width.
+  function isPalette(layer){
+    return layer.matches("#tint-palette-dialog,#tint-panel,#cpick,#mark-color-dialog") ||
+      (layer.id==="columnTextDialog" && !!layer.querySelector(".clcp-inline"));
+  }
   function mobilePicker(target){
     // Capture the top layer for the whole gesture, including on wide touch screens.
     if (orderDialog.open) return orderDialog;
     const compact = matchMedia("(max-width:819px)").matches;
     const calendarOpen = calendar.classList.contains("open");
-    if (!compact && !calendarOpen && !cardChoice) return null;
     const dialog = target?.closest("dialog[open]") || openDialog();
-    if (dialog) return compact ? dialog : null;
+    if (dialog) return compact || isPalette(dialog) ? dialog : null;
+    if (statusColorDraft) return statusColorPanel;
+    if (cpick.classList.contains("show")) return cpick;
+    if (!compact && !calendarOpen && !cardChoice) return null;
     if (calendarOpen) return calendar;
     if (cardChoice && modalBg.classList.contains("open") && !statusColorDraft)
       return cardChoice.menu;
     if (!compact) return null;
     if(catBg.classList.contains("open") && target?.closest("#catBg > .modal") &&
        !document.querySelector("#confirmBg.open,#dataSafetyPanel,#cpick.show,#catInkMenu:not([hidden])"))return catBg;
-    const tint = document.getElementById("tint-panel");
-    if (tint?.classList.contains("table-tint")) return tint;
     if (catmenu.classList.contains("show")) return catmenu;
     return toptmenu.classList.contains("show") ? toptmenu : null;
   }
@@ -15126,7 +15118,8 @@ catListEl.addEventListener("keydown",e=>{
     else if (layer === calendar) window.closeCal();
     else if (layer === cardChoice?.menu) closeCardChoice(true);
     else if (layer===catBg) closeCatManager();
-    else if (layer.matches("#tint-panel")) closeStatusColor(true);
+    else if (layer === cpick) cpClose(false);
+    else if (layer === statusColorPanel) closeStatusColor(true);
     else if (layer.matches("dialog")){
       const cancel = layer.querySelector("#optionRenameCancel,[data-cancel],button[value=cancel]");
       if (cancel) cancel.click();
@@ -15166,7 +15159,6 @@ catListEl.addEventListener("keydown",e=>{
       closed = true;
     }
     if (show("linkpop")){ if (typeof commitLink === "function") commitLink(); closed = true; }   // 連結面板:滑動視同「完成」
-    if (show("cpick")){ if (typeof cpClose === "function") cpClose(true); closed = true; }       // 調色盤:套用並關閉
     return closed;
   }
 
@@ -15182,6 +15174,7 @@ catListEl.addEventListener("keydown",e=>{
       // and horizontally scrollable text to the native input.
       if (target === cardChoice?.input && (cardChoice.composing ||
           target.selectionStart !== target.selectionEnd || target.scrollWidth > target.clientWidth + 1)) return;
+      if (picker === cpick && target.closest(".cp-sv,.cp-hue,.cp-lit")) return;
       if (target.closest("input:not(.visibility-choices input[type=checkbox],[data-card-query]),textarea,select,[contenteditable=true],[role=slider],.clcp-sv,.opt-drag,.cat-drag,#catBg .cat-color,[data-shape]")) return;
       const touch = e.touches[0];
       finger = touch.identifier; horizontal = false;
@@ -15210,9 +15203,9 @@ catListEl.addEventListener("keydown",e=>{
     if (!picker || finger === null) return;
     if (picker === orderDialog && orderList.querySelector(".dragging")){ finger = null; return; }
     const touch = e.touches[0];
+    if (e.touches.length !== 1 || touch.identifier !== finger){ finger = null; return; }
     const dx=Math.abs(touch.clientX-sx), dy=Math.abs(touch.clientY-sy);
-    if (e.touches.length !== 1 || touch.identifier !== finger) finger = null;
-    else if (!horizontal && dy > 12 && dy > dx) finger = null;
+    if (!horizontal && dy > 12 && dy > dx) finger = null;
     else if (dx > 12 && dx > dy*RATIO) horizontal = true;
     // A native fling on the dismissed picker can consume the next independent tap.
     if(finger !== null && horizontal && e.cancelable)e.preventDefault();
@@ -15227,10 +15220,11 @@ catListEl.addEventListener("keydown",e=>{
       layer.removeEventListener("touchmove",trackPickerMove);
       picker = null; finger = null;
       const touch = e.changedTouches[0];
+      const palette = isPalette(layer);
       if (!touch || touch.identifier !== id || e.touches.length || mobilePicker(document.elementFromPoint(sx,sy)) !== layer ||
-          layer.__lp || Date.now()-st > T_MAX) return;
+          layer.__lp || (!palette && Date.now()-st > T_MAX)) return;
       const dx = Math.abs(touch.clientX-sx), dy = Math.abs(touch.clientY-sy);
-      if (dx >= H_MIN && dx > dy*RATIO){
+      if (dx >= (palette ? 40 : H_MIN) && dx > dy*RATIO){
         if (e.cancelable) e.preventDefault();
         dismissPicker(layer);
       }
