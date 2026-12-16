@@ -1443,7 +1443,9 @@
   .fopt{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:10px;transition:transform .16s ease;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
   .fopt-main{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:5px 2px;font-size:.94rem;color:var(--ink);cursor:pointer;}
   #fltBody .fopt-main{line-height:1.5rem;}
-  #fltBody .fopt-count{line-height:inherit;}
+  #fltBody .fopt-count{line-height:inherit;text-align:right;white-space:nowrap;}
+  /* Reserve the bold width so a long name keeps exactly the same ellipsis. */
+  #fltBody .fopt-count::before{content:attr(data-measure) / "";display:block;height:0;visibility:hidden;font-weight:700}
   .fopt-main span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .fopt-count{flex:none;color:var(--ink-soft);font-size:.84em;font-variant-numeric:tabular-nums;}
   .fopt-drag{flex:none;width:22px;height:32px;display:none;place-items:center;color:var(--text-faint);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;}
@@ -2109,7 +2111,6 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 .status-menu-head:has(.picker-heading) button{flex:none}
 .status-menu-head button,#fltX,.modal-head .x,.data-dialog-head .x,.visibility-close,
 #tint-palette-dialog .mini-close,#columnTextDialog header [data-dismiss],#mark-color-dialog .mark-dialog-head .fo-close{appearance:none;box-sizing:border-box;padding:0;min-height:0;display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink-soft);cursor:pointer;font-family:"Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:26px;font-weight:500;line-height:1}
-.status-menu-head+.cselect-opt.topt-empty{background:var(--surface-2)}
 .status-color-line>.cselect-opt{justify-content:flex-start;gap:7px}
 .status-color-line>.cselect-opt>.opt-txt{flex:0 1 auto}
 #fltBody:has(>.fopt){gap:0}
@@ -2120,6 +2121,10 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #fltBody .fopt-main input[type="checkbox"]{appearance:auto;box-sizing:border-box;flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:pointer}
 #fltBody .fopt-main{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #fltBody .fopt:active{background:transparent}
+#fltBody[data-row-mouse]>.fopt:hover,#fltBody>.fopt[data-row-press]{
+  background:var(--accent-tint);border-radius:9px;--count-ink:var(--ink);--count-weight:700
+}
+#fltBody .fopt .fopt-count{color:var(--count-ink,var(--ink-soft));font-weight:var(--count-weight,400)}
 /* Align Noto Sans TC ink with the checkbox without moving the control or its hit area. */
 @media(min-resolution:1.5dppx){
   #fltBody .fopt-main>span,#fltBody .fopt-count{transform:translateY(-.3px)}
@@ -2437,7 +2442,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
   :root:not(.status-keyboard-focus) :is(#catmenu,#toptmenu) .kb{outline:none}
 }
 
-:is(#catmenu,#toptmenu).show>.topt-empty{display:flex;align-items:center;justify-content:center;width:calc(100% - 8px);margin:3px 4px 5px;padding:10px;min-height:38px;box-sizing:border-box;border:0;border-radius:8px;background:var(--surface-2);color:var(--ink-soft);text-align:center}
+:is(#catmenu,#toptmenu).show>.topt-empty{display:flex;align-items:center;justify-content:center;width:calc(100% - 8px);margin:3px 4px 5px;padding:10px;min-height:38px;box-sizing:border-box;border:0;border-radius:8px;color:var(--ink-soft);text-align:center}
 :is(#catmenu,#toptmenu)>.opt-rename-row{gap:5px;padding-inline:4px;min-height:43px}
 #catmenu .cat-dot-button{flex:none;display:grid;place-items:center;width:30px;min-height:38px;padding:0;border:0;border-radius:8px;background:transparent;cursor:pointer}
 #catmenu .cat-dot-button:hover{background:var(--surface-2)}
@@ -2470,10 +2475,16 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #modalBg .form-priority-space{visibility:hidden}
 #modalBg .pri-pin.is-set{border-color:#000;color:#000;background:#fff}
 #modalBg .cselect-opt:focus-visible .pri-pin.is-set{opacity:1}
-#modalBg .opt-menu > .topt-empty,
-:is(#toptmenu,#catmenu).show > .topt-empty:not(.sel){background:transparent}
-#modalBg .opt-menu[data-card-picker] > .topt-empty.sel,
-:is(#toptmenu,#catmenu).show > .topt-empty.sel{background:var(--accent-tint);color:var(--accent-deep)}
+/* Keep the blank row on the panel surface. Selection is independent of hover. */
+:is(#toptmenu,#catmenu,#modalBg [data-card-picker]) > .topt-empty,
+#replacementList > [data-category-option=""]:not(.sel){
+  background:var(--blank-bg,var(--card));transition:none;-webkit-tap-highlight-color:transparent
+}
+:is(#toptmenu,#catmenu,#modalBg [data-card-picker]) > .topt-empty.sel{
+  color:var(--accent-deep);box-shadow:inset 0 0 0 2px var(--accent-deep)
+}
+[data-row-mouse] > :is(.topt-empty,[data-category-option=""]):hover,
+:is(.topt-empty,[data-category-option=""])[data-row-press]{--blank-bg:var(--surface-2)}
 /* Balance the existing 6px chevron and 5px gap, without moving the arrow. */
 #modalBg .cselect-btn:has(> .cselect-txt.choice-blank)::before{content:"";flex:none;width:6px}
 #modalBg .cselect-btn > .cselect-txt.choice-blank{text-align:center;color:var(--ink-soft);font-weight:400}
@@ -2576,7 +2587,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 }
 [data-category-option] .option-ring{height:14px;width:14px}
 [data-category-option] .category-dot{flex:none;margin-left:auto;width:10px;height:10px;border-radius:50%}
-[data-category-option=""]{justify-content:center;background:var(--surface-2);color:var(--ink-soft)}
+[data-category-option=""]{justify-content:center;color:var(--ink-soft)}
 [data-category-option=""]::after{content:"";height:1px;width:14px;background:currentColor}
 @media(hover:hover){[data-category-option]:not(.sel):hover{background:var(--surface-3)}}
 [data-category-option].sel{background:var(--accent-tint);color:var(--accent-deep);font-weight:600}
@@ -2709,7 +2720,8 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 </style><style>
 #fltTitle [data-filter-kind],#fieldOrderTitle span{color:var(--ink-soft);font:inherit;font-weight:400}
 #fltBody .fopt{flex-shrink:0}
-#fltBody .fopt-unused .fopt-main span,#fltBody .fopt-unused .fopt-count,
+#fltBody .fopt-unused .fopt-count{color:var(--count-ink,var(--text-faint))}
+#fltBody .fopt-unused .fopt-main span,
 #fieldOrderList .fopt-unused .order-text,#fieldOrderList .fopt-unused small{color:var(--text-faint)}
 #fltBody .fopt-blank .fopt-main{position:relative;justify-content:center}
 #fltBody .fopt-blank input{position:absolute;left:2px}
@@ -4022,7 +4034,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16R";
+const APP_VERSION = "2026.12.16S";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8925,7 +8937,32 @@ function pickerHeading(label, record, menuId){
     (name ? ' <span class="picker-heading-name">'+esc(name)+'</span>' : '')+
     '</strong><button type="button" data-close-picker aria-label="關閉'+esc(label)+'選單">×</button></div>';
 }
+// Mouse hover follows the actual pointer. Touch feedback lasts only for this press.
+function bindRowFeedback(list){
+  list.addEventListener("pointerover",e=>{
+    if(e.isPrimary)list.toggleAttribute("data-row-mouse",e.pointerType==="mouse");
+  });
+  list.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary||e.pointerType==="mouse")return;
+    const row=e.target.closest(".fopt,.topt-empty,[data-category-option='']");
+    if(!row||row.parentElement!==list)return;
+    const press=new AbortController();
+    const options={signal:press.signal,capture:true,passive:true};
+    function release(){
+      row.removeAttribute("data-row-press");
+      press.abort();
+    }
+    row.setAttribute("data-row-press","");
+    window.addEventListener("blur",release,{signal:press.signal});
+    for(const type of ["pointerup","pointercancel","lostpointercapture","scroll","pagehide"])
+      window.addEventListener(type,release,options);
+    window.addEventListener("pointermove",move=>{
+      if(move.pointerId===e.pointerId&&Math.hypot(move.clientX-e.clientX,move.clientY-e.clientY)>8)release();
+    },options);
+  },{passive:true});
+}
 function bindChoiceHints(list){
+  if(list.matches("#fltBody,#catmenu,#toptmenu,#modalBg .opt-menu,#replacementList"))bindRowFeedback(list);
   list.classList.add("choice-scroll");
   const formAnchor=list.closest("#modalBg .cselect,#sortSel");
   const layer=document.createElement("div");
@@ -10464,6 +10501,9 @@ function restoreFilterExtras(saved){
   filterDates.blank=kinds.includes("blank");
 }
 let dateFilterEditor=null;
+function setFilterCount(el,n){
+  el.dataset.measure=el.textContent=n+" 筆";
+}
 function dateFilterPanel(body){
   // The inner calendar edits a copy. Only the outer filter may commit staged dates.
   let staged={...filterDates},draft,active,opener,month,error="",roc=true,stagedRoc=true;
@@ -10523,7 +10563,7 @@ function dateFilterPanel(body){
     }
     for(const [key,{row,cb,count}] of Object.entries(choices)){
       cb.checked=key==="dated"?includesDated(staged):staged.blank;
-      count.textContent=counts[key]+" 筆";
+      setFilterCount(count,counts[key]);
       row.classList.toggle("fopt-unused",!counts[key]);
     }
     for(const button of body.querySelectorAll("[data-range-open]")){
@@ -10723,7 +10763,7 @@ function addFilterSearch(field,body,container,options=null){
     const name=wrap.querySelector("span"),cb=wrap.querySelector("input");
     name.textContent=label;
     if(!blank&&!notes)name.title=label;
-    wrap.querySelector("small").textContent=count+" 筆";
+    setFilterCount(wrap.querySelector("small"),count);
     cb.value=value;
     if(blank)cb.setAttribute("aria-label","空白");
     cb.addEventListener("change",()=>{
