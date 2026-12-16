@@ -2490,7 +2490,8 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 
 /* Search and actions belong to the card dropdown, not the customer save. */
 #modalBg .opt-menu[data-card-picker]{
-  padding-top:0;box-sizing:border-box;width:min(312px,calc(100vw - 30px));min-width:0;max-width:calc(100vw - 30px);
+  padding-top:0;box-sizing:border-box;min-width:0;max-width:var(--picker-limit,calc(100vw - 12px));
+  width:max(min(312px,calc(100vw - 30px)),var(--picker-width,0px));
   scroll-padding-block:60px 64px;overflow-anchor:none;overscroll-behavior:contain
 }
 #modalBg .card-search{position:sticky;top:0;z-index:3;margin:0 -6px;padding:9px 12px;background:var(--card);border-bottom:1px solid var(--line)}
@@ -2572,7 +2573,10 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 @media(max-height:245px){dialog[data-category-case][open]{display:block;overflow:auto}}
 #modalBg [data-card-picker] .choice-new p:empty{display:none}
 #modalBg [data-card-picker] .opt-rename-row mark{border-radius:3px;color:inherit;background:color-mix(in srgb,#eeb425 36%,transparent)}
-#modalBg [data-card-picker] .choice-staged .opt-txt{min-width:0;overflow-wrap:anywhere;flex:1}
+#modalBg [data-card-picker] .choice-staged .opt-txt{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#modalBg [data-card-picker].measure-options>.opt-rename-row{width:max-content}
+#modalBg [data-card-picker].measure-options .opt-rename-row>.cselect-opt{width:max-content;flex:none}
+#modalBg [data-card-picker].measure-options .cselect-opt>:is(.opt-txt,.nm){font-weight:700;flex:none}
 #modalBg [data-card-picker] button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #modalBg [data-card-picker] button:focus:not(:focus-visible){outline:none}
 #modalBg [data-card-picker].compact .card-search{padding-block:4px}
@@ -3990,7 +3994,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16J";
+const APP_VERSION = "2026.12.16K";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11842,6 +11846,7 @@ function drawCardChoice(d){
   d.clear=menu.querySelector("[data-card-clear]");
   d.novel=menu.querySelector(".choice-new");
   d.rows=new Map();
+  d.measureOptions=true;
   for(const el of menu.querySelectorAll(".opt-rename-row>.cselect-opt")){
     const v=el.dataset.key??el.dataset.v;
     el.dataset.cardValue=v;
@@ -11874,7 +11879,10 @@ function addCardRow(d,v){
   row.append(el);
   appendDraftActions(row,v);
   d.novel.after(row);
-  d.rows.set(v,{el,row,name:v,text:el.querySelector(".opt-txt")});
+  const text=el.querySelector(".opt-txt");
+  text.textContent=v;
+  d.rows.set(v,{el,row,name:v,text});
+  d.measureOptions=true;
 }
 // A staged option belongs to this picker until 選擇, and to the form until 儲存.
 // It has no global identity. Never call the shared option manager for it.
@@ -12005,8 +12013,25 @@ function editChoiceDraft(d,button,opening){
   dialog.addEventListener("cancel",e=>{e.preventDefault();if(!composing)finish();});
   document.body.append(dialog);dialog.showModal();
 }
+// Measure full rows in one layout pass before filtering. The ring, priority
+// marker, swatch and management controls differ across fields and draft rows.
+function measureCardChoice(d){
+  const menu=d.menu;
+  menu.classList.add("measure-options");
+  const css=getComputedStyle(menu);
+  const edges=menu.offsetWidth-menu.clientWidth+parseFloat(css.paddingLeft)+parseFloat(css.paddingRight);
+  let widest=0;
+  for(const {row} of d.rows.values())widest=Math.max(widest,row.getBoundingClientRect().width);
+  menu.classList.remove("measure-options");
+  // Grow for new names, but never shrink while this picker is open.
+  d.width=Math.max(d.width||0,Math.ceil(widest+edges)+8);
+  menu.style.setProperty("--picker-width",d.width+"px");
+  d.measureOptions=false;
+}
 function refreshCardChoice(d){
   const {menu,values,key,multi}=d;
+  const fit=d.measureOptions;
+  if(fit)measureCardChoice(d);
   const query=d.query,needle=query.toLowerCase(),selected=new Set(values);
   menu.classList.toggle("has-query",!!needle);
   d.clear.hidden=!d.input.value;
@@ -12053,6 +12078,7 @@ function refreshCardChoice(d){
   }else hint.replaceChildren();
   d.single=query?(exact||query):values[0]||"";
   d.save.disabled=d.composing||(!multi&&!query&&!d.input.value.trim()&&!d.cleared)||(novel&&(multi?!matches:!!matches));
+  if(fit)sizeFormOptionMenu(d.sel);
 }
 function chooseCardValue(d,button,e){
   if(d.composing||d.menu.__lp){d.menu.__lp=false;return;}
@@ -12108,7 +12134,7 @@ function bindCardChoice(sel,btn,menu,key,multi,get,set){
     menu.style.removeProperty("height");
     sel.classList.add("open");btn.setAttribute("aria-expanded","true");
     drawCardChoice(d);
-    sizeFormOptionMenu(sel);menu.scrollTop=0;
+    menu.scrollTop=0;
     menu.style.height=menu.scrollHeight+menu.offsetHeight-menu.clientHeight+"px";
     if(matchMedia("(pointer:fine)").matches){
       d.input.focus({preventScroll:true});
@@ -12780,13 +12806,7 @@ function sizeFormOptionMenu(sel){
   const left=Math.max(body.left+scroller.clientLeft,viewport?.offsetLeft ?? 0)+gap;
   const right=Math.min(body.left+scroller.clientLeft+scroller.clientWidth,viewport ? viewport.offsetLeft+viewport.width : innerWidth)-gap;
   menu.style.removeProperty("translate");
-  menu.style.removeProperty("width");
-  menu.style.removeProperty("min-width");
-  const limit=Math.max(0,right-left);
-  if(menu.offsetWidth>limit){
-    menu.style.minWidth="0";
-    menu.style.width=limit+"px";
-  }
+  menu.style.setProperty("--picker-limit",Math.max(0,right-left)+"px");
   const rect=menu.getBoundingClientRect();
   const shift=Math.max(left,Math.min(rect.left,right-rect.width))-rect.left;
   if(shift) menu.style.translate=shift+"px 0";
@@ -12825,7 +12845,7 @@ function makeOptSel(key, emptyLabel, multi){
         txt = document.getElementById(key+"Txt"), menu = document.getElementById(key+"Menu");
   let vals = [];   // multi:字串陣列;單選也用長度 0/1 的陣列簡化
   function renderMenu(){
-    if(cardChoice?.menu===menu){drawCardChoice(cardChoice);sizeFormOptionMenu(sel);}
+    if(cardChoice?.menu===menu)drawCardChoice(cardChoice);
   }
   function show(){
     const p = vals[0] || "";
