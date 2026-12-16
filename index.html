@@ -2470,7 +2470,13 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 #modalBg .form-priority-space{visibility:hidden}
 #modalBg .pri-pin.is-set{border-color:#000;color:#000;background:#fff}
 #modalBg .cselect-opt:focus-visible .pri-pin.is-set{opacity:1}
-#modalBg .opt-menu > .topt-empty{background:transparent}
+#modalBg .opt-menu > .topt-empty,
+:is(#toptmenu,#catmenu).show > .topt-empty:not(.sel){background:transparent}
+#modalBg .opt-menu[data-card-picker] > .topt-empty.sel,
+:is(#toptmenu,#catmenu).show > .topt-empty.sel{background:var(--accent-tint);color:var(--accent-deep)}
+/* Balance the existing 6px chevron and 5px gap, without moving the arrow. */
+#modalBg .cselect-btn:has(> .cselect-txt.choice-blank)::before{content:"";flex:none;width:6px}
+#modalBg .cselect-btn > .cselect-txt.choice-blank{text-align:center;color:var(--ink-soft);font-weight:400}
 #modalBg .opt-menu > .topt-empty:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #modalBg .cselect > .choice-hints{position:absolute}
 #modalBg .cselect:not(.open) > .choice-hints{display:none}
@@ -4015,7 +4021,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.16P";
+const APP_VERSION = "2026.12.16Q";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -9008,10 +9014,37 @@ function categoryChoiceRow(c,cur){
 }
 // Only the table uses a staged selection. Card forms have their own draft.
 let tableChoice=null;
+// This marker belongs to the current field control, never to a customer record.
+// A search string or an untouched empty field is not an explicit pick.
+function markChoiceBlank(d,blank){
+  (d.trigger||d.btn).toggleAttribute("data-choice-blank",blank);
+}
+function blankChoiceSelected(d){
+  return !d.values.length && (d.picked!==undefined || (d.trigger||d.btn).hasAttribute("data-choice-blank"));
+}
+function paintTableChoice(d,item){
+  if(d.field==="cat")paintCatTrigger(d.trigger,item);
+  else paintOptTrigger(d.trigger,item,d.field);
+}
+function restoreTableChoice(d){
+  if(!d?.preview || !d.trigger.isConnected)return;
+  const item=tFindItem(d.trigger);
+  if(item?.id===d.id)paintTableChoice(d,item);
+}
+function previewChoice(d,button){
+  // Reuse only the label renderers. Persistence, row tint and form getters
+  // continue to see the accepted values until Save / Select succeeds.
+  d.preview=true;
+  if(d.trigger)paintTableChoice(d,{[d.field]:packFieldVals(d.values)});
+  else d.paint(d.values,!d.values.length,d.added);
+  if(button && document.activeElement===d.input)button.focus({preventScroll:true});
+}
 function startTableChoice(panel,trigger,field,key){
   const it=tFindItem(trigger);
   if(!it)return false;
   const values=fieldVals(it,field);
+  restoreTableChoice(tableChoice);
+  if(values.length)trigger.removeAttribute("data-choice-blank");
   tableChoice={panel,trigger,id:it.id,key,field,label:FLT_NAME[field],multi:!!MULTI_OPT_FIELDS[field],
     original:values,values:values.slice(),added:new Set(),query:"",composing:false};
   panel.style.removeProperty("--choice-height");
@@ -9039,6 +9072,7 @@ function sizeTableChoice(panel){
 }
 function endTableChoice(panel){
   if(tableChoice?.panel!==panel)return;
+  restoreTableChoice(tableChoice);
   const dialog=tableChoice.dialog;
   if(tableChoice.refreshOrder)queueMicrotask(()=>{if(!tableChoice)applyFilter();});
   tableChoice=null;
@@ -9114,6 +9148,7 @@ function drawTableChoice(it){
     d.input.value=d.multi?"":v;
     d.query="";
     refreshTableChoice(d);
+    previewChoice(d);
     panel.scrollTop=0;
     d.rows.get(v).btn.focus({preventScroll:true});
   });
@@ -9164,7 +9199,7 @@ function refreshTableChoice(d){
       }
     }
   }
-  d.empty.setAttribute("aria-pressed",String(!values.length));
+  d.empty.setAttribute("aria-pressed",String(blankChoiceSelected(d)));
   d.empty.classList.toggle("sel",d.empty.getAttribute("aria-pressed")==="true");
   const novel=!!query&&!exact;
   d.newBox.hidden=!novel;
@@ -9200,6 +9235,12 @@ function pickTableChoice(e){
     d.panel.scrollTop=0;
   }
   refreshTableChoice(d);
+  if(!d.original.length&&!v){
+    markChoiceBlank(d,true);
+    dismissTablePicker();
+    return;
+  }
+  previewChoice(d,btn);
   // Only a first, explicit pick of an existing option in a previously empty cell commits.
   // Clearing an existing cell in this draft must never change its confirmation rule.
   if(!d.original.length && v && !d.added.has(v) && d.values.length===1 && d.values[0]===v){
@@ -9253,6 +9294,8 @@ function saveTableChoice(d){
     return;
   }
   clearStatusFailureToast();
+  d.preview=false;
+  markChoiceBlank(d,!values.length);
   item[field]=edit.value;
   item.updatedAt=edit.updatedAt;
   if(field==="pType"||field==="pNum")item.parking=fmtParking(fieldPrimary(item,"pType"),fieldPrimary(item,"pNum"));
@@ -11974,6 +12017,7 @@ function closeCardChoice(restore=false){
   const d=cardChoice;
   if(!d)return;
   cardChoice=null;
+  if(d.preview)d.paint(asFieldVals(d.get()));
   if(d.refreshOrder)queueMicrotask(()=>{if(!cardChoice)applyFilter();});
   if(d.dialog){d.dialog.close();d.dialog.remove();d.dialog=null;}
   d.sel.classList.remove("open");
@@ -12158,6 +12202,7 @@ function editChoiceDraft(d,button,opening){
     d.input.value=d.multi||(table&&selected&&!rename)?"":d.rows.get(d.values[0])?.name||"";
     finish();
     if(table)refreshTableChoice(d);else refreshCardChoice(d);
+    if(selected)previewChoice(d);
     (focusRow?.btn||focusRow?.el||d.empty).focus({preventScroll:true});
   }
   if(input){
@@ -12230,8 +12275,9 @@ function refreshCardChoice(d){
         pin.outerHTML=optionPriorityPin(on,pri,true);
     }
   }
-  d.empty.classList.toggle("sel",!values.length);
-  d.empty.setAttribute(key==="cat"?"aria-selected":"aria-pressed",String(!values.length));
+  const blank=blankChoiceSelected(d);
+  d.empty.classList.toggle("sel",blank);
+  d.empty.setAttribute(key==="cat"?"aria-selected":"aria-pressed",String(blank));
   const novel=!!query&&!exact;
   d.novel.hidden=!novel;
   const add=d.novel.querySelector("button"),hint=d.novel.querySelector("p");
@@ -12259,6 +12305,13 @@ function chooseCardValue(d,button,e){
   }));
   if(!v||!d.multi){d.input.value=v?d.rows.get(v).name:"";d.query="";d.menu.scrollTop=0;}
   refreshCardChoice(d);
+  if(!d.original.length&&!v){
+    closeCardChoice(true);
+    markChoiceBlank(d,true);
+    d.paint([]);
+    return;
+  }
+  previewChoice(d,button);
   if(!d.original.length&&v&&!d.added.has(v)&&d.values.length===1&&d.values[0]===v)applyCardChoice(d);
 }
 function chooseNewCardValue(d){
@@ -12269,23 +12322,26 @@ function chooseNewCardValue(d){
   else if(!d.values.includes(v))d.values.push(v);
   d.picked=v;d.cleared=false;d.query="";
   d.input.value=d.multi?"":v;
-  refreshCardChoice(d);d.menu.scrollTop=0;
+  refreshCardChoice(d);previewChoice(d);d.menu.scrollTop=0;
   d.rows.get(v).el.focus({preventScroll:true});
 }
 function applyCardChoice(d){
   if(d!==cardChoice||d.composing||d.save.disabled)return;
   const vals=d.multi?d.values:asFieldVals(d.single);
+  if(DataCore.equal(vals,d.original)){closeCardChoice(true);return;}
   if(vals.length>500){toast("每位客戶最多選擇 500 個"+d.label);return;}
   const extra=vals.filter(v=>d.added.has(v)||(!d.multi&&d.query&&!d.rows.has(v)&&!d.original.includes(v)));
   if(!extra.every(v=>validateChoiceValue(d,v)))return;
   if(d.key==="cat"&&cats.length+extra.length>200){toast("類別數量已達 200 個");return;}
   if(extra.length)formChoiceExtras[d.key]=extra;
   else delete formChoiceExtras[d.key];
+  d.preview=false;
   closeCardChoice(true);
+  markChoiceBlank(d,!vals.length);
   d.set(packFieldVals(vals));
   saveFormDraft();
 }
-function bindCardChoice(sel,btn,menu,key,multi,get,set){
+function bindCardChoice(sel,btn,menu,key,multi,get,set,paint){
   const field=renameFieldCode(key),label=({cat:"需求類型",area:"需求區域",rooms:"需求房數",ptype:"車位類型",pnum:"車位數"})[key]||FLT_NAME[field];
   menu.dataset.cardPicker=key;
   btn.setAttribute("aria-expanded","false");
@@ -12296,7 +12352,7 @@ function bindCardChoice(sel,btn,menu,key,multi,get,set){
     if(was)return;
     const original=asFieldVals(get());
     const added=new Set((formChoiceExtras[key]||[]).filter(v=>original.includes(v)));
-    const d=cardChoice={sel,btn,menu,key,multi,field,label,original,values:original.slice(),set,added,query:"",composing:false};
+    const d=cardChoice={sel,btn,menu,key,multi,field,label,original,values:original.slice(),get,set,paint,added,query:"",composing:false};
     menu.__lp=false;menu.classList.remove("opt-editing");
     menu.style.removeProperty("height");
     sel.classList.add("open");btn.setAttribute("aria-expanded","true");
@@ -12377,14 +12433,15 @@ document.addEventListener("click",e=>{
   if(cardChoice&&!eventWithin(e,cardChoice.sel)&&!e.target.closest("#tint-panel,#tint-palette-dialog"))closeCardChoice();
 });
 let formCats=[];
-bindCardChoice(catSel,catSelBtn,catSelMenu,"cat",true,()=>formCats,setFormCat);
-function showFormCat(){
+bindCardChoice(catSel,catSelBtn,catSelMenu,"cat",true,()=>formCats,setFormCat,paintFormCat);
+function paintFormCat(formCats,blank=!formCats.length&&catSelBtn.hasAttribute("data-choice-blank")){
   const p = formCats[0] || "";
   if (formCats.length){
     catSelTxt.innerHTML = formCats.length > 1
       ? `<span class="multi-wrap"><span class="multi-pri">${esc(optionDisplayName("cat",p))}</span><span class="multi-dot" aria-hidden="true"></span></span>`
       : esc(optionDisplayName("cat",p));
-  } else catSelTxt.textContent = "選擇類別";
+  } else catSelTxt.textContent = blank?"—":"選擇類別";
+  catSelTxt.classList.toggle("choice-blank",blank);
   catSelTxt.classList.toggle("ph", !formCats.length);
   catSelBtn.classList.toggle("is-multi", formCats.length > 1);
   if (formCats.length > 1){ catSelBtn.setAttribute("data-multifield","cat"); catSelBtn.setAttribute("data-multivals", formCats.join("\u001f")); }
@@ -12392,7 +12449,7 @@ function showFormCat(){
 }
 function setFormCat(keyOrArr){
   formCats = asFieldVals(keyOrArr);
-  showFormCat();
+  paintFormCat(formCats);
   renderCatOptions();
 }
 // ---- 建檔日:自製日曆選擇(民國年顯示 + 西元/民國轉換) ----
@@ -13014,9 +13071,10 @@ function makeOptSel(key, emptyLabel, multi){
   function renderMenu(){
     if(cardChoice?.menu===menu)drawCardChoice(cardChoice);
   }
-  function show(){
+  function paint(vals,blank=!vals.length&&btn.hasAttribute("data-choice-blank"),added){
     const p = vals[0] || "";
-    const orphan = p && !formChoiceExtras[key]?.includes(p) && isOptOrphan(key, p);
+    txt.classList.toggle("choice-blank",blank);
+    const orphan = p && !added?.has(p) && !formChoiceExtras[key]?.includes(p) && isOptOrphan(key, p);
     if (vals.length){
       txt.innerHTML = vals.length > 1
         ? `<span class="multi-wrap"><span class="multi-pri${orphan?" opt-orphan":""}">${esc(optionDisplayName(key,p))}</span><span class="multi-dot" aria-hidden="true"></span></span>`
@@ -13024,14 +13082,14 @@ function makeOptSel(key, emptyLabel, multi){
       txt.classList.remove("ph");
       if (orphan) txt.title = "已從下拉選單移除（資料仍保留）";
       else txt.removeAttribute("title");
-    } else { txt.textContent = emptyLabel; txt.classList.add("ph"); txt.removeAttribute("title"); }
+    } else { txt.textContent = blank?"—":emptyLabel; txt.classList.add("ph"); txt.removeAttribute("title"); }
     btn.classList.toggle("is-multi", multi && vals.length > 1);
     if (multi && vals.length > 1){ btn.setAttribute("data-multifield", key); btn.setAttribute("data-multivals", vals.join("\u001f")); btn.setAttribute("data-optkey", key); }
     else { btn.removeAttribute("data-multifield"); btn.removeAttribute("data-multivals"); btn.removeAttribute("data-optkey"); }
   }
-  function set(v){ vals = asFieldVals(v); if (!multi && vals.length > 1) vals = [vals[0]]; show(); }
+  function set(v){ vals = asFieldVals(v); if (!multi && vals.length > 1) vals = [vals[0]]; paint(vals); }
   function get(){return packFieldVals(vals);}
-  bindCardChoice(sel,btn,menu,key,multi,get,set);
+  bindCardChoice(sel,btn,menu,key,multi,get,set,paint);
   set("");
   return { get, set };
 }
@@ -13138,6 +13196,7 @@ if(!CSS.supports("container-type","scroll-state")){
 function openForm(id){
   if(!commitOpenNeedEditors())return false;
   closeCardChoice();formChoiceExtras={};
+  modalBg.querySelectorAll("[data-choice-blank]").forEach(btn=>btn.removeAttribute("data-choice-blank"));
   closeNeedOrderUI();
   editingId = id || null;
   const d = id ? items.find(x => x.id === id) : null;
@@ -13192,6 +13251,7 @@ function applyPendingMergeIfAny(){
 }
 function closeForm(){
   closeCardChoice();formChoiceExtras={};
+  modalBg.querySelectorAll("[data-choice-blank]").forEach(btn=>btn.removeAttribute("data-choice-blank"));
   closeStatusColor();
   closeNeedOrderUI();
   clearFormDraft();
