@@ -573,8 +573,8 @@
 
   .tabs-row{display:flex;align-items:center;gap:8px;padding:12px 18px 0;}
   .tabs{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 2px;margin:-4px -2px;}   /* 給焦點外光一點空間,避免被裁 */
-  .tabs.mouse-dragging,.tabs.mouse-dragging .tab{cursor:grabbing;}
-  @media(any-pointer:fine){#app:not(.table-mode) .tabs{user-select:none;}}
+  .tabs-row.mouse-dragging,.tabs-row.mouse-dragging .tab{cursor:grabbing;}
+  @media(any-pointer:fine){.tabs-row{user-select:none;}}
   .tabs::-webkit-scrollbar{display:none;}
   .cat-manage{flex:none;width:38px;height:38px;border-radius:10px;border:1px dashed var(--border-2);background:var(--card);
     color:var(--ink-soft);padding:0;cursor:pointer;display:grid;place-items:center;
@@ -4193,7 +4193,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.17G";
+const APP_VERSION = "2026.12.17H";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11812,43 +11812,59 @@ document.getElementById("cats").addEventListener("click", e => {
 });
 document.getElementById("allBtn").addEventListener("click", () => { viewMode = "card"; saveViewMode(); openList(""); });
 document.getElementById("coverSearch").addEventListener("click", function(){ viewMode = "card"; saveViewMode(); openList(""); searchEl.focus(); });
-// Start on a button too. Capture only after movement distinguishes a drag from a click.
+// Desktop cards pin "全部" beside the strip. Allow dragging from it and the gaps too.
 function bindCategoryDragging(strip){
+  const row=strip.parentElement;
   let drag=null, suppressClick=false;
-  strip.addEventListener("pointerdown",event=>{
+  row.addEventListener("pointerdown",event=>{
+    if(drag && event.pointerType==="mouse")end();
     suppressClick=false;
-    if(viewMode!=="card" || !categoryMouse.matches || event.pointerType!=="mouse" || event.button!==0 ||
-       strip.scrollWidth<=strip.clientWidth || drag)return;
+    if(event.pointerType!=="mouse" || event.button!==0 || event.target.closest("#catManage"))return;
     drag={id:event.pointerId,x:event.clientX,left:strip.scrollLeft};
-    window.addEventListener("pointermove",move);
-    window.addEventListener("pointerup",end);
-    window.addEventListener("pointercancel",end);
+    window.addEventListener("pointermove",move,true);
+    window.addEventListener("pointerup",end,true);
+    window.addEventListener("pointercancel",end,true);
     window.addEventListener("blur",end);
+    window.addEventListener("pagehide",end);
+    document.addEventListener("visibilitychange",onVisibility);
   });
+  function onVisibility(){if(document.hidden)end();}
   function move(event){
     if(event.pointerId!==drag.id)return;
-    if(!(event.buttons&1)){end(event);return;}
+    if(!(event.buttons&1)){end();return;}
     const dx=event.clientX-drag.x;
     if(!suppressClick){
       if(Math.abs(dx)<5)return;
-      strip.setPointerCapture(event.pointerId);
-      strip.classList.add("mouse-dragging");
       suppressClick=true;
+      // Capture only after the threshold so a normal click retains its button target.
+      row.setPointerCapture(event.pointerId);
+      row.classList.add("mouse-dragging");
     }
     strip.scrollLeft=drag.left-dx;
   }
   function end(event){
-    if(!drag || (event.pointerId!=null && event.pointerId!==drag.id))return;
+    if(!drag || (event?.pointerId!=null && event.pointerId!==drag.id))return;
+    const {id,x,left}=drag;
     drag=null;
-    strip.classList.remove("mouse-dragging");
-    window.removeEventListener("pointermove",move);
-    window.removeEventListener("pointerup",end);
-    window.removeEventListener("pointercancel",end);
+    if(event?.type==="pointerup"){
+      const dx=event.clientX-x;
+      if(suppressClick || Math.abs(dx)>=5){
+        suppressClick=true;
+        strip.scrollLeft=left-dx;
+      }
+    }else suppressClick=true;
+    row.classList.remove("mouse-dragging");
+    if(row.hasPointerCapture(id))row.releasePointerCapture(id);
+    window.removeEventListener("pointermove",move,true);
+    window.removeEventListener("pointerup",end,true);
+    window.removeEventListener("pointercancel",end,true);
     window.removeEventListener("blur",end);
+    window.removeEventListener("pagehide",end);
+    document.removeEventListener("visibilitychange",onVisibility);
   }
-  strip.addEventListener("lostpointercapture",end);
-  strip.addEventListener("click",event=>{
-    if(suppressClick && event.detail){
+  row.addEventListener("lostpointercapture",end);
+  row.addEventListener("click",event=>{
+    if(suppressClick && event.detail && event.pointerType!=="touch"){
       suppressClick=false;
       event.preventDefault();
       event.stopImmediatePropagation();
