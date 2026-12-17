@@ -3827,6 +3827,17 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
       for(const c of Object.values(fs))for(const v of c.choices)observed=Math.max(observed,v.at);
     return Math.max(at,observed+1);
   }
+  // The caller has verified that only this customer changed. Keep the same
+  // field clocks, including the timestamp floor from every other register.
+  function captureCustomer(state,row,previous,actor){
+    const id=row.id;
+    const scope={...state,records:previous?{[id]:state.records[id]}:{},prefs:{}};
+    const update=capture(scope,{items:[row]},actor,nextEditTime(state,Date.now()),null,
+      {items:previous?[previous]:[]});
+    const merged=merge(scope,update);
+    validateState(merged);
+    return merged.records[id];
+  }
   function captureMark(state,id,value,actor,at){
     const row=normalizeLegacy({...state,records:{[id]:state.records[id]},prefs:{}}).records[id];
     at=nextEditTime(state,at);
@@ -3957,7 +3968,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
     return s;
   }
   const newId=()=>globalThis.crypto?.randomUUID?.() || ("id-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));
-  return {newId,clone,flat,stable,equal,needsSourceCheckpoint,preferenceEqual,needOrder,normalizeBackup,record,categories,settings,empty,fromView,fromLegacy,merge,project,capture,captureMark,captureNeedOrder,captureSort,capturePreference,autoLatest,conflicts,resolve,restore,importMerge,validateState,epochCmp,optionAliasKey};
+  return {newId,clone,flat,stable,equal,needsSourceCheckpoint,preferenceEqual,needOrder,normalizeBackup,record,categories,settings,empty,fromView,fromLegacy,merge,project,capture,captureCustomer,captureMark,captureNeedOrder,captureSort,capturePreference,autoLatest,conflicts,resolve,restore,importMerge,validateState,epochCmp,optionAliasKey};
 });
 
 </script>
@@ -4134,7 +4145,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.17E";
+const APP_VERSION = "2026.12.17F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5137,10 +5148,11 @@ function trowHTML(d, fields = visibleTableFields()){
 // Compare complete rendering inputs. If an editor or another feature touched
 // the rendered contents, rebuild normally even when the saved values match.
 function viewMarkupCache(host){
-  let previous=null;
+  let previous=null,edited=null;
   const invalidate=changes=>{
     if(changes.some(m=>{
       if(m.target===host && m.type==="attributes")return false;
+      if(edited?.cell.contains(m.target))return false;
       // The temporary reveal hint does not change cell content or its column.
       if(m.attributeName==="data-discreet-revealed")return false;
       if(m.attributeName==="data-row-ready" && m.target.tagName==="TR")return false;
@@ -5150,16 +5162,20 @@ function viewMarkupCache(host){
       if(m.type==="childList" && [...m.addedNodes,...m.removedNodes].every(n=>n.id==="mark-outside"))return false;
       return true;
     })){
-      previous=null;
+      previous=edited=null;
       observer.disconnect();
     }
   };
   const observer=new MutationObserver(invalidate);
   return {
-    matches(markup){invalidate(observer.takeRecords());return previous===markup;},
-    intact(){invalidate(observer.takeRecords());return previous!==null;},
+    matches(markup){invalidate(observer.takeRecords());return !edited && previous===markup;},
+    intact(){invalidate(observer.takeRecords());return !edited && previous!==null;},
+    watchAdded(cell,row){
+      if(this.intact())edited={cell,original:{...row}};
+    },
+    added(){invalidate(observer.takeRecords());return edited;},
     remember(markup){
-      observer.disconnect();previous=markup;
+      observer.disconnect();previous=markup;edited=null;
       if(markup!==null)observer.observe(host,{subtree:true,childList:true,characterData:true,attributes:true});
     }
   };
@@ -5174,7 +5190,7 @@ function tableModeSignature(list,fields){
 }
 // A pure mode toggle keeps the scroller, data rows, and option labels alive.
 // Changed records, an open detail, or a temporary editor use the full rendering path.
-function changeTableControls(list,fields,signature){
+function changeTableControls(list,fields,signature,adding=false){
   const tbody=tableWrap.querySelector(".tbody-wrap tbody");
   if(renderedModeSignature!==signature || !list.length || tbody?.rows.length!==list.length ||
      openNeedId || tableWrap.querySelector('tr.needexp,[data-quick-edit],[contenteditable=true]'))return false;
@@ -5216,7 +5232,7 @@ function changeTableControls(list,fields,signature){
       row.append(cell);
     }else row.lastElementChild.remove();
   }
-  syncTableChrome();
+  if(!adding)syncTableChrome();
   tableMarkupCache.remember(Symbol());
   return true;
 }
@@ -5238,19 +5254,31 @@ function reconcileVisibleRows(host,rows,list,html){
   // A simultaneous change in sort order is not a simple subset.
   while(before){const next=before.nextElementSibling;before.remove();before=next;}
 }
-function updateVisibleTable(list,fields,head,cols){
-  if(!list.length || !renderedModeSignature || openNeedId || tselMode || !tableMarkupCache.intact())return false;
+function updateVisibleTable(list,fields,head,cols,adding){
+  const edited=adding && tableMarkupCache.added();
+  if(!list.length || !renderedModeSignature || openNeedId || tselMode || (!edited && !tableMarkupCache.intact()))return false;
   const scroll=tableWrap.querySelector(".tbody-wrap"), body=scroll?.querySelector("tbody");
-  if(!body || scroll.querySelector('tr.needexp,[data-quick-edit],[contenteditable=true]') ||
-     body.closest("table").classList.contains("ro")===editMode)return false;
+  if(!body || scroll.querySelector('tr.needexp,[data-quick-edit],[contenteditable=true]'))return false;
   const header=scroll.querySelector("thead tr");
   const oldFields=Array.from(header.querySelectorAll("th[data-field]"),th=>th.dataset.field);
   const rows=Array.from(body.rows), prior=recordsForRows(rows);
+  // A second Add may follow a name edit. Recheck the original render inputs
+  // and replace that entire row from committed data, never a live editor.
+  const replaceRow=edited && edited.cell.closest("tr");
+  if(edited){
+    const index=rows.indexOf(replaceRow);
+    if(index<0 || prior[index]?.id!==edited.original.id || edited.cell.hasAttribute("aria-invalid"))return false;
+    prior[index]=edited.original;
+  }
   if(!rows.length || prior.some(d=>!d) || renderedModeSignature!==tableModeSignature(prior,oldFields))return false;
   const sameColumns=fields.join()===oldFields.join();
+  if(body.closest("table").classList.contains("ro")===editMode){
+    if(!adding || edited || !sameColumns || !editMode || !changeTableControls(prior,fields,renderedModeSignature,true))return false;
+  }
   if(!sameColumns && (rows.length!==list.length || prior.some((d,i)=>d!==list[i])))return false;
   tableMarkupCache.remember(null);
   if(sameColumns){
+    if(replaceRow)replaceRow.remove();
     reconcileVisibleRows(body,rows,list,d=>trowHTML(d,fields));
     if(editMode)for(const btn of body.querySelectorAll('button[data-act="del"]'))
       btn.addEventListener("touchmove",preventHeldDeleteScroll,{passive:false});
@@ -5278,7 +5306,7 @@ function updateVisibleTable(list,fields,head,cols){
   }
   return true;
 }
-function renderTable(list,reuseView=false,modeChange=false,visibilityChange=false,checkboxChange=false){
+function renderTable(list,reuseView=false,modeChange=false,visibilityChange=false,checkboxChange=false,adding=false){
   if(!commitOpenNeedEditors())return false;
   closeNeedOrderUI();
   const fields = visibleTableFields();
@@ -5306,9 +5334,10 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
   // The selection, hint, edit state and empty message are not part of the record data.
   const contentKey=signature===null||openNeedId||tselMode?null:
     JSON.stringify([signature,cols,head,editMode,items.length===0,[...historyHighlightIds]]);
-  const patched=(visibilityChange||checkboxChange) && signature!==null && updateVisibleTable(list,fields,head,cols);
+  const patched=(visibilityChange||checkboxChange||adding) && signature!==null && updateVisibleTable(list,fields,head,cols,adding);
   renderedModeSignature=signature;
   if(patched){
+    if(adding)syncTableChrome();
     if(checkboxChange){
       for(const btn of tableWrap.querySelectorAll(".th-flt[data-flt]"))
         btn.classList.toggle("on",colFilterOn(btn.dataset.flt));
@@ -5549,7 +5578,8 @@ function tCommitCell(cell){                       // 回傳 true=值有變更(�
     if (field === "pType"){ it.parking = fmtParking(val, it.pNum); }
     else if (field === "pNum"){ it.pNum = val || ""; it.parking = fmtParking(it.pType, val); setCellText(cell, val || ""); }   // 車數自由文字:保留原始選項(「1車」不再剝成 1);車位描述 fmtParking 內部仍自動抓數字
     it.updatedAt = Date.now();
-    if (saveItems() === false){
+    const saved=cell._newCustomer ? saveAddedCustomer(it,false) : saveItems();
+    if (saved === false){
       for (const key of Object.keys(it)) if (!Object.hasOwn(previous, key)) delete it[key];
       Object.assign(it, previous);
       cell.setAttribute("aria-invalid", "true");
@@ -5654,7 +5684,7 @@ function tCellSelect(cell, skipExit, keyboard=false){
   if (!cell || !cell.classList.contains("tcell") || !cell.dataset.field || !editMode) return;
   const active = document.activeElement;
   if (!skipExit && active && active !== cell && tCellIsEditing(active)) tCellExitEdit(active, {flash: false, defer: true});
-  cell.setAttribute("contenteditable", "false");
+  if(cell.getAttribute("contenteditable")!=="false")cell.setAttribute("contenteditable", "false");
   if (!cell.hasAttribute("tabindex")) cell.tabIndex = 0;
   cell.focus({ preventScroll: true });
   try { const s = window.getSelection(); if (s) s.removeAllRanges(); } catch(e){}
@@ -5693,7 +5723,7 @@ function tCellEdit(cell, x, y, opts){
     if (opts.syncCaret) tPlaceCaretAtPoint(cell, x, y);
     else requestAnimationFrame(() => tPlaceCaretAtPoint(cell, x, y));
   } else caretEnd(cell);
-  tScrollFieldIntoView(cell);
+  tScrollFieldIntoView(cell,opts.reveal);
   sizeTableEditor(cell);
 }
 function tCellExtractPasteText(e){
@@ -9813,11 +9843,19 @@ function addTableRow(){
   const it = { id: uid(), date: "", area:"", cat, status:"", budget:"", rooms:"", parking:"", cust:"", tel:"", line:"", ask:"", need:"", createdAt: now, updatedAt: now };
   const previousItems=items;
   items=items.concat(it);
-  if(saveItems()===false){items=previousItems;toast("新增尚未儲存，請稍後重試");return;}
-  onLocalChange("data");
-  applyFilter();
+  if(saveAddedCustomer(it,true)===false){items=previousItems;toast("新增尚未儲存，請稍後重試");return;}
+  // The local state and history have already been committed. Only queue sync.
+  window.scheduleSync();
+  applyFilter({adding:true});
   const row = tableWrap.querySelector(`tr[data-id="${it.id}"]`);
-  if (row){ const nc = row.querySelector('.tcell[data-field="cust"]'); if (nc) tCellEdit(nc); row.scrollIntoView({behavior:"smooth", block:"nearest"}); }
+  if(row){
+    const cell=row.querySelector('.tcell[data-field="cust"]');
+    if(cell){
+      tableMarkupCache.watchAdded(cell,it);
+      cell._newCustomer=true;
+      tCellEdit(cell,null,null,{reveal:true});
+    }else row.scrollIntoView({behavior:"instant",block:"nearest",inline:"nearest"});
+  }
 }
 
 // ---- link paste popover ----
@@ -11599,7 +11637,7 @@ function applyFilter(options){
     const focused=document.activeElement;
     const field=focused?.matches(".th-flt[data-flt]") && tableWrap.contains(focused) ? focused.dataset.flt : null;
     const byPointer=field && focused.hasAttribute("data-pointer-focus");
-    renderTable(list,reuseView,options?.modeChange===true,options?.visibilityChange===true,options?.checkboxChange===true);
+    renderTable(list,reuseView,options?.modeChange===true,options?.visibilityChange===true,options?.checkboxChange===true,options?.adding===true);
     if(field && !focused.isConnected && document.activeElement===document.body &&
        viewMode==="table" && !_overlayLock && !tselMode && !document.querySelector("dialog[open]") && tabModeToggleAllowed()){
       focusFilterHeader(field,byPointer);
@@ -13560,7 +13598,7 @@ function openForm(id){
   }
   formPane.scrollTop=0;
   updateFormContext();
-  if(!id)setTimeout(()=>{if(!cardChoice&&modalBg.classList.contains("open")&&!editingId)F.cust.focus();},50);
+  if(!id && !cardChoice && modalBg.classList.contains("open") && !editingId)F.cust.focus({preventScroll:true});
 
 
 }
@@ -13821,8 +13859,8 @@ function planFormOptions(rec){
   }
   return {nextCats,opts,nextColors};
 }
-function persistFormChoices({nextCats,opts,nextColors}){
-  if(!nextCats&&!opts)return saveItems();
+function persistFormChoices({nextCats,opts,nextColors},added){
+  if(!nextCats&&!opts)return added ? saveAddedCustomer(added,true) : saveItems();
   const previous=customOpts,previousColors=statusColors;
   if(opts)customOpts=opts;
   if(nextColors)statusColors=nextColors;
@@ -13864,10 +13902,10 @@ function saveForm(){
     if (!rec.shared) delete rec.shared;
     items.push({...rec, id: uid(), createdAt: now, updatedAt: now});
   }
-  if(persistFormChoices(plan)===false){items=previousItems;saveFormDraft();toast("尚未儲存成功，表單草稿已保留，請稍後重試");return;}
+  if(persistFormChoices(plan,isEdit?null:items.at(-1))===false){items=previousItems;saveFormDraft();toast("尚未儲存成功，表單草稿已保留，請稍後重試");return;}
   window.scheduleSync();
   closeForm();
-  applyFilter();
+  applyFilter({visibilityChange:!isEdit});
   toast(isEdit ? "已更新" : "已新增");
 }
 function commitCustomerDeletion(ids){
@@ -15770,6 +15808,46 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nex
     onlyStatusWriteFailed = retryableStatusWrite && !unrelatedSaveError;
     if(nextCats)toast(e.name==="QuotaExceededError"?"本機儲存空間不足，類別未儲存":"類別未儲存："+e.message);
     window._saveError=true;updateDataNotice();return false;
+  }
+}
+// Adding a customer and typing into its first cell normally touch just one row.
+// Reuse the durable envelope only while the local and visible baselines agree.
+function saveAddedCustomer(row,adding){
+  if(window._persistData!==storeCurrentState)return saveItems();
+  return saveCustomerItems(()=>persistAddedCustomer(row,adding));
+}
+function persistAddedCustomer(row,adding){
+  const fallback=()=>storeCurrentState();
+  if(applyingDataState || !storageOK || window._storageCorrupt || window._saveError ||
+     window._pendingMerge || needsDataPaint || autoApplyBusy || window._autoApplyError)return fallback();
+  try{
+    const raw=localStorage.getItem(DATA_V6_KEY),id=row.id,old=savedDataView.items;
+    const current=dataState.records[id],seen=savedViewState.records[id];
+    const previous=adding?null:old.at(-1);
+    if(raw!==JSON.stringify(dataState) || !DataCore.equal(dataState.epoch,savedViewState.epoch) ||
+       items.at(-1)!==row || items.length!==old.length+Number(adding) ||
+       (adding ? current || seen || old.some(r=>r.id===id) :
+        !current || previous?.id!==id || !DataCore.equal(current,seen) ||
+        current.$alive.choices[0]?.value!==true || Object.values(current).some(c=>c.choices.length!==1)) ||
+       JSON.stringify(items.slice(0,-1))!==JSON.stringify(adding?old:old.slice(0,-1)) ||
+       !DataCore.equal(deleted,savedDataView.deleted) ||
+       !DataCore.equal({cats,settings:collectSettings()},savedPreferenceView))return fallback();
+    const copy=DataCore.clone(row);
+    const record=DataCore.captureCustomer(dataState,copy,previous,editActor);
+    const next={...dataState,records:{...dataState.records,[id]:record}};
+    const view={...savedDataView,items:[...(adding?old:old.slice(0,-1)),copy]};
+    // Preserve the original history, ordering and atomic failure handling.
+    const event=customerHistoryChange(savedDataView,view,dataState,next);
+    if(!event || localStorage.getItem(DATA_V6_KEY)!==raw)return fallback();
+    writeCustomerHistoryState(dataState,next,event);
+    dataState=next;
+    savedViewState={...savedViewState,records:{...savedViewState.records,[id]:record}};
+    savedDataView=view;
+    queueMicrotask(()=>window.customerHistoryUI?.refresh(dataState));
+    updateDataNotice();
+    return true;
+  }catch(error){
+    onlyStatusWriteFailed=false;window._saveError=true;updateDataNotice();return false;
   }
 }
 // A tap changes one field. Remote changes, restores and retries still use the full merge.
