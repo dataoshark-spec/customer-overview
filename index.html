@@ -2941,6 +2941,54 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 @media(max-width:360px){#fltBg .fpanel-foot .cal-fbtn{min-width:0;padding-inline:4px;font-size:.9rem}}
 @media(max-height:390px){#fltBg .fpanel{max-height:calc(100dvh - 20px);padding-block:10px}#fltBg .fpanel-head{margin-bottom:4px}#fltBg .fpanel-foot{margin-top:6px}}
 </style>
+<style>
+#bulkTouch,#bulkCount[hidden],#bulkMenu[hidden],#listCountSpace.bulk-counting #listCount{display:none}
+@media(pointer:coarse){
+ #app.table-mode #bulkTouch:not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;flex:none;gap:3px;
+  min-height:38px;min-width:54px;padding:0 7px;white-space:nowrap;border-radius:10px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink-soft);font-family:inherit;font-size:.88rem;font-weight:600;line-height:1.25;
+ }
+ #app.table-mode #bulkTouch[aria-pressed=true],#bulkCount:not([hidden]){
+  display:inline-flex;align-items:center;gap:5px;min-height:38px;border:1px solid var(--ink);
+  background:var(--ink);color:var(--card);border-radius:10px;white-space:nowrap
+ }
+ #bulkCount{font-size:.84rem;font-weight:650;padding-inline:8px}
+ #bulkCount::after{content:"";border:4px solid transparent;border-bottom:0;border-top-color:currentColor}
+ #bulkCount[aria-expanded=true]::after{transform:rotate(180deg)}
+ #listCountSpace.bulk-counting{flex:1 0 auto;min-width:max-content}
+ #app.table-mode .search:has(#bulkTouch:not([hidden])){gap:6px}
+ #app.table-mode .search:has(#bulkTouch:not([hidden])) #search:placeholder-shown{padding-right:8px}
+}
+@media(pointer:coarse) and (max-width:380px){
+ #bulkCount span{display:none}
+ #list .topbar:has(.bulk-counting) .ttl{font-size:1.03rem}
+}
+@media(pointer:coarse) and (max-width:360px){
+ #app.table-mode .search:has(#bulkTouch:not([hidden])) .add-obj{padding-inline:8px}
+ #app.table-mode .search:has(#bulkTouch:not([hidden])){gap:4px}
+ #listCountSpace #bulkCount{gap:4px;font-size:.79rem;padding-inline:6px}
+}
+#tableWrap.bulk-on tbody tr[data-id]>td:not(.tdel),#tableWrap.bulk-on tbody tr[data-id]>td:not(.tdel) *{
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+ touch-action:pan-x pan-y pinch-zoom
+}
+#tableWrap.bulk-on{--bulk-fill:color-mix(in srgb,#AFBBC1 22%,white);--bulk-line:#465A65}
+[data-theme="dark"] #tableWrap.bulk-on{--bulk-fill:color-mix(in srgb,#AFBBC1 22%,#1A232A);--bulk-line:#C0CDD4}
+#app #tableWrap.bulk-on .ptable tbody tr[data-id]>td.bulk-cell{
+ background:var(--bulk-fill)!important;box-shadow:inset 0 0 0 1px var(--bulk-line);
+ --status-ink:var(--ink);--status-soft:var(--ink-soft)
+}
+#tableWrap.bulk-on td.bulk-cell :is(.topt-trigger,.tcell,.tcat-trigger){background:transparent;box-shadow:none}
+#bulkMenu{
+ position:fixed;z-index:16000;min-width:145px;max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);
+ overflow:auto;overscroll-behavior:contain;padding:5px;border:1px solid var(--line);
+ border-radius:12px;background:var(--card);color:var(--ink);box-shadow:0 10px 24px #0003
+}
+#bulkMenu button{display:block;width:100%;min-height:40px;border:0;border-radius:7px;background:transparent;color:inherit;text-align:left;font-size:.9rem;padding:7px 11px}
+#bulkMenu button:focus-visible{background:var(--surface-2)}
+@media(forced-colors:active){#tableWrap.bulk-on .bulk-cell{outline:2px solid Highlight;outline-offset:-2px}}
+</style>
 </head>
 <body>
 <div id="dataNotice" class="data-notice" role="status" hidden></div>
@@ -4145,7 +4193,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.17F";
+const APP_VERSION = "2026.12.17G";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5514,7 +5562,7 @@ function isNeedExpEditing(){
 // 注意:唯讀詳情(detailBg)不算忙碌——雲端合併已走 _pendingMerge,關詳情再套用;
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
 window.isTableBusy = function({includeCategoryManager=true}={}){
-  if(needOrderBusy)return true;
+  if(needOrderBusy || tableWrap.classList.contains("bulk-on"))return true;
   if(document.querySelector("dialog.data-dialog[open],#optionDeleteDialog[open],#mark-color-dialog[open]"))return true;
   if (modalBg.classList.contains("open")) return true;   // 編輯/新增表單才算忙碌
   if (tselMode) return true;             // 批次刪除選取中:暫停同步重繪,選取狀態不被洗掉
@@ -18668,7 +18716,9 @@ function layout(){
   if(openNeedId)syncNeedPin();
 }
 const observe=new MutationObserver(changes=>{
- if(changes.every(change=>gutter.contains(change.target)))return;
+ if(changes.every(change=>gutter.contains(change.target) ||
+    (change.type==="attributes" && change.attributeName==="class" && change.target.tagName==="TD" &&
+     table.classList.contains("bulk-on"))))return;
  if(changes.some(m=>m.type==='childList'&&(m.target===rowBody||!rowBody?.isConnected))){if(rowBody)resize.unobserve(rowBody);rowBody=null;}
  schedule();
 });
@@ -18689,6 +18739,232 @@ gutter.addEventListener('click',e=>{
  e.preventDefault();const item=items.find(row=>row.id===b.dataset.markId);if(!item)return;
  const value=item.priorityMark||'';setMark(markGuard(item),value?'':'1||');
 });
+})();
+</script>
+<script id="bulk-selection">
+// Mobile cell selection is independent of row deletion and of the values in a customer's pickers.
+(()=>{
+'use strict';
+const table=tableWrap,coarse=matchMedia('(pointer:coarse)');
+const toggle=document.createElement('button'),count=document.createElement('button'),menu=document.createElement('div');
+const space=document.getElementById('listCountSpace');
+toggle.id='bulkTouch';toggle.type='button';toggle.textContent='多選';toggle.setAttribute('aria-controls','tableWrap');
+document.getElementById('fab').before(toggle);
+count.id='bulkCount';count.type='button';count.hidden=true;
+count.setAttribute('aria-controls','bulkMenu');count.setAttribute('aria-expanded','false');
+const label=document.createTextNode(''),action=document.createElement('span');
+action.textContent='操作';count.append(label,action);space.append(count);
+menu.id='bulkMenu';menu.hidden=true;menu.setAttribute('aria-label','選取操作');
+menu.innerHTML='<button type="button" data-rows>選取整列</button><button type="button" data-copy>複製文字</button><button type="button" data-end>結束多選</button>';
+document.body.append(menu);
+let active=false,press=null,guard=false,finishTouch=false;
+const chosen=new Set();
+const ready=()=>coarse.matches && viewMode==='table' && listView.classList.contains('active') &&
+ !tselMode && !selectMode && visibleTableFields().length>0;
+const cell=node=>{
+ const td=node?.closest?.('td:not(.tdel)');
+ return td?.parentElement.matches('tr[data-id]') && table.contains(td) ? td : null;
+};
+const here=e=>cell(document.elementFromPoint(e.clientX,e.clientY));
+function mark(td,on){
+ if(on)chosen.add(td);else chosen.delete(td);
+ td.classList.toggle('bulk-cell',on);
+}
+function controls(){
+ const nonempty=chosen.size>0;
+ if(nonempty){
+   label.data='已選 '+chosen.size+' 格';
+   count.setAttribute('aria-label',label.data+' 操作');
+ }
+ if(count.hidden===nonempty){
+   count.hidden=!nonempty;
+   space.classList.toggle('bulk-counting',nonempty);
+ }
+}
+function hideMenu(){
+ menu.hidden=true;count.setAttribute('aria-expanded','false');
+}
+function stop(){
+ if(!press)return;
+ clearTimeout(press.timer);cancelAnimationFrame(press.raf);press=null;
+}
+function preventScroll(e){
+ if(!press)return;
+ if(e.touches.length!==1){stop();return}
+ if(press.started && e.cancelable)e.preventDefault();
+}
+function switchMode(on){
+ stop();hideMenu();
+ if(!on){
+   for(const td of chosen)td.classList.remove('bulk-cell');
+   chosen.clear();
+   table.removeEventListener('touchmove',preventScroll,true);
+   table.removeEventListener('touchend',endTouch,true);
+ }else{
+   closeOtherOverlays('bulk');closeSortSel();
+   if(openNeedId || table.querySelector('[aria-invalid=true],[contenteditable=true]'))return;
+   clearTouchTextGesture();tableActionTouch=null;
+   table.addEventListener('touchmove',preventScroll,{passive:false,capture:true});
+   table.addEventListener('touchend',endTouch,{passive:false,capture:true});
+ }
+ active=on;table.classList.toggle('bulk-on',on);table.classList.toggle('bulk-touch-selecting',on);
+ toggle.setAttribute('aria-pressed',String(on));
+ toggle.setAttribute('aria-label',on?'結束多選':'多選');
+ controls();
+ if(!on && window._pendingMerge)scheduleAutoLatest();
+}
+function update(){
+ const enabled=ready();
+ if(toggle.hidden===enabled)toggle.hidden=!enabled;
+ if(active&&!enabled)switchMode(false);
+}
+toggle.onclick=()=>{if(active||ready())switchMode(!active)};
+toggle.setAttribute('aria-pressed','false');
+new MutationObserver(update).observe(listView,{attributes:true,attributeFilter:['class']});
+new MutationObserver(update).observe(table,{attributes:true,attributeFilter:['class']});
+new MutationObserver(changes=>{
+ // A repaint, a different set of columns or a reordered list invalidates DOM coordinates.
+ if(active&&changes.some(c=>c.target===table||c.target.nodeName==='TBODY'||c.target.nodeName==='TR'))switchMode(false);
+ update();
+}).observe(table,{childList:true,subtree:true});
+coarse.addEventListener('change',update);update();
+count.onclick=()=>{
+ if(!menu.hidden){hideMenu();return}
+ if(!active||!chosen.size)return;
+ const b=count.getBoundingClientRect();
+ menu.hidden=false;count.setAttribute('aria-expanded','true');
+ menu.style.left=Math.max(6,Math.min(b.left,innerWidth-menu.offsetWidth-6))+'px';
+ menu.style.top=Math.max(6,Math.min(b.bottom+3,innerHeight-menu.offsetHeight-6))+'px';
+ menu.firstElementChild.focus({preventScroll:true});
+};
+menu.querySelector('[data-end]').onclick=()=>switchMode(false);
+menu.querySelector('[data-rows]').onclick=()=>{
+ const selectedRows=new Set(Array.from(chosen,td=>td.parentElement));
+ for(const tr of selectedRows)for(const td of tr.cells)if(!td.classList.contains('tdel'))mark(td,true);
+ controls();hideMenu();
+};
+menu.querySelector('[data-copy]').onclick=async()=>{
+ hideMenu();
+ const cols=[...new Set(Array.from(chosen,td=>td.cellIndex))].sort((a,b)=>a-b);
+ const matrix=[];
+ for(const tr of table.querySelectorAll('.body-table tr[data-id]')){
+   if(!cols.some(i=>chosen.has(tr.cells[i])))continue;
+   matrix.push(cols.map(i=>{
+     const td=tr.cells[i];if(!chosen.has(td))return '';
+     return (td.querySelector('[data-full-date]')?.dataset.fullDate??td.innerText).replace(/[\r\n\t]+/g,' ').trim();
+   }).join('\t'));
+ }
+ const text=matrix.join('\n');
+ if(!text.trim()){toast('所選欄位沒有文字');return}
+ let copied=false;
+ try{await navigator.clipboard.writeText(text);copied=true}catch{copied=legacyCopy(text)}
+ toast(copied?'已複製文字':'未能複製文字');
+};
+// Only the moving endpoint changes. Never remove a selection made by an earlier stroke.
+function extend(d,to){
+ if(to===d.cur)return;
+ const lo=Math.min(d.anchor,to),hi=Math.max(d.anchor,to);
+ for(let i=Math.min(d.cur,to);i<=Math.max(d.cur,to);i++){
+   const td=d.rows[i].cells[d.col];
+   if(i>=lo&&i<=hi){
+     if(!chosen.has(td)){d.added.add(td);mark(td,true)}
+   }else if(d.added.delete(td))mark(td,false);
+ }
+ d.cur=to;controls();
+}
+function sweep(time,finish=false){
+ const d=press;if(!d?.started)return;
+ d.raf=0;
+ if(!active||!ready()||d.edit!==editMode||!d.td.isConnected||visibleTableFields()[d.col]!==d.field){stop();return}
+ const sc=d.sc,r=sc.getBoundingClientRect(),vv=window.visualViewport,scale=vv?.scale||1;
+ const top=Math.max(r.top+sc.clientTop+d.head.offsetHeight,vv?.offsetTop||0);
+ const bottom=Math.min(r.top+sc.clientTop+sc.clientHeight,vv?vv.offsetTop+vv.height:innerHeight);
+ if(bottom<=top){stop();return}
+ const band=Math.min(28/scale,(bottom-top)/4);
+ const dir=d.y<d.y0&&d.y<top+band?-1:d.y>d.y0&&d.y>bottom-band?1:0;
+ if(dir&&!finish){
+   const dt=d.last?Math.min(32,Math.max(1,time-d.last)):16,prior=sc.scrollTop;
+   sc.scrollTop+=dir*Math.max(1,Math.round(dt*.42/scale));d.last=time;
+   if(sc.scrollTop!==prior)d.raf=requestAnimationFrame(sweep);
+ }else d.last=0;
+ // Use the same binary search as the trash sweep. Horizontal drift never changes the field.
+ extend(d,_tselDragIndex(d,Math.max(top+.5,Math.min(bottom-.5,d.y))));
+}
+function start(d){
+ if(press!==d||!active||!ready()||document.hidden||!d.td.isConnected||d.edit!==editMode||
+    d.sc.scrollTop!==d.top||d.sc.scrollLeft!==d.left||visibleTableFields()[d.col]!==d.field)return stop();
+ d.rows=Array.from(d.sc.querySelectorAll('.body-table tr[data-id]'));
+ d.anchor=d.cur=d.rows.indexOf(d.td.parentElement);d.head=d.sc.querySelector('.thead-wrap');
+ if(d.anchor<0||!d.head)return stop();
+ d.started=true;d.added=new Set();
+ if(!chosen.has(d.td)){d.added.add(d.td);mark(d.td,true);controls()}
+}
+function move(e,finish){
+ const d=press;
+ if(!d.started){
+   if(Math.hypot(e.clientX-d.x,e.clientY-d.y0)>8||d.sc.scrollTop!==d.top||d.sc.scrollLeft!==d.left){stop();return}
+   if(finish&&here(e)===d.td&&d.td.isConnected){mark(d.td,!chosen.has(d.td));controls()}
+   return;
+ }
+ if(!d.moved&&Math.abs(e.clientY-d.y0)<3)return;
+ d.y=e.clientY;d.moved=true;
+ if(finish){cancelAnimationFrame(d.raf);sweep(performance.now(),true)}
+ else if(!d.raf)d.raf=requestAnimationFrame(sweep);
+}
+window.addEventListener('pointerdown',e=>{
+ if(press){stop();if(!e.isPrimary)return}
+ if(!e.isPrimary)return;
+ guard=finishTouch=false;
+ if(!active)return;
+ const target=e.target;
+ if(menu.contains(target)||count.contains(target)||toggle.contains(target))return;
+ hideMenu();
+ if(!table.contains(target)||target.closest('td.tdel,.thead-wrap,#mark-outside')){
+   if(!target.closest('dialog'))switchMode(false);
+   return;
+ }
+ if(e.pointerType!=='touch'||e.button!==0)return;
+ const td=here(e);
+ if(!td){if(cell(target)){guard=true;e.stopImmediatePropagation()}return}
+ const sc=td.closest('.tbody-wrap'),col=td.cellIndex,field=visibleTableFields()[col];
+ if(!sc||!field)return;
+ const d=press={td,sc,col,field,edit:editMode,id:e.pointerId,x:e.clientX,y0:e.clientY,y:e.clientY,
+   top:sc.scrollTop,left:sc.scrollLeft,raf:0,started:false};
+ d.timer=setTimeout(()=>start(d),330);
+ guard=true;e.stopImmediatePropagation();
+},true);
+window.addEventListener('pointermove',e=>{
+ if(press?.id!==e.pointerId)return;
+ move(e,false);e.stopImmediatePropagation();
+},true);
+window.addEventListener('pointerup',e=>{
+ if(press?.id!==e.pointerId)return;
+ move(e,true);stop();finishTouch=true;e.stopImmediatePropagation();
+},true);
+window.addEventListener('pointercancel',e=>{if(press?.id===e.pointerId)stop()},true);
+window.addEventListener('touchstart',e=>{if(e.touches.length!==1)stop()},{capture:true,passive:true});
+function endTouch(e){
+ if(finishTouch&&!e.touches.length&&e.cancelable)e.preventDefault();
+ finishTouch=false;stop();
+}
+window.addEventListener('touchcancel',stop,true);
+window.addEventListener('blur',()=>{stop();hideMenu()});
+window.addEventListener('pagehide',stop);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+const halt=e=>{e.preventDefault();e.stopImmediatePropagation()};
+window.addEventListener('click',e=>{
+ if(guard&&e.detail&&table.contains(e.target)){guard=false;halt(e);return}
+ if(!active)return;
+ const td=cell(e.target);if(!td)return;
+ halt(e);mark(td,!chosen.has(td));controls();
+},true);
+for(const type of ['contextmenu','selectstart','mousedown'])table.addEventListener(type,e=>{
+ if(active&&cell(e.target))halt(e);
+},true);
+window.addEventListener('keydown',e=>{
+ if(!active||e.key!=='Escape'||e.isComposing||document.querySelector('dialog[open]'))return;
+ halt(e);if(!menu.hidden){hideMenu();count.focus({preventScroll:true})}else switchMode(false);
+},true);
 })();
 </script>
 </body>
