@@ -2667,7 +2667,13 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 [data-category-option=""]::after{content:"";height:1px;width:14px;background:currentColor}
 @media(hover:hover){[data-category-option]:not(.sel):hover{background:var(--surface-3)}}
 [data-category-option].sel{background:var(--accent-tint);color:var(--accent-deep);font-weight:600}
-[data-category-option=""].sel{border-radius:9px}
+/* Inset the paint only. The blank target retains its full 44px hit area. */
+#replacementList > [role="option"][data-category-option=""]{
+  box-sizing:border-box;border:3px solid transparent;border-radius:12px;background-clip:padding-box
+}
+@media(forced-colors:active){
+  #replacementList > [data-category-option=""].sel{outline-offset:-4px}
+}
 [data-category-option]:focus-visible{outline-offset:-3px;outline:2px solid var(--accent-deep)}
 [data-category-case="5"] [data-category-tip]{font-size:13px;line-height:1.6;color:var(--ink-soft);margin-top:10px}
 [data-category-tip][data-result=clear]{color:var(--impact);font-weight:600}
@@ -2949,6 +2955,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
   min-height:38px;min-width:54px;padding:0 7px;white-space:nowrap;border-radius:10px;
   border:1px solid var(--line);background:var(--card);color:var(--ink-soft);font-family:inherit;font-size:.88rem;font-weight:600;line-height:1.25;
  }
+}
  #app.table-mode #bulkTouch[aria-pressed=true],#bulkCount:not([hidden]){
   display:inline-flex;align-items:center;gap:5px;min-height:38px;border:1px solid var(--ink);
   background:var(--ink);color:var(--card);border-radius:10px;white-space:nowrap
@@ -2957,6 +2964,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
  #bulkCount::after{content:"";border:4px solid transparent;border-bottom:0;border-top-color:currentColor}
  #bulkCount[aria-expanded=true]::after{transform:rotate(180deg)}
  #listCountSpace.bulk-counting{flex:1 0 auto;min-width:max-content}
+@media(pointer:coarse){
  #app.table-mode .search:has(#bulkTouch:not([hidden])){gap:6px}
  #app.table-mode .search:has(#bulkTouch:not([hidden])) #search:placeholder-shown{padding-right:8px}
 }
@@ -2987,6 +2995,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 }
 #bulkMenu button{display:block;width:100%;min-height:40px;border:0;border-radius:7px;background:transparent;color:inherit;text-align:left;font-size:.9rem;padding:7px 11px}
 #bulkMenu button:focus-visible{background:var(--surface-2)}
+@media(hover:hover){#bulkMenu button:hover{background:var(--surface-2)}}
 @media(forced-colors:active){#tableWrap.bulk-on .bulk-cell{outline:2px solid Highlight;outline-offset:-2px}}
 </style>
 </head>
@@ -4193,7 +4202,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.17H";
+const APP_VERSION = "2026.12.17I";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -17322,7 +17331,7 @@ let syncConnected = false, syncEmail = null;
   exp.querySelector(target)?.focus({preventScroll:true});
  }
  function identify(target){
-  if(!tableWrap.contains(target)||tselMode)return null;
+  if(!tableWrap.contains(target)||tselMode||tableWrap.classList.contains('bulk-on'))return null;
   if(target.closest('thead,.tdel,.col-resize,.gen-btn,.gen-edge,button.nseg-hbtn,.need-order-menu'))return null;
   if(target.closest('input,textarea,[contenteditable="true"]'))return null;
   const selected=getSelection();if(selected&&!selected.isCollapsed&&tableWrap.contains(selected.anchorNode))return null;
@@ -18758,7 +18767,7 @@ gutter.addEventListener('click',e=>{
 })();
 </script>
 <script id="bulk-selection">
-// Mobile cell selection is independent of row deletion and of the values in a customer's pickers.
+// Cell selection is independent of row deletion and of the values in a customer's pickers.
 (()=>{
 'use strict';
 const table=tableWrap,coarse=matchMedia('(pointer:coarse)');
@@ -18775,7 +18784,8 @@ menu.innerHTML='<button type="button" data-rows>選取整列</button><button typ
 document.body.append(menu);
 let active=false,press=null,guard=false,finishTouch=false;
 const chosen=new Set();
-const ready=()=>coarse.matches && viewMode==='table' && listView.classList.contains('active') &&
+const ready=()=>coarse.matches&&readyTable();
+const readyTable=()=>viewMode==='table' && listView.classList.contains('active') &&
  !tselMode && !selectMode && visibleTableFields().length>0;
 const cell=node=>{
  const td=node?.closest?.('td:not(.tdel)');
@@ -18788,6 +18798,7 @@ function mark(td,on){
 }
 function controls(){
  const nonempty=chosen.size>0;
+ if(!active)table.classList.toggle('bulk-on',nonempty);
  if(nonempty){
    label.data='已選 '+chosen.size+' 格';
    count.setAttribute('aria-label',label.data+' 操作');
@@ -18810,7 +18821,7 @@ function preventScroll(e){
  if(press.started && e.cancelable)e.preventDefault();
 }
 function switchMode(on){
- stop();hideMenu();
+ stop();hideMenu();mouse=anchor=lastSingle=null;
  if(!on){
    for(const td of chosen)td.classList.remove('bulk-cell');
    chosen.clear();
@@ -18832,7 +18843,7 @@ function switchMode(on){
 function update(){
  const enabled=ready();
  if(toggle.hidden===enabled)toggle.hidden=!enabled;
- if(active&&!enabled)switchMode(false);
+ if(active?!enabled:chosen.size&&!readyTable())switchMode(false);
 }
 toggle.onclick=()=>{if(active||ready())switchMode(!active)};
 toggle.setAttribute('aria-pressed','false');
@@ -18840,27 +18851,30 @@ new MutationObserver(update).observe(listView,{attributes:true,attributeFilter:[
 new MutationObserver(update).observe(table,{attributes:true,attributeFilter:['class']});
 new MutationObserver(changes=>{
  // A repaint, a different set of columns or a reordered list invalidates DOM coordinates.
- if(active&&changes.some(c=>c.target===table||c.target.nodeName==='TBODY'||c.target.nodeName==='TR'))switchMode(false);
+ if((active||chosen.size||mouse||lastSingle)&&changes.some(c=>c.target===table||c.target.nodeName==='TBODY'||c.target.nodeName==='TR'))switchMode(false);
  update();
 }).observe(table,{childList:true,subtree:true});
-coarse.addEventListener('change',update);update();
+coarse.addEventListener('change',update);
 count.onclick=()=>{
  if(!menu.hidden){hideMenu();return}
- if(!active||!chosen.size)return;
  const b=count.getBoundingClientRect();
- menu.hidden=false;count.setAttribute('aria-expanded','true');
- menu.style.left=Math.max(6,Math.min(b.left,innerWidth-menu.offsetWidth-6))+'px';
- menu.style.top=Math.max(6,Math.min(b.bottom+3,innerHeight-menu.offsetHeight-6))+'px';
- menu.firstElementChild.focus({preventScroll:true});
+ showMenu(b.left,b.bottom+3);
 };
-menu.querySelector('[data-end]').onclick=()=>switchMode(false);
+function showMenu(x,y){
+ if(!chosen.size)return;
+ menu.hidden=false;count.setAttribute('aria-expanded','true');
+ menu.style.left=Math.max(6,Math.min(x,innerWidth-menu.offsetWidth-6))+'px';
+ menu.style.top=Math.max(6,Math.min(y,innerHeight-menu.offsetHeight-6))+'px';
+ menu.firstElementChild.focus({preventScroll:true});
+}
+menu.querySelector('[data-end]').onclick=()=>{if(!active)focusTable();switchMode(false)};
 menu.querySelector('[data-rows]').onclick=()=>{
  const selectedRows=new Set(Array.from(chosen,td=>td.parentElement));
  for(const tr of selectedRows)for(const td of tr.cells)if(!td.classList.contains('tdel'))mark(td,true);
- controls();hideMenu();
+ controls();hideMenu();if(!active)focusTable();
 };
 menu.querySelector('[data-copy]').onclick=async()=>{
- hideMenu();
+ hideMenu();if(!active)focusTable();
  const cols=[...new Set(Array.from(chosen,td=>td.cellIndex))].sort((a,b)=>a-b);
  const matrix=[];
  for(const tr of table.querySelectorAll('.body-table tr[data-id]')){
@@ -18968,6 +18982,147 @@ window.addEventListener('blur',()=>{stop();hideMenu()});
 window.addEventListener('pagehide',stop);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 const halt=e=>{e.preventDefault();e.stopImmediatePropagation()};
+// Desktop cell selection uses the same visible cells, count and read-only menu as touch.
+// Ordinary clicks remain with the original table until a drag crosses a cell boundary.
+let mouse=null,anchor=null,lastSingle=null;
+table.tabIndex=-1;
+function focusTable(){
+ _tCellTap.cell=null;
+ hideNeedHover();hideMultiHover();
+ table.focus({preventScroll:true});
+}
+function clearDesktop(){
+ mouse=anchor=lastSingle=null;
+ if(!active&&chosen.size)switchMode(false);
+}
+function selectCells(next){
+ for(const td of chosen)if(!next.has(td))mark(td,false);
+ for(const td of next)if(!chosen.has(td))mark(td,true);
+ controls();
+}
+function rectangle(d,to){
+ const a=d.start,b=to;
+ if(!a.isConnected||a.parentElement.parentElement!==b.parentElement.parentElement)return;
+ const rows=a.parentElement.parentElement.rows,first=a.parentElement.sectionRowIndex,last=b.parentElement.sectionRowIndex;
+ const left=Math.min(a.cellIndex,b.cellIndex),right=Math.max(a.cellIndex,b.cellIndex),next=new Set(d.base);
+ for(let i=Math.min(first,last);i<=Math.max(first,last);i++){
+   const row=rows[i];if(!row.hasAttribute('data-id'))continue;
+   for(let j=left;j<=right;j++)next.add(row.cells[j]);
+ }
+ selectCells(next);
+}
+function mouseCell(node){
+ if(node.closest?.('input,textarea,[contenteditable=true],.gen-btn,.gen-edge,.tneed-close,.need-link,.tchip,.col-resize,[data-quick-edit]'))return null;
+ return cell(node);
+}
+window.addEventListener('pointerdown',e=>{
+ if(active||!e.isPrimary)return;
+ mouse=null;
+ if(count.contains(e.target)||menu.contains(e.target))return;
+ hideMenu();
+ const td=e.pointerType==='mouse'&&readyTable()&&mouseCell(e.target);
+ if(!td){
+   // A scrollbar press inside the viewport must not discard a range.
+   if(!e.target.matches?.('#tableWrap .tbody-wrap'))clearDesktop();
+   return;
+ }
+ if(e.button!==0||e.altKey)return;
+ if(openNeedId||(!chosen.size&&window.isTableBusy())){lastSingle=anchor=null;return}
+ const add=e.ctrlKey||e.metaKey,modified=add||e.shiftKey;
+ if(!modified){
+   clearDesktop();lastSingle=td;
+   mouse={id:e.pointerId,x:e.clientX,y:e.clientY,first:td,last:td,pending:true};
+   // A second press can be either a double-click or the beginning of a drag.
+   const text=e.target.closest('.tcell[data-field]');
+   if(editMode&&text&&_tCellTap.cell===text&&Date.now()-_tCellTap.t<400){
+     mouse.editCell=text;_tCellTap.cell=null;halt(e);
+   }
+   return;
+ }
+ halt(e);
+ const prior=lastSingle?.isConnected?lastSingle:cell(document.activeElement);
+ const base=add?new Set(chosen):new Set();
+ if(add&&!chosen.size&&prior)base.add(prior);
+ anchor=e.shiftKey&&(anchor?.isConnected?anchor:prior)||td;
+ lastSingle=null;
+ focusTable();
+ mouse={id:e.pointerId,first:td,start:anchor,base,last:td};
+ if(add&&!e.shiftKey){
+   const next=new Set(base);
+   if(chosen.has(td))next.delete(td);else next.add(td);
+   selectCells(next);
+ }else rectangle(mouse,td);
+},true);
+function dragMouse(e){
+ const d=mouse,td=here(e);
+ if(!td||td===d.last)return;
+ if(d.pending){
+   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<4||!d.first.isConnected||!readyTable()||window.isTableBusy())return;
+   d.pending=false;d.start=anchor=d.first;d.base=new Set();lastSingle=null;
+   focusTable();getSelection()?.removeAllRanges();
+ }
+ d.last=td;rectangle(d,td);
+}
+window.addEventListener('pointermove',e=>{
+ if(mouse?.id!==e.pointerId)return;
+ if(!(e.buttons&1)){mouse=null;return}
+ dragMouse(e);
+},true);
+window.addEventListener('pointerup',e=>{
+ if(mouse?.id!==e.pointerId)return;
+ if(e.button===0)dragMouse(e);
+ const d=mouse;mouse=null;guard=!d.pending;
+ if(guard&&!chosen.size)switchMode(false);
+ if(d.pending&&d.editCell?.isConnected&&here(e)===d.first&&editMode&&readyTable()){
+   tCellEnterEdit(d.editCell,d.x,d.y,{syncCaret:true});
+ }
+},true);
+function interruptMouse(){
+ if(mouse&&!mouse.pending)guard=true;
+ mouse=null;
+}
+window.addEventListener('pointercancel',interruptMouse,true);
+window.addEventListener('blur',interruptMouse);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)interruptMouse()});
+for(const type of ['selectstart','dragstart'])table.addEventListener(type,e=>{
+ if(mouse&&cell(e.target))e.preventDefault();
+},true);
+window.addEventListener('dblclick',e=>{if(!active&&(chosen.size||e.ctrlKey||e.metaKey||e.shiftKey)&&cell(e.target))halt(e)},true);
+window.addEventListener('contextmenu',e=>{
+ if(active||!chosen.size||e.pointerType==='touch')return;
+ const td=mouseCell(e.target);if(!td)return;
+ halt(e);interruptMouse();
+ if(!chosen.has(td)){selectCells(new Set([td]));anchor=td}
+ showMenu(e.clientX,e.clientY);
+},true);
+window.addEventListener('keydown',e=>{
+ if(e.isComposing||e.keyCode===229||e.altKey||document.querySelector('dialog[open]'))return;
+ if(!menu.hidden){
+   const index=Array.prototype.indexOf.call(menu.children,document.activeElement);
+   const keys={ArrowDown:1,ArrowUp:-1,Tab:e.shiftKey?-1:1};
+   if(Object.hasOwn(keys,e.key)){
+     halt(e);menu.children[(index+keys[e.key]+menu.children.length)%menu.children.length].focus();return;
+   }
+ }
+ if(active||!readyTable()||e.target.closest?.('input,textarea,[contenteditable=true]'))return;
+ if(!chosen.size){
+   if(!e.shiftKey||e.code!=='Space'||openNeedId||window.isTableBusy())return;
+   const td=mouseCell(e.target)||((e.target===document.body||e.target===table)&&lastSingle?.isConnected?lastSingle:null);
+   if(!td)return;
+   anchor=td;mark(td,true);
+ }
+ if(e.key==='Escape'){
+   halt(e);interruptMouse();
+   if(!menu.hidden){hideMenu();focusTable()}else clearDesktop();
+ }else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='c'){
+   halt(e);menu.querySelector('[data-copy]').click();
+ }else if(e.shiftKey&&e.code==='Space'){
+   halt(e);menu.querySelector('[data-rows]').click();
+ }else if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){
+   halt(e);const b=chosen.values().next().value.getBoundingClientRect();showMenu(b.left,b.bottom);
+ }
+},true);
+update();
 window.addEventListener('click',e=>{
  if(guard&&e.detail&&table.contains(e.target)){guard=false;halt(e);return}
  if(!active)return;
