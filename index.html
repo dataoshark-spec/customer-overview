@@ -1272,12 +1272,12 @@
   .ptable tbody td.tneedcell{border-right:none;}
   .ptable td.tdel{border-left:none;}
   .ptable:not(.ro) thead th:nth-last-child(2){border-right:none;}
-.table-wrap:not(.tsel-on) .ptable tbody tr.table-row-hover:not(.exp-open):not(.history-highlight)>td{
+.table-wrap:not(.tsel-on,.bulk-on) .ptable tbody tr.table-row-hover:not(.exp-open):not(.history-highlight)>td{
   --row-hover-tint:rgba(var(--row-hover-rgb),var(--row-hover-alpha));
   --row-hover-line:rgba(43,92,168,.36);
   box-shadow:inset 0 1px var(--row-hover-line),inset 0 -1px var(--row-hover-line),inset 0 0 0 999px var(--row-hover-tint);
 }
-[data-theme="dark"] .table-wrap:not(.tsel-on) .ptable tbody tr.table-row-hover:not(.exp-open):not(.history-highlight)>td{
+[data-theme="dark"] .table-wrap:not(.tsel-on,.bulk-on) .ptable tbody tr.table-row-hover:not(.exp-open):not(.history-highlight)>td{
   --row-hover-line:rgba(127,168,236,.40);
 }
 .table-wrap:not(.tsel-on) .ptable tr.table-row-hover :is(.tcell,.topt-trigger,.tcat-trigger,.seg):not(:focus):not(.saved):hover{background:transparent;}
@@ -1863,6 +1863,10 @@
 
   /* ===== table: 正常(唯讀)模式外觀 ===== */
   .ptable.ro .tcell{cursor:pointer;}
+  @media (hover:hover) and (pointer:fine){
+    /* Pressing a blank read-only field clears row hover. Keep the empty dash neutral. */
+    .ptable.ro td:not([data-quick-edit]) > .tcell:not(.tneed):empty{background:transparent;cursor:default;}
+  }
   .ptable thead th{position:relative;}
   .col-resize{position:absolute;top:0;right:-6px;width:12px;height:100%;cursor:col-resize;touch-action:none;user-select:none;z-index:4;}
   .th-flt + .col-resize{clip-path:polygon(50% 0,100% 0,100% 100%,0 100%,0 9px,50% 9px);}
@@ -2950,6 +2954,14 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 @media(max-height:390px){#fltBg .fpanel{max-height:calc(100dvh - 20px);padding-block:10px}#fltBg .fpanel-head{margin-bottom:4px}#fltBg .fpanel-foot{margin-top:6px}}
 </style>
 <style>
+#bulkDesktopExit[hidden]{display:none}
+#bulkDesktopExit:not([hidden]){
+ display:inline-flex;flex:none;align-items:center;justify-content:center;box-sizing:border-box;
+ width:88px;height:40px;margin:0 -2px 0 auto;padding:0;white-space:nowrap;cursor:pointer;
+ font-family:inherit;font-size:14px;font-weight:700;line-height:20px;border-radius:10px;
+}
+/* The search row has a 10px gap. Let the exit button take up the spare space before the pair. */
+#bulkDesktopExit:not([hidden]) + #fab{margin-left:0}
 #bulkTouch,#bulkCount[hidden],#bulkMenu[hidden],#listCountSpace.bulk-counting #listCount{display:none}
 @media(pointer:coarse){
  #app.table-mode #bulkTouch:not([hidden]){
@@ -2961,6 +2973,16 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
  #app.table-mode #bulkTouch[aria-pressed=true],#bulkCount:not([hidden]){
   display:inline-flex;align-items:center;gap:5px;min-height:38px;border:1px solid var(--ink);
   background:var(--ink);color:var(--card);border-radius:10px;white-space:nowrap
+ }
+ #bulkDesktopExit,#app.table-mode #bulkTouch[aria-pressed=true]{
+  background:#FFD666;color:#6B4C00;border:1px solid #E3AE3D;box-shadow:0 1px 4px rgba(227,174,61,.35)
+ }
+ @media(hover:hover) and (pointer:fine){#bulkDesktopExit:hover{background:#FFCB47}}
+ @media(max-width:400px) and (pointer:fine){
+  #app.table-mode .search:has(#bulkDesktopExit:not([hidden])){gap:4px}
+  #bulkDesktopExit:not([hidden]){margin-right:4px}
+  #app.table-mode .search:has(#bulkDesktopExit:not([hidden])) #search{padding-left:5px;padding-right:30px}
+  #app.table-mode .search:has(#bulkDesktopExit:not([hidden])) #search:placeholder-shown{padding-right:4px}
  }
  #bulkCount{font-size:.84rem;font-weight:650;padding-inline:8px}
  #bulkCount::after{content:"";border:4px solid transparent;border-bottom:0;border-top-color:currentColor}
@@ -4204,7 +4226,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.20B";
+const APP_VERSION = "2026.12.20C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4688,14 +4710,14 @@ const tableWrap = document.getElementById("tableWrap");
     const td=e.target instanceof Element?e.target.closest("td"):null;
     const row=td?.parentElement;
     if(!row?.matches("tr[data-id]") || !tableWrap.contains(row) || (row.matches(".exp-open,.needexp,.history-highlight") || row.querySelector('[data-quick-edit], [contenteditable="true"]:focus')) ||
-       tableWrap.classList.contains("tsel-on") || document.body.classList.contains("col-resizing")){clear();return;}
+       tableWrap.matches(".bulk-on,.tsel-on") || document.body.classList.contains("col-resizing")){clear();return;}
     if(row!==hoveredRow){clear();hoveredRow=row;row.classList.add("table-row-hover");document.addEventListener("scroll",clear,{passive:true,capture:true});}
   },{passive:true});
   tableWrap.addEventListener("pointerleave",clear,{passive:true});
   window.addEventListener("contextmenu",clear,{passive:true,capture:true});
   window.addEventListener("pointerdown",clear,{passive:true,capture:true});
   document.addEventListener("pointercancel",clear,{passive:true,capture:true});
-  document.addEventListener("keydown",clear,{passive:true,capture:true});
+  window.addEventListener("keydown",clear,{passive:true,capture:true});
   document.addEventListener("visibilitychange",clear);
   window.addEventListener("blur",clear);
   window.addEventListener("resize",clear);
@@ -18783,7 +18805,10 @@ const table=tableWrap,coarse=matchMedia('(pointer:coarse)');
 const toggle=document.createElement('button'),count=document.createElement('button'),menu=document.createElement('div');
 const space=document.getElementById('listCountSpace');
 toggle.id='bulkTouch';toggle.type='button';toggle.textContent='多選';toggle.setAttribute('aria-controls','tableWrap');
-document.getElementById('fab').before(toggle);
+const exit=document.createElement('button');
+exit.id='bulkDesktopExit';exit.type='button';exit.textContent='多選關閉';exit.hidden=true;
+exit.setAttribute('aria-controls','tableWrap');
+document.getElementById('fab').before(toggle,exit);
 count.id='bulkCount';count.type='button';count.hidden=true;
 count.setAttribute('aria-controls','bulkMenu');count.setAttribute('aria-expanded','false');
 const label=document.createTextNode(''),action=document.createElement('span');
@@ -18805,8 +18830,13 @@ function mark(td,on){
  if(on)chosen.add(td);else chosen.delete(td);
  td.classList.toggle('bulk-cell',on);
 }
+function updateExit(){
+ const showExit=chosen.size>0&&!active&&!coarse.matches;
+ if(exit.hidden===showExit)exit.hidden=!showExit;
+}
 function controls(){
  const nonempty=chosen.size>0;
+ updateExit();
  if(!active)table.classList.toggle('bulk-on',nonempty);
  if(nonempty){
    label.data='已選 '+chosen.size+' 格';
@@ -18853,6 +18883,7 @@ function update(){
  const enabled=ready();
  if(toggle.hidden===enabled)toggle.hidden=!enabled;
  if(active?!enabled:chosen.size&&!readyTable())switchMode(false);
+ else updateExit();
 }
 toggle.onclick=()=>{if(active||ready())switchMode(!active)};
 toggle.setAttribute('aria-pressed','false');
@@ -18876,7 +18907,7 @@ function showMenu(x,y){
  menu.style.top=Math.max(6,Math.min(y,innerHeight-menu.offsetHeight-6))+'px';
  menu.firstElementChild.focus({preventScroll:true});
 }
-menu.querySelector('[data-end]').onclick=()=>{if(!active)focusTable();switchMode(false)};
+exit.onclick=menu.querySelector('[data-end]').onclick=()=>{if(!active)focusTable();switchMode(false)};
 menu.querySelector('[data-rows]').onclick=()=>{
  const selectedRows=new Set(Array.from(chosen,td=>td.parentElement));
  for(const tr of selectedRows)for(const td of tr.cells)if(!td.classList.contains('tdel'))mark(td,true);
@@ -19027,10 +19058,13 @@ function mouseCell(node){
 window.addEventListener('pointerdown',e=>{
  if(active||!e.isPrimary)return;
  mouse=null;
- if(count.contains(e.target)||menu.contains(e.target))return;
+ if(exit.contains(e.target)||count.contains(e.target)||menu.contains(e.target))return;
  hideMenu();
  const td=e.pointerType==='mouse'&&readyTable()&&mouseCell(e.target);
  if(!td){
+   // Defer dismissal until the bin is clicked or row selection takes over.
+   // Clearing on pointerdown would remove the exit button 600ms before Add.
+   if(chosen.size && e.button===0 && e.target.closest?.('.tdel button[data-act="del"],#searchHelpBtn,#searchClear'))return;
    // A scrollbar press inside the viewport must not discard a range.
    if(!e.target.matches?.('#tableWrap .tbody-wrap'))clearDesktop();
    return;
@@ -19134,6 +19168,7 @@ window.addEventListener('keydown',e=>{
 update();
 window.addEventListener('click',e=>{
  if(guard&&e.detail&&table.contains(e.target)){guard=false;halt(e);return}
+ if(!active && chosen.size && e.target.closest?.('.tdel button[data-act="del"],#searchHelpBtn,#searchClear'))clearDesktop();
  if(!active)return;
  const td=cell(e.target);if(!td)return;
  halt(e);mark(td,!chosen.has(td));controls();
