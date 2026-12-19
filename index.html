@@ -1652,6 +1652,8 @@
   .gen-btn svg{width:13px;height:13px;stroke:currentColor;fill:none;flex:none;}
   .gen-label{font-size:.76rem;font-weight:700;margin-left:3px;letter-spacing:0;}
   .gen-edge:hover ~ .gen-btn, .gen-btn:hover{opacity:1;pointer-events:auto;transform:translateX(0);}
+  /* 多選時把左緣也留給建檔格，並中止已開始的滑入。 */
+  #tableWrap:is(.bulk-on,.tsel-on) :is(.gen-edge,.gen-btn){display:none;}
   .gen-btn:active{filter:brightness(1.05);}
   .gen-btn.gen-flash{animation:genFlash .5s ease;}
   @keyframes genFlash{0%{background:var(--accent-deep);}100%{background:var(--accent-tint);}}
@@ -4202,7 +4204,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.17I";
+const APP_VERSION = "2026.12.20B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -8823,7 +8825,7 @@ tableWrap.addEventListener("click", e=>{
   const genBtn = e.target.closest(".gen-btn");
   if (genBtn){
     e.stopPropagation();
-    if(!buyerNameMouse.matches||e.pointerType==="touch"||e.sourceCapabilities?.firesTouchEvents)return;
+    if(tableWrap.matches(".bulk-on,.tsel-on")||!buyerNameMouse.matches||e.pointerType==="touch"||e.sourceCapabilities?.firesTouchEvents)return;
     const it = tFindItem(genBtn);
     if (it){
       const nm = buildBuyerName(it);
@@ -8877,6 +8879,7 @@ tableWrap.addEventListener("click", e=>{
 
 // ---- 客戶需求:滑鼠懸浮直接預覽三段(僅有滑鼠的裝置;手機仍點擊展開) ----
 const needHover = document.getElementById("needHover");
+let needHoverCell = null;
 function showNeedHover(cell, it){
   if (!needHover) return;
   const seg = (sg, def) => {
@@ -8904,30 +8907,36 @@ function showNeedHover(cell, it){
   needHover.style.left = left + "px";
   needHover.style.top = top + "px";
   needHover.style.visibility = "";
+  needHoverCell = cell;
 }
-function hideNeedHover(){ if (needHover) needHover.classList.remove("show"); }
+function hideNeedHover(){
+  if (!needHoverCell) return;
+  needHover.classList.remove("show");
+  needHoverCell = null;
+}
 if (window.matchMedia && window.matchMedia("(hover: hover)").matches){
-  tableWrap.addEventListener("mouseover", e => {
-    if (openNeedId) return;                     // 已有一列展開時,暫停懸浮預覽(避免同時出現兩塊三段框)
+  // 按下就收起，放開後等游標再次移動才預覽，保留已選的格子。
+  window.addEventListener("pointerdown", hideNeedHover, true);
+  tableWrap.addEventListener("pointermove", e => {
+    if (e.buttons || e.pointerType === "touch" || openNeedId || document.hidden || !document.hasFocus()) return;
     const cell = e.target.closest(".tneed[data-need]");
-    if (!cell) return;
-    const from = e.relatedTarget;
-    if (from && cell.contains(from)) return;   // 在格子內移動 → 已顯示,不重繪
-    const tr = cell.closest("tr"); if (!tr) return;
-    const it = items.find(x => x.id === tr.dataset.id); if (!it) return;
-    if (typeof closeCatMenu === "function") closeCatMenu();   // 滑到需求欄觸發懸浮時,關掉開著的下拉/篩選,只留懸浮
+    if (cell === needHoverCell) return;
+    hideNeedHover();
+    if (!cell || tableWrap.matches(".bulk-touch-selecting,.tsel-on")) return;
+    const it = tFindItem(cell);
+    if (!it) return;
+    if (typeof closeCatMenu === "function") closeCatMenu();
     if (typeof closeOptMenu === "function") closeOptMenu();
     if (typeof closeColFlt === "function") closeColFlt();
     hideMultiHover();
     showNeedHover(cell, it);
   });
-  tableWrap.addEventListener("mouseout", e => {
-    const cell = e.target.closest(".tneed[data-need]");
-    if (!cell) return;
-    const to = e.relatedTarget;
-    if (to && cell.contains(to)) return;       // 仍在格子內 → 保持
-    hideNeedHover();
+  tableWrap.addEventListener("pointerout", e => {
+    if (needHoverCell?.contains(e.target) && !needHoverCell.contains(e.relatedTarget)) hideNeedHover();
   });
+  window.addEventListener("blur", hideNeedHover);
+  window.addEventListener("pagehide", hideNeedHover);
+  document.addEventListener("visibilitychange", hideNeedHover);
   window.addEventListener("scroll", hideNeedHover, true);
   window.addEventListener("resize", hideNeedHover);
 }
