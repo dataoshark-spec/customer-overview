@@ -4226,7 +4226,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.20G";
+const APP_VERSION = "2026.12.20H";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5435,9 +5435,11 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
     requestAnimationFrame(syncTableChrome);
     return "unchanged";
   }
-  if(modeChange && contentKey!==null){
+  // Switching views resets edit mode. The hidden table can still have edit
+  // controls. Convert those in place only if the entire saved render matches.
+  if(contentKey!==null && (modeChange || (reusable && !editMode && !window.isTableBusy()))){
     const clean=tableMarkupCache.matches(keyFor(signature,!editMode));
-    if(changeTableControls(list,fields,signature)){
+    if((modeChange || clean) && changeTableControls(list,fields,signature)){
       if(clean)tableMarkupCache.remember(contentKey);
       return;
     }
