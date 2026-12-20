@@ -4212,6 +4212,204 @@ return {create};
 });
 
 </script>
+<style id="recovery-style">
+/* Shared rescue dialog. Normal imports and save-error panels keep their own layout. */
+dialog#dataSafetyPanel.recovery-window {
+  --rescue-danger:#b43f28;
+  position:fixed; inset:0; margin:auto; box-sizing:border-box;
+  width:min(420px,calc(100% - 28px)); max-width:none;
+  height:fit-content; max-height:calc(100vh - 32px);
+  max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  display:block; padding:22px; border:0; border-radius:16px;
+  background:var(--card); color:var(--ink); overflow:auto; overscroll-behavior:contain;
+  box-shadow:0 12px 40px #14212833; text-align:center;
+  font:inherit; font-size:15px; line-height:1.6; outline:none;
+}
+[data-theme="dark"] dialog#dataSafetyPanel.recovery-window { --rescue-danger:#ffafa0 }
+dialog#dataSafetyPanel.recovery-window::backdrop { background:rgba(20,33,40,.6) }
+dialog#dataSafetyPanel.recovery-window:not([open]),dialog#dataSafetyPanel.recovery-window [hidden] { display:none }
+dialog#dataSafetyPanel.recovery-window #dataSafetyTitle {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  color:var(--rescue-danger); font:inherit; font-size:18px; font-weight:700;
+  line-height:1.5; margin:0; padding:0; text-align:center;
+}
+dialog#dataSafetyPanel.recovery-window #dataSafetyTitle::before { content:none }
+dialog#dataSafetyPanel.recovery-window #dataSafetyTitle svg { width:19px; height:19px; flex:none }
+dialog#dataSafetyPanel.recovery-window p {
+  color:var(--ink-soft); font:inherit; line-height:1.65; margin:10px 0 0;
+  overflow-wrap:anywhere; white-space:pre-line; text-align:center; text-wrap:balance;
+}
+dialog#dataSafetyPanel.recovery-window #dataSafetyDetail span {
+  display:inline-block; vertical-align:top; max-width:100%; white-space:normal; text-wrap:balance;
+}
+dialog#dataSafetyPanel.recovery-window #recoveryError,dialog#dataSafetyPanel.recovery-window strong {
+  color:var(--rescue-danger); font-weight:600;
+}
+dialog#dataSafetyPanel.recovery-window .rescue-file {
+  padding:7px 10px; border:1px solid var(--line); border-radius:9px;
+  white-space:normal; font-size:14px; color:var(--ink); overflow-wrap:anywhere;
+}
+dialog#dataSafetyPanel.recovery-window .rescue-buttons {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px;
+  margin:17px 0 0; padding:14px 0 0; border-top:1px solid var(--line);
+}
+dialog#dataSafetyPanel.recovery-window .rescue-buttons button {
+  box-sizing:border-box; margin:0; min-width:0; width:100%; min-height:46px;
+  padding:9px 6px; background:var(--card); color:var(--ink);
+  border:1px solid var(--line); border-radius:10px; cursor:pointer;
+  font:inherit; font-size:14px; font-weight:600; line-height:1.5;
+  display:flex; justify-content:center; align-items:center; touch-action:manipulation;
+}
+dialog#dataSafetyPanel.recovery-window .rescue-buttons button:only-child { grid-column:1/-1 }
+dialog#dataSafetyPanel.recovery-window .rescue-buttons button[data-recovery="confirm"] { color:white; background:#b4422c; border-color:#b4422c }
+dialog#dataSafetyPanel.recovery-window .rescue-buttons button:disabled { opacity:.62; cursor:wait }
+dialog#dataSafetyPanel.recovery-window .rescue-buttons button:focus-visible { outline:2px solid var(--ink-soft); outline-offset:2px }
+@media (hover:hover) and (pointer:fine) {
+  dialog#dataSafetyPanel.recovery-window .rescue-buttons button:enabled:hover { border-color:var(--ink-soft); filter:brightness(.94) }
+}
+@media (max-width:360px) {
+  dialog#dataSafetyPanel.recovery-window { padding:18px 16px; font-size:14px }
+  dialog#dataSafetyPanel.recovery-window .rescue-buttons { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-height:420px) {
+  dialog#dataSafetyPanel.recovery-window { padding:14px; max-height:calc(100dvh - 16px) }
+  dialog#dataSafetyPanel.recovery-window p { margin-top:6px }
+  dialog#dataSafetyPanel.recovery-window .rescue-buttons { margin-top:10px; padding-top:9px }
+}
+
+</style>
+<script id="recovery-ui">
+// Only used for local recovery. Reading or validating a file must never apply it.
+window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,maxBytes,prepare}){
+  const previous=document.getElementById("dataSafetyPanel");
+  if(previous?.dataset.stage==="committing")return previous;
+  previous?.remove();
+  const box=document.createElement("dialog");
+  box.id="dataSafetyPanel";
+  box.className="recovery-window";
+  box.setAttribute("role","alertdialog");
+  box.setAttribute("aria-modal","true");
+  box.setAttribute("aria-labelledby","dataSafetyTitle");
+  box.setAttribute("aria-describedby","dataSafetyDetail recoveryFile recoveryError");
+  box.innerHTML=`
+    <h2 id="dataSafetyTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M10.2 4.3q1.8-3.3 3.6 0l8.1 13.9q1.4 2.5-1.8 2.5H3.9q-3.2 0-1.8-2.5ZM12 9v5m0 3v.1"/></svg><span></span></h2>
+    <p id="dataSafetyDetail" aria-live="polite"></p>
+    <p id="recoveryFile" class="rescue-file" dir="auto" hidden></p>
+    <p id="recoveryError" role="alert" aria-atomic="true" hidden></p>
+    <input type="file" hidden accept=".json,application/json">
+    <div class="rescue-buttons"></div>`;
+  const title=box.querySelector("h2 span"),detail=box.querySelector("#dataSafetyDetail");
+  const error=box.querySelector("#recoveryError"),fileName=box.querySelector("#recoveryFile");
+  const actions=box.querySelector(".rescue-buttons"),picker=box.querySelector("input");
+  let pending=null;
+  function add(key,text,fn){
+    const b=document.createElement("button");
+    b.type="button";b.dataset.recovery=key;b.textContent=text;
+    b.addEventListener("click",fn);actions.append(b);
+    return b;
+  }
+  function showError(message){
+    error.textContent=message||"";
+    error.hidden=!message;
+  }
+  // Balance each sentence independently of the forced line breaks in the description.
+  function sentence(text){
+    const line=document.createDocumentFragment();
+    const split=text.indexOf("，")+1;
+    const lead=document.createElement("span");
+    lead.textContent=text.slice(0,split);
+    const tail=document.createElement("span");
+    tail.textContent=text.slice(split);
+    if(split)line.append(lead);
+    line.append(tail);
+    return line;
+  }
+  function busy(stage){
+    box.dataset.stage=stage;
+    for(const b of actions.children)b.disabled=true;
+    showError("");
+  }
+  function home(problem="",focus="export"){
+    pending=null; picker.value=""; box.dataset.stage="rescue";
+    fileName.hidden=true;fileName.textContent="";
+    title.textContent="資料需要先檢查";
+    detail.replaceChildren(reason||appName+"無法讀取本機資料。","\n",sentence("已暫停寫入與同步，建議先匯出原始資料。"));
+    actions.replaceChildren();
+    add("export","匯出原始資料",async()=>{
+      if(box.dataset.stage!=="rescue")return;
+      busy("exporting");
+      try{await exportRaw();if(box.isConnected)home();}
+      catch(e){if(box.isConnected)home(e?.message||"無法匯出原始資料，請稍後再試。");}
+    });
+    if(prepare)add("choose","選擇備份還原",()=>{
+      if(box.dataset.stage==="rescue"){picker.value="";picker.click();}
+    });
+    showError(problem);
+    if(box.open)actions.querySelector('[data-recovery="'+focus+'"]')?.focus({preventScroll:true});
+    box.scrollTop=0;
+  }
+  function confirmFile(file,plan){
+    pending=plan;
+    box.dataset.stage="confirm";
+    title.textContent="確認完整還原？";
+    const count=plan.count;
+    const impact=document.createElement("strong");
+    impact.textContent=count===0?"這份備份沒有資料，還原後清單將會清空。":"完整還原會取代目前資料。";
+    detail.replaceChildren("備份檔內有 "+count+" 筆"+(appName==="客戶總覽"?"客戶":"物件")+"資料。\n",impact);
+    if(plan.warning)detail.append("\n",sentence(plan.warning));
+    fileName.textContent=file.name;fileName.hidden=false;
+    actions.replaceChildren();
+    const cancel=add("cancel","取消",()=>{if(pending)home("","choose")});
+    add("confirm","確認還原",async event=>{
+      if(!pending||box.dataset.stage!=="confirm"||event.detail>1)return;
+      const task=pending;pending=null;busy("committing");
+      detail.textContent="正在還原資料，請稍候。";
+      try{
+        await task.commit();
+        if(box.isConnected){box.close();box.remove();}
+      }catch(e){
+        if(box.isConnected)home(e?.message||"未能完成還原，請確認原始資料後再試。","choose");
+      }
+    });
+    cancel.focus({preventScroll:true});box.scrollTop=0;
+  }
+  picker.addEventListener("change",async()=>{
+    const file=picker.files?.[0];
+    if(!file||!prepare||box.dataset.stage!=="rescue")return;
+    busy("reading");picker.value="";
+    try{
+      const limitMB=maxBytes%(1024*1024)===0?maxBytes/(1024*1024):maxBytes/1000000;
+      if(file.size>maxBytes)throw new Error("備份檔案過大，請選擇 "+limitMB+" MB 以內的檔案。");
+      let raw,parsed;
+      try{raw=await file.text()}catch{throw new Error("無法讀取備份檔，請重新選擇檔案後再試。")}
+      try{parsed=JSON.parse(raw)}catch{throw new Error("備份檔格式不正確，請選擇"+appName+"匯出的 JSON 檔。")}
+      if(!box.isConnected)return;
+      const plan=await prepare(parsed);
+      if(!Number.isSafeInteger(plan?.count)||plan.count<0||typeof plan.commit!=="function")throw new Error("無法確認備份內容，請重新選擇備份檔。");
+      if(box.isConnected)confirmFile(file,plan);
+    }catch(e){if(box.isConnected)home(e?.message||"無法匯入備份，請重新選擇檔案。","choose")}
+  });
+  // A cancelled preview returns to protection. It must not expose the underlying app.
+  box.addEventListener("cancel",e=>{e.preventDefault();if(pending)home("","choose")});
+  // Repeated platform back requests can deliver a non-cancellable close event.
+  // Successful commits remove the dialog, so only reopen a still-protected one.
+  box.addEventListener("close",()=>{
+    if(!box.isConnected||box.open)return;
+    if(pending)home("","choose");
+    box.showModal();
+  });
+  box.addEventListener("keydown",e=>{
+    e.stopPropagation();
+    if(e.key==="Escape"){e.preventDefault();if(pending)home("","choose")}
+    if(e.key==="Enter"&&e.repeat)e.preventDefault();
+  });
+  home();
+  document.body.append(box);
+  box.showModal();
+  return box;
+};
+
+</script>
 <script id="customer-recovery-store">
 /* 本機安全副本：交易完成後才允許還原取代現有資料。 */
 (function(){
@@ -4238,7 +4436,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.21C";
+const APP_VERSION = "2026.12.21D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4445,15 +4643,21 @@ let customerMarkAppearance=null;
 const PREFERENCE_STORAGE_KEYS={cats:"customer_app_cats_v4",density:"customer_app_density_v1",sort:"customer_app_sort_v1",colw:"customer_app_colw_v1",theme:"customer_app_theme_v1",opts:"customer_app_opts_v1",statusColors:"customer_app_status_colors_v1",fltorder:"customer_app_fltorder_v1",expfocus:"customer_app_expfocus_v1",optorder:"customer_app_optorder_v1",colFilter:"customer_app_filters_v1",fltB:"customer_app_filters_v1"};
 const bootPreferenceStorage=(()=>{const raw={};for(const [k,key] of Object.entries({...PREFERENCE_STORAGE_KEYS,catsAt:"customer_app_cats_ts_v1",settingsAt:"customer_app_settings_ts_v1"})){try{raw[k]=localStorage.getItem(key);}catch(e){raw[k]=null;}}return raw;})();
 var statusColorsReady = false;
+const DATA_V6_KEY = "customer_app_state_v6";
+const CATS_KEY = "customer_app_cats_v4";
 const STORE_KEY = "customer_app_data_v4";
 const DELETED_KEY = "customer_app_deleted_v1";
 const DEVICE_KEY = "customer_app_deviceid_v1";
 const BASE_TS = 1700000000000; // 舊/示範資料的預設時間戳(2023);任何實際新增或編輯都會比它新
 let onlyStatusWriteFailed = false;
-const storageOK = (() => {
-  try { localStorage.setItem("__probe","1"); localStorage.removeItem("__probe"); return true; }
-  catch (e) { return false; }
-})();
+// A full storage area may still be completely readable.
+function canWriteStorage(){
+  try {
+    const key="__probe",old=localStorage.getItem(key);
+    if(old!==null){localStorage.setItem(key,old);return true;}
+    localStorage.setItem(key,"1");localStorage.removeItem(key);return true;
+  }catch{return false;}
+}
 let uidc = Date.now();
 // id 加上裝置尾碼:舊寫法只用「開啟時刻毫秒數遞增」,兩台裝置的遞增範圍在毫秒級巧合下可能重疊,
 // 撞出相同 id 時雲端合併會把兩筆不同客戶當成同一筆(晚更新的無聲蓋掉另一筆)。
@@ -4462,22 +4666,44 @@ let uidc = Date.now();
 const uid = () => "p" + (uidc++).toString(36) + "-" + deviceId.slice(4, 8);
 
 // 每台裝置固定 id（第一次啟動產生一次，之後雲端同步用來標記「這筆是哪台寫的」）
+let newDevice=false,initializeList=false;
 function loadDeviceId(){
-  if (storageOK){ try {
+  try {
     let d = localStorage.getItem(DEVICE_KEY);
-    if (!d){ d = "dev-" + Math.random().toString(36).slice(2,8) + Date.now().toString(36).slice(-4); localStorage.setItem(DEVICE_KEY, d); }
+    if (!d){ d = "dev-" + Math.random().toString(36).slice(2,8) + Date.now().toString(36).slice(-4); newDevice=true; }
     return d;
-  } catch (e) {} }
+  } catch (e) {}
   return "dev-" + Math.random().toString(36).slice(2,8);
 }
 const deviceId = loadDeviceId();
 
 
+// Recovery is pinned to the values observed at the first failed read.
+// Never export account data or silently rebase the restore onto a repaired tab.
+const recoveryKeys=[DATA_V6_KEY,STORE_KEY,DELETED_KEY,CATS_KEY];
+const repairKey="customer_app_repair_v6", accountKey="customer_app_gauth_v1";
+let recoverySnapshot=null, recoveryReadFailed=false;
 function markCorruptStore(key,raw,error){
-  if(error&&(error.code==="unsupported_format"||error.message==="too_many"))window._unreadableFormat=true;window._storageCorrupt=true;(window._corruptRaw ||= {})[key]=raw;}
+  if(error?.code==="unsupported_format"||error?.message==="too_many")window._unreadableFormat=true;
+  window._storageCorrupt=true;
+  if(!recoverySnapshot){
+    recoverySnapshot=new Map();
+    for(const k of [...recoveryKeys,accountKey,repairKey]){
+      try{recoverySnapshot.set(k,localStorage.getItem(k));}catch{recoveryReadFailed=true;}
+    }
+  }
+  if(raw===undefined)recoveryReadFailed=true;
+  else{
+    (window._corruptRaw ||= {})[key]=raw;
+    recoverySnapshot.set(key,raw);
+  }
+  // Also covers corruption first observed during a write or rename.
+  queueMicrotask(()=>{if(window._storageCorrupt)showCustomerRecovery();});
+}
 function loadItems(){
-  if(!storageOK){window._saveError=true;return [];}
-  const stateRaw=localStorage.getItem("customer_app_state_v6");
+  let stateRaw,raw;
+  try{stateRaw=localStorage.getItem(DATA_V6_KEY);}
+  catch{markCorruptStore(DATA_V6_KEY,undefined);return [];}
   if(stateRaw!==null){
     try{
       window._bootState=CustomerDataCore.validateState(JSON.parse(stateRaw));
@@ -4487,12 +4713,13 @@ function loadItems(){
     }
     catch(e){markCorruptStore("customer_app_state_v6",stateRaw,e);return [];}
   }
-  const raw=localStorage.getItem(STORE_KEY);
+  try{raw=localStorage.getItem(STORE_KEY);}
+  catch{markCorruptStore(STORE_KEY,undefined);return [];}
   if(raw!==null){
     try{return CustomerDataCore.normalizeBackup({app:"customer",items:JSON.parse(raw)},uid).items;}
     catch(e){markCorruptStore(STORE_KEY,raw,e);return [];}
   }
-  try{localStorage.setItem(STORE_KEY,"[]");}catch(e){window._saveError=true;}
+  initializeList=true;
   return [];
 }
 
@@ -4521,8 +4748,8 @@ let items = loadItems();
 
 function loadDeleted(){
   if(window._bootState)return CustomerDataCore.project(window._bootState).deleted;
-  let raw=null;try{raw=localStorage.getItem(DELETED_KEY);const p=CustomerDataCore.normalizeBackup({app:"customer",items:[],deleted:JSON.parse(raw||"{}")});return p.deleted;}
-  catch(e){markCorruptStore(DELETED_KEY,raw);return {};}
+  let raw;try{raw=localStorage.getItem(DELETED_KEY);const p=CustomerDataCore.normalizeBackup({app:"customer",items:[],deleted:JSON.parse(raw??"{}")});return p.deleted;}
+  catch(e){markCorruptStore(DELETED_KEY,raw,e);return {};}
 }
 
 function saveDeleted(){
@@ -4547,17 +4774,23 @@ const DEFAULT_CATS = [
   {key:"透套", label:"透天套房", color:"#4A6B2A"},
   {key:"商辦", label:"商業辦公", color:"#B03060"},
 ];
-const CATS_KEY = "customer_app_cats_v4";
 
 function loadCats(){
   if(window._bootState)return window._bootState.prefs.cats?CustomerDataCore.project(window._bootState).cats:DEFAULT_CATS.map(c=>({...c}));
-  let raw=null;try{raw=localStorage.getItem(CATS_KEY);if(raw!==null){const c=JSON.parse(raw);CustomerDataCore.categories(c);return c;}}
-  catch(e){markCorruptStore(CATS_KEY,raw);}
+  let raw;try{raw=localStorage.getItem(CATS_KEY);if(raw!==null){const c=JSON.parse(raw);CustomerDataCore.categories(c);return c;}}
+  catch(e){markCorruptStore(CATS_KEY,raw,e);}
   return DEFAULT_CATS.map(c=>({...c}));
 }
 function saveCats(){if(window._storageCorrupt||!storageOK)return;try{localStorage.setItem(CATS_KEY,JSON.stringify(cats));}catch(e){onlyStatusWriteFailed=false;window._saveError=true;}}
 
 let cats = loadCats();
+// Do not initialize legacy mirrors until every customer store has been checked.
+const storageOK=window._storageCorrupt?!recoveryReadFailed:canWriteStorage();
+if(!storageOK&&!window._storageCorrupt)window._saveError=true;
+if(storageOK&&!window._storageCorrupt){
+  if(newDevice)try{localStorage.setItem(DEVICE_KEY,deviceId);}catch{}
+  if(initializeList)try{localStorage.setItem(STORE_KEY,"[]");}catch{window._saveError=true;}
+}
 
 function countCategories(rows){
   const counts=new Map(cats.map(c=>[c.key,0]));
@@ -12187,7 +12420,7 @@ tableWrap.addEventListener("focusout", function(){ setTimeout(function(){ if (wi
 
 // ---- Card density (正常 / 緊湊):不再有獨立按鈕,藏在卡片「正常」模式的長按裡 ----
 function loadDensity(){ if (storageOK){ try { return localStorage.getItem("customer_app_density_v1") || "normal"; } catch (e) {} } return "normal"; }
-function saveDensity(){ if (storageOK){ try { localStorage.setItem("customer_app_density_v1", density); } catch (e) {} } }
+function saveDensity(){ if (storageOK&&!window._storageCorrupt){ try { localStorage.setItem("customer_app_density_v1", density); } catch (e) {} } }
 let density = loadDensity();
 function setDensity(d, redraw = true){
   density = (d === "compact") ? "compact" : "normal";
@@ -12447,6 +12680,7 @@ function dismissToast(token){
   if(toastEl.dataset.level==="working")delete toastEl.dataset.level;
 }
 function toastDetail(msg, detail, detailClass, pickerResult=false, level){
+  if(window._storageCorrupt)return;
   stopToastPlacement();
   document.querySelector(".history-feedback.show")?.classList.remove("show");
   // Native data dialogs are above all document z-indices.
@@ -13723,6 +13957,7 @@ function unhideOpt(key, v){
 // 一次性修復:同一個值同時在「自訂」與「已刪除」名單 → 以自訂加入為準(解除隱藏)。
 // 初始化階段不呼叫 saveOpts(此時 onLocalChange 尚未定義),僅寫回本機。
 (function reconcileOpts(){
+  if(window._storageCorrupt)return;
   let ch = false;
   ["area","rooms","ptype","pnum"].forEach(k => {
     const c = (customOpts[k] || []).map(String);
@@ -14922,7 +15157,7 @@ function tabModeToggleAllowed(){
 }
 document.addEventListener("keydown", e => {
   if (e.key !== "Tab") return;
-  if (e.target.closest?.("#fieldOrder,#columnTextDialog,#mark-color-dialog,#optionDeleteDialog")) return;
+  if (e.target.closest?.("#dataSafetyPanel,#fieldOrder,#columnTextDialog,#mark-color-dialog,#optionDeleteDialog")) return;
   if(needOrderBusy&&e.target.closest(".need-order-menu,.need-order-mini"))return;
   if (!e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && tabModeToggleAllowed()){
     e.preventDefault();
@@ -14996,6 +15231,7 @@ function applySettings(s, redraw = true){
 function backupData(){
   if(window._storageCorrupt)return rescueData();
   storeCurrentState();
+  if(window._storageCorrupt)return rescueData();
   const snapshot=captureLocalState();
   return {version:6,app:"customer",exportedAt:new Date().toISOString(),deviceId,...DataCore.project(snapshot),syncState:snapshot};
 }
@@ -15043,10 +15279,11 @@ function validateBackup(parsed){return DataCore.normalizeBackup(parsed,uid);}
 
 const importFile = document.getElementById("importFile");
 
-async function applyBackup(parsed,mode="replace"){
+async function applyBackup(parsed,mode="replace",verifyRecovery=null){
   const normalized=validateBackup(parsed);
   if(window._unreadableFormat)throw new Error("本機資料格式無法確認，請匯出原始資料並更新客戶總覽");
-  if(window._storageCorrupt&&mode!=="replace")throw new Error("本機資料損壞時，請使用完整還原");
+  if(window._storageCorrupt&&(mode!=="replace"||!verifyRecovery))throw new Error("本機資料損壞時，請使用完整還原");
+  verifyRecovery?.();
   if(typeof closeNeedExp==="function")closeNeedExp();
   if(typeof hideNeedHover==="function")hideNeedHover();
   if(!window._storageCorrupt&&!storeCurrentState())throw new Error("本機修改尚未安全保存，請先匯出備份後再匯入");
@@ -15055,11 +15292,18 @@ async function applyBackup(parsed,mode="replace"){
   const unchanged=()=>restoreEmail===syncEmail&&DataCore.equal(before,dataState)&&stored===localStorage.getItem(DATA_V6_KEY)&&DataCore.equal(localBefore,captureLocalState());
   let restoreBase=before, repair=null;
   if(mode==="replace"&&syncConnected&&window.prepareCloudRestore){
-    repair=await window.prepareCloudRestore();
+    try{repair=await window.prepareCloudRestore();}
+    catch(e){
+      if(!verifyRecovery||["請連上網路後再完整還原","同步正在進行，請稍後重試"].includes(e.message))throw e;
+      throw new Error("無法確認雲端資料，請檢查連線與同步帳號後再試。");
+    }
+    verifyRecovery?.();
     const remote=repair.state;
     if(remote&&DataCore.epochCmp(remote.epoch,restoreBase.epoch)>0)restoreBase=remote;
   }
-  await CustomerRecovery.put(mode==="replace"?"完整還原前":"合併匯入前",backupData());
+  try{await CustomerRecovery.put(mode==="replace"?"完整還原前":"合併匯入前",backupData());}
+  catch(e){if(!verifyRecovery)throw e;throw new Error("無法建立安全副本，請先匯出原始資料再試。");}
+  verifyRecovery?.();
   if(mode==="merge")await CustomerRecovery.put("合併匯入的來源備份",parsed);
   if(!unchanged())throw new Error("資料剛有更新，請重新選擇匯入");
   const fallback=collectSettings();
@@ -15073,12 +15317,40 @@ async function applyBackup(parsed,mode="replace"){
     next=DataCore.restore(restoreBase,v,DataCore.newId());
   }
 
+  let repairRaw;
   if(repair?.damaged.length){
     await CustomerRecovery.put("雲端損壞檔案原始副本",{app:"customer-rescue",raw:repair.damaged});
     if(!unchanged())throw new Error("資料剛有更新，請重新選擇匯入");
-    localStorage.setItem("customer_app_repair_v6",JSON.stringify({email:syncEmail,epoch:next.epoch,files:repair.damaged.map(f=>({id:f.id,name:f.name}))}));
+    repairRaw=JSON.stringify({email:syncEmail,epoch:next.epoch,files:repair.damaged.map(f=>({id:f.id,name:f.name}))});
   }
-  paintDataState(DataCore.autoLatest(next));
+  const restored=DataCore.autoLatest(next);
+  if(verifyRecovery){
+    DataCore.validateState(restored);
+    checkRecoveryCount(restored,normalized);
+    const encoded=JSON.stringify(restored);
+    verifyRecovery();
+    if(repairRaw)localStorage.setItem(repairKey,repairRaw);
+    try{localStorage.setItem(DATA_V6_KEY,encoded);}
+    catch(e){
+      // A rejected envelope must not leave an orphaned cloud repair decision.
+      if(repairRaw&&localStorage.getItem(repairKey)===repairRaw){
+        const prior=recoverySnapshot.get(repairKey);
+        if(prior===null)localStorage.removeItem(repairKey);else localStorage.setItem(repairKey,prior);
+      }
+      throw e;
+    }
+    if(localStorage.getItem(DATA_V6_KEY)!==encoded)throw new Error("資料剛有更新，請重新選擇匯入");
+    try{paintDataState(restored,true);}
+    catch{
+      // The verified durable envelope is already committed. Never reapply a file
+      // just because repainting the old, damaged page failed.
+      location.reload();return;
+    }
+    recoverySnapshot=null;
+  }else{
+    if(repairRaw)localStorage.setItem(repairKey,repairRaw);
+    paintDataState(restored);
+  }
   if(mode==="replace"&&repair&&!repair.damaged.length){
     // Clear only the obsolete repair confirmed by this restore. Another tab or
     // account may already have recorded a newer decision.
@@ -15127,6 +15399,7 @@ function backupSourcePreview(backup){
   return details;
 }
 function confirmApplyBackup(parsed){
+  if(window._storageCorrupt)return showCustomerRecovery();
   if(window._unreadableFormat){toast("已保留本機資料，請先匯出原始資料並更新客戶總覽");return;}
   let normalized;
   try{normalized=validateBackup(parsed);}catch(e){
@@ -15281,7 +15554,7 @@ document.getElementById("setBack").addEventListener("click", closeSettings);
 
 // 開機還原上次畫面:上次在列表 → 直接回到該分類的列表(分類已被刪除則回「全部」);上次在封面 → 維持預設
 function restoreInitialList(){
-  if (!storageOK) return;
+  if (!storageOK||window._storageCorrupt) return;
   let nav = null;
   try { nav = JSON.parse(localStorage.getItem(NAV_KEY) || "null"); } catch(err){}
   if (nav && nav.screen === "list"){
@@ -15946,7 +16219,6 @@ catListEl.addEventListener("keydown",e=>{
 })();
 
 // v6 single-envelope local state and recovery controls.
-const DATA_V6_KEY = "customer_app_state_v6";
 const DataCore = CustomerDataCore;
 const editActor = deviceId + "-" + DataCore.newId();
 let applyingDataState = false;
@@ -16889,6 +17161,7 @@ async function acceptMergedState(incoming,guard=()=>{}){
       if(pendingLocalBackup&&!DataCore.equal(pendingLocalBackup,before))await CustomerRecovery.put("自動採用較新修改前：原本畫面資料",stateBackup(pendingLocalBackup));
       if(!DataCore.equal(before,incoming))await CustomerRecovery.put("自動採用較新修改前：收到的資料",stateBackup(incoming));
       guard();
+      if(window._storageCorrupt)return false;
       if(autoApplyEditing()||stored!==localStorage.getItem(DATA_V6_KEY)||!DataCore.equal(baseline,dataState)||(adoptingRestore?!DataCore.equal(visibleBefore,dataView()):!DataCore.equal(before,captureLocalState()))){
         queueMergedState(incoming);scheduleAutoLatest();return false;
       }
@@ -16977,22 +17250,119 @@ function openOptionRenameDialog(key,oldName,returnFocus,label=RENAME_FIELDS[key]
   dialog.addEventListener("close",()=>{dialog.remove();applyPendingMergeIfAny();returnFocus?.();},{once:true});
   updatePreview();document.body.append(dialog);dialog.showModal();
 }
+function assertRecoveryCurrent(){
+  if(!window._storageCorrupt||window._unreadableFormat||recoveryReadFailed||!recoverySnapshot)
+    throw new Error("無法確認本機資料，請保留原始資料並重新開啟客戶總覽。");
+  for(const [key,value] of recoverySnapshot){
+    if(localStorage.getItem(key)!==value)
+      throw new Error("本機資料或帳號已更新，請重新開啟客戶總覽後再確認。");
+  }
+}
+function checkRecoveryCount(state,normalized){
+  const rows=DataCore.project(state).items;
+  const ids=new Set(rows.map(row=>row.id));
+  if(rows.length!==normalized.items.length||normalized.items.some(row=>!ids.has(row.id)))
+    throw new Error("備份筆數與還原結果不符，請重新確認備份檔。");
+  return rows.length;
+}
+function prepareCustomerRecovery(parsed,afterCommit){
+  let normalized,count;
+  try{
+    const rows=Array.isArray(parsed)?parsed:parsed?.items;
+    if(!Array.isArray(rows)||(!rows.length&&parsed.app!=="customer")||
+       (parsed.app!==undefined&&parsed.app!=="customer")||detectBackupApp(parsed)==="property")
+      throw new Error("wrong_app");
+    if(!Array.isArray(parsed)){
+      // Reject mixed envelopes even when a legacy parser would ignore extra keys.
+      const known=["version","app","exportedAt","deviceId","items","deleted","cats","settings","syncState","theme","opts","colw"];
+      if(Object.keys(parsed).some(k=>!known.includes(k))||
+         ("version" in parsed&&(!["string","number"].includes(typeof parsed.version)||!/^[1-6]$/.test(String(parsed.version))))||
+         ("syncState" in parsed&&!parsed.syncState))throw new Error("format");
+      // A bare empty array is not sufficient evidence of an intentional reset.
+      if(!rows.length&&(parsed.version!==6||typeof parsed.exportedAt!=="string"||
+          new Date(parsed.exportedAt).toISOString()!==parsed.exportedAt||
+          typeof parsed.deviceId!=="string"||!parsed.deviceId.trim()||
+          !Array.isArray(parsed.cats)||!parsed.deleted||!parsed.settings||!parsed.syncState))
+        throw new Error("format");
+    }
+    normalized=validateBackup(parsed);
+    const preview=DataCore.autoLatest(DataCore.restore(dataState,normalized,DataCore.newId()));
+    DataCore.validateState(preview);
+    count=checkRecoveryCount(preview,normalized);
+  }catch(e){
+    if(e.message==="wrong_app")throw new Error("無法確認這是客戶總覽的備份檔，請重新選擇。");
+    if(e.message==="too_many")throw new Error("資料超過 5000 筆上限，請重新確認備份檔。");
+    throw new Error("備份內容不完整、格式不支援或資料不一致，請選擇有效的客戶總覽備份檔。");
+  }
+  const connected=syncConnected,email=syncEmail;
+  const verify=()=>{
+    assertRecoveryCurrent();
+    if(syncConnected!==connected||syncEmail!==email||autoApplyBusy)
+      throw new Error("資料或同步狀態已變更，請重新開啟客戶總覽後再確認。");
+  };
+  try{verify();}catch(e){throw recoveryMessage(e);}
+  return {count,warning:connected?"還原結果將同步至其他已連結的裝置。":"若已啟用同步，同步後也會更新 Google 雲端資料。",
+    async commit(){
+      try{
+        verify();
+        await applyBackup(normalized,"replace",verify);
+        afterCommit();
+      }catch(e){throw recoveryMessage(e);}
+    }
+  };
+}
+function recoveryMessage(error){
+  // Surface only local, actionable messages. Drive and browser errors may contain private details.
+  const text=error?.message;
+  if(["無法確認本機資料，請保留原始資料並重新開啟客戶總覽。","本機資料或帳號已更新，請重新開啟客戶總覽後再確認。",
+      "資料或同步狀態已變更，請重新開啟客戶總覽後再確認。","資料剛有更新，請重新選擇匯入",
+      "備份筆數與還原結果不符，請重新確認備份檔。","請連上網路後再完整還原","同步正在進行，請稍後重試",
+      "無法確認雲端資料，請檢查連線與同步帳號後再試。","無法建立安全副本，請先匯出原始資料再試。"].includes(text))return new Error(text);
+  return new Error(error?.name==="QuotaExceededError"?"本機儲存空間不足，請先匯出原始資料再重試。":"未能完成還原，請先匯出原始資料，確認儲存空間與權限後再試。");
+}
+function showCustomerRecovery(){
+  if(!window._storageCorrupt||document.querySelector("#dataSafetyPanel[open]"))return;
+  const reason=recoveryReadFailed?"本機儲存空間無法完整讀取，請檢查權限後重新開啟客戶總覽。":
+    window._unreadableFormat?"此版本無法確認本機資料格式，僅能匯出原始資料。請更新客戶總覽。":"";
+  let lastConfirm=null;
+  const dialog=window.openRecoveryDialog({
+    appName:"客戶總覽",...(reason?{reason}:{}),maxBytes:20*1024*1024,
+    exportRaw(){
+      try{
+        const raw=rescueData();
+        if(recoveryKeys.some(k=>!Object.hasOwn(raw.raw,k)))throw new Error();
+        downloadJSON(raw,"客戶總覽原始資料_救援.json");
+      }catch{throw new Error("無法完整匯出原始資料，請檢查本機讀取和下載權限後再試。");}
+    },
+    prepare:reason?null:parsed=>prepareCustomerRecovery(parsed,()=>{
+      if(lastConfirm)guardOrderRepeat(lastConfirm);
+    })
+  });
+  dialog.addEventListener("click",e=>{
+    if(e.target.closest('[data-recovery="confirm"]'))lastConfirm=e.detail===1?e:null;
+  },true);
+}
 function updateDataNotice(){/* completion-check:start */window.refreshCompletionCheck?.();/* completion-check:end */
   const el=document.getElementById("dataNotice");if(!el)return;
-  el.hidden=!window._storageCorrupt&&!window._saveError&&!window._autoApplyError;
+  el.hidden=!!window._storageCorrupt||(!window._saveError&&!window._autoApplyError);
   el.classList.toggle("save-warning",!!window._saveError&&!window._storageCorrupt&&!window._unreadableFormat);
-  if(window._unreadableFormat)el.innerHTML='此版本無法確認本機資料格式。請保留原始資料並更新客戶總覽。<button class="s-btn" data-rescue>匯出原始資料</button>';
-  else if(window._storageCorrupt)el.innerHTML='本機資料無法讀取，已停止改寫與同步。<button class="s-btn" data-rescue>匯出原始資料</button><button class="s-btn" data-import>匯入備份還原</button>';
+  if(window._storageCorrupt){
+    el.replaceChildren();
+    showCustomerRecovery();
+    return;
+  }
   else if(window._saveError)el.innerHTML='<h2><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.7v5m0 3.5v.1"/></svg><span>變更尚未儲存</span></h2><p>本機儲存失敗，修改尚未安全保存。<br>請保留目前畫面，先匯出備份。</p><div class="rescue-actions"><button class="s-btn" data-rescue>匯出備份檔</button></div>';
   else if(window._autoApplyError)el.innerHTML='自動整理尚未完成，原資料皆已保留。<button class="s-btn" data-auto-retry>重試整理</button><button class="s-btn" data-rescue>匯出備份</button>';
   else el.textContent="";
   el.querySelector("[data-rescue]")?.addEventListener("click",downloadBackup);
-  el.querySelector("[data-import]")?.addEventListener("click",()=>importFile.click());
   el.querySelector("[data-auto-retry]")?.addEventListener("click",runAutoLatest);
 }
 function rescueData(){
   const raw={};
-  for(const k of [STORE_KEY,DELETED_KEY,CATS_KEY,DATA_V6_KEY]){try{raw[k]=localStorage.getItem(k);}catch(e){}}
+  for(const k of recoveryKeys){
+    if(recoverySnapshot?.has(k))raw[k]=recoverySnapshot.get(k);
+    else try{raw[k]=localStorage.getItem(k);}catch{}
+  }
   return {app:"customer-rescue",exportedAt:new Date().toISOString(),raw,...(window._corruptRaw?{damaged:window._corruptRaw}:{})};
 }
 function downloadJSON(value,name){
@@ -17001,8 +17371,8 @@ function downloadJSON(value,name){
 }
 document.addEventListener("click",e=>{
   if(!window._storageCorrupt)return;
-  if(e.target.closest("#dataNotice,dialog.data-dialog,#exportBtn,#importBtn,#cloudImportBtn,#importFile"))return;
-  e.preventDefault();e.stopImmediatePropagation();toast("請先匯出原始資料，再從有效備份完整還原");
+  if(e.target.closest("#dataSafetyPanel[open]"))return;
+  e.preventDefault();e.stopImmediatePropagation();showCustomerRecovery();
 },true);
 updateDataNotice();
 
@@ -17438,7 +17808,7 @@ let syncConnected = false, syncEmail = null;
     if(window.isTableBusy({includeCategoryManager:dirty||!!window._pendingMerge})||detailBg.classList.contains("open")){clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(),2000);return {ok:false,reason:"editing"};}
     const thisRun=++syncGen;/* completion-check:start */const syncCheckEmail=syncEmail,syncCheckSession=checkSession;beginSyncDisplay();/* completion-check:end */
     syncAbort=new AbortController();const runAbort=syncAbort;
-    const guard=()=>{if(thisRun!==syncGen||runAbort.signal.aborted||!syncConnected)throw new DOMException("同步已中止","AbortError");};
+    const guard=()=>{if(window._storageCorrupt||thisRun!==syncGen||runAbort.signal.aborted||!syncConnected)throw new DOMException("同步已中止","AbortError");};
     inFlight=true;setStatus("同步中…","busy");
     const watchdog=setTimeout(()=>runAbort.abort(),SYNC_WATCHDOG_MS);
     let complete=false;
