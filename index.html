@@ -4226,7 +4226,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.20C";
+const APP_VERSION = "2026.12.20D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -18850,9 +18850,14 @@ function controls(){
 function hideMenu(){
  menu.hidden=true;count.setAttribute('aria-expanded','false');
 }
-function stop(){
- if(!press)return;
- clearTimeout(press.timer);cancelAnimationFrame(press.raf);press=null;
+function stop(commit=false){
+ const d=press;if(!d)return;
+ clearTimeout(d.timer);cancelAnimationFrame(d.raf);press=null;
+ // A cancelled gesture leaves all earlier strokes intact.
+ if(commit!==true&&d.added?.size){
+   for(const td of d.added)mark(td,false);
+   controls();
+ }
 }
 function preventScroll(e){
  if(!press)return;
@@ -18930,17 +18935,51 @@ menu.querySelector('[data-copy]').onclick=async()=>{
  try{await navigator.clipboard.writeText(text);copied=true}catch{copied=legacyCopy(text)}
  toast(copied?'已複製文字':'未能複製文字');
 };
-// Only the moving endpoint changes. Never remove a selection made by an earlier stroke.
-function extend(d,to){
- if(to===d.cur)return;
- const lo=Math.min(d.anchor,to),hi=Math.max(d.anchor,to);
- for(let i=Math.min(d.cur,to);i<=Math.max(d.cur,to);i++){
-   const td=d.rows[i].cells[d.col];
-   if(i>=lo&&i<=hi){
-     if(!chosen.has(td)){d.added.add(td);mark(td,true)}
-   }else if(d.added.delete(td))mark(td,false);
+// Touch sweeps change only the strips entering or leaving the anchored rectangle.
+function extend(d,row,col){
+ const old=d.range;
+ if(old.row===row&&old.col===col)return;
+ const next={row,col,top:Math.min(d.anchor,row),bottom:Math.max(d.anchor,row),
+             left:Math.min(d.col,col),right:Math.max(d.col,col)};
+ const size=chosen.size;
+ function strip(top,bottom,left,right,on){
+   if(left>right)return;
+   for(let i=top;i<=bottom;i++){
+     const cells=d.rows[i].cells;
+     for(let j=left;j<=right;j++){
+       const td=cells[j];
+       if(on){
+         if(!chosen.has(td)){d.added.add(td);mark(td,true)}
+       }else if(d.added.delete(td))mark(td,false);
+     }
+   }
  }
- d.cur=to;controls();
+ function difference(a,b,on){
+   strip(a.top,b.top-1,a.left,a.right,on);
+   strip(b.bottom+1,a.bottom,a.left,a.right,on);
+   const top=Math.max(a.top,b.top),bottom=Math.min(a.bottom,b.bottom);
+   strip(top,bottom,a.left,b.left-1,on);
+   strip(top,bottom,b.right+1,a.right,on);
+ }
+ difference(old,next,false);
+ difference(next,old,true);
+ d.range=next;
+ if(chosen.size!==size)controls();
+}
+function sweepColumn(d,x){
+ // Real column bounds follow resizing, horizontal scrolling and hidden fields.
+ const cells=d.td.parentElement.cells;
+ let lo=0,hi=d.columns-1;
+ while(lo<hi){
+   const mid=(lo+hi)>>>1;
+   if(cells[mid].getBoundingClientRect().right<=x)lo=mid+1;else hi=mid;
+ }
+ const last=d.range.col;
+ if(lo===last)return lo;
+ const back=lo===d.col || (lo-d.col)*(last-d.col)>0&&Math.abs(lo-d.col)<Math.abs(last-d.col);
+ const b=cells[lo].getBoundingClientRect(),gap=back?5:16;
+ if(lo>last)return x>=b.left+gap?lo:lo-1;
+ return x<=b.right-gap?lo:lo+1;
 }
 function sweep(time,finish=false){
  const d=press;if(!d?.started)return;
@@ -18949,23 +18988,36 @@ function sweep(time,finish=false){
  const sc=d.sc,r=sc.getBoundingClientRect(),vv=window.visualViewport,scale=vv?.scale||1;
  const top=Math.max(r.top+sc.clientTop+d.head.offsetHeight,vv?.offsetTop||0);
  const bottom=Math.min(r.top+sc.clientTop+sc.clientHeight,vv?vv.offsetTop+vv.height:innerHeight);
- if(bottom<=top){stop();return}
- const band=Math.min(28/scale,(bottom-top)/4);
- const dir=d.y<d.y0&&d.y<top+band?-1:d.y>d.y0&&d.y>bottom-band?1:0;
- if(dir&&!finish){
-   const dt=d.last?Math.min(32,Math.max(1,time-d.last)):16,prior=sc.scrollTop;
-   sc.scrollTop+=dir*Math.max(1,Math.round(dt*.42/scale));d.last=time;
-   if(sc.scrollTop!==prior)d.raf=requestAnimationFrame(sweep);
+ // The sticky marker gutter lies outside the visible data area.
+ const left=Math.max(table.getBoundingClientRect().left+table.clientLeft,vv?.offsetLeft||0);
+ const right=Math.min(r.left+sc.clientLeft+sc.clientWidth,vv?vv.offsetLeft+vv.width:innerWidth);
+ if(bottom<=top||right<=left){stop();return}
+ function edge(v,start,near,far){
+   const band=Math.min(26/scale,(far-near)/4);
+   return v<near+band&&v<start-7?-1:v>far-band&&v>start+7?1:0;
+ }
+ const dx=edge(d.x,d.x0,left,right),dy=edge(d.y,d.y0,top,bottom);
+ if(!finish&&(dx||dy)){
+   const dt=d.last?Math.min(35,Math.max(1,time-d.last)):16;
+   const x=sc.scrollLeft,y=sc.scrollTop;
+   if(dx)sc.scrollLeft=x+dx*Math.max(1,Math.round(dt*.31/scale));
+   if(dy)sc.scrollTop=y+dy*Math.max(1,Math.round(dt*.37/scale));
+   if(sc.scrollLeft!==x||sc.scrollTop!==y){
+     d.last=time;d.raf=requestAnimationFrame(sweep);
+   }else d.last=0;
  }else d.last=0;
- // Use the same binary search as the trash sweep. Horizontal drift never changes the field.
- extend(d,_tselDragIndex(d,Math.max(top+.5,Math.min(bottom-.5,d.y))));
+ const row=_tselDragIndex(d,Math.max(top+.5,Math.min(bottom-.5,d.y)));
+ const col=sweepColumn(d,Math.max(left+.5,Math.min(right-.5,d.x)));
+ extend(d,row,col);
 }
 function start(d){
  if(press!==d||!active||!ready()||document.hidden||!d.td.isConnected||d.edit!==editMode||
     d.sc.scrollTop!==d.top||d.sc.scrollLeft!==d.left||visibleTableFields()[d.col]!==d.field)return stop();
  d.rows=Array.from(d.sc.querySelectorAll('.body-table tr[data-id]'));
- d.anchor=d.cur=d.rows.indexOf(d.td.parentElement);d.head=d.sc.querySelector('.thead-wrap');
+ d.anchor=d.rows.indexOf(d.td.parentElement);d.head=d.sc.querySelector('.thead-wrap');
  if(d.anchor<0||!d.head)return stop();
+ d.columns=visibleTableFields().length;
+ d.range={row:d.anchor,col:d.col,top:d.anchor,bottom:d.anchor,left:d.col,right:d.col};
  d.started=true;d.added=new Set();
  if(!chosen.has(d.td)){d.added.add(d.td);mark(d.td,true);controls()}
 }
@@ -18976,8 +19028,8 @@ function move(e,finish){
    if(finish&&here(e)===d.td&&d.td.isConnected){mark(d.td,!chosen.has(d.td));controls()}
    return;
  }
- if(!d.moved&&Math.abs(e.clientY-d.y0)<3)return;
- d.y=e.clientY;d.moved=true;
+ if(!d.moved&&Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<3)return;
+ d.x=e.clientX;d.y=e.clientY;d.moved=true;
  if(finish){cancelAnimationFrame(d.raf);sweep(performance.now(),true)}
  else if(!d.raf)d.raf=requestAnimationFrame(sweep);
 }
@@ -18998,7 +19050,7 @@ window.addEventListener('pointerdown',e=>{
  if(!td){if(cell(target)){guard=true;e.stopImmediatePropagation()}return}
  const sc=td.closest('.tbody-wrap'),col=td.cellIndex,field=visibleTableFields()[col];
  if(!sc||!field)return;
- const d=press={td,sc,col,field,edit:editMode,id:e.pointerId,x:e.clientX,y0:e.clientY,y:e.clientY,
+ const d=press={td,sc,col,field,edit:editMode,id:e.pointerId,x0:e.clientX,x:e.clientX,y0:e.clientY,y:e.clientY,
    top:sc.scrollTop,left:sc.scrollLeft,raf:0,started:false};
  d.timer=setTimeout(()=>start(d),330);
  guard=true;e.stopImmediatePropagation();
@@ -19009,7 +19061,7 @@ window.addEventListener('pointermove',e=>{
 },true);
 window.addEventListener('pointerup',e=>{
  if(press?.id!==e.pointerId)return;
- move(e,true);stop();finishTouch=true;e.stopImmediatePropagation();
+ move(e,true);stop(true);finishTouch=true;e.stopImmediatePropagation();
 },true);
 window.addEventListener('pointercancel',e=>{if(press?.id===e.pointerId)stop()},true);
 window.addEventListener('touchstart',e=>{if(e.touches.length!==1)stop()},{capture:true,passive:true});
