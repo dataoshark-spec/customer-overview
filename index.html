@@ -1173,18 +1173,30 @@
     .cal button:focus-visible,.cal .cal-day:focus-visible .cal-day-face{outline-color:Highlight;}
   }
   .cal:focus,.cal:focus-visible{outline:none;}
-  .toast{position:fixed;z-index:70;left:50%;bottom:calc(30px + var(--safe-bottom));transform:translate(-50%,16px);
-    background:var(--ink);color:#fff;font-size:.9rem;font-weight:600;padding:11px 18px;border-radius:14px;
-    box-shadow:0 8px 24px rgba(0,0,0,.28);opacity:0;pointer-events:none;
-    transition:opacity .2s ease,transform .2s ease;max-width:min(94%,480px);text-align:left;line-height:1.5;overflow-wrap:anywhere;}
-  .toast-in{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
-  .toast.copy-result{width:max-content;}
-  .toast.picker-result{z-index:500;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;
-    padding:12px 20px;border-radius:999px;text-align:center;}
-  .toast.picker-result .toast-in{display:block;overflow:visible;}
-  .toast.copy-result .toast-in{display:block;max-height:55vh;max-height:55dvh;}
-  .toast .copied-value{color:#ffda83;overflow-wrap:anywhere;}
+  .toast{position:fixed;z-index:501;left:50%;bottom:calc(24px + var(--safe-bottom));transform:translate(-50%,8px);
+    width:max-content;max-width:min(28rem,calc(100% - 32px));padding:9px 16px;border-radius:14px;
+    background:#233139;color:#fff;font-size:.9rem;font-weight:600;line-height:1.5;text-align:center;
+    overflow-wrap:anywhere;text-wrap:pretty;box-shadow:0 4px 18px #15232b33;opacity:0;pointer-events:none;
+    transition:opacity .16s ease,transform .16s ease;}
+  #toast.picker-result{z-index:501;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;
+    bottom:calc(30px + var(--safe-bottom));padding:12px 20px;border-radius:999px;
+    background:#16222A;color:#fff;text-align:center;font-size:.9rem;font-weight:600;line-height:1.5;
+    box-shadow:0 8px 24px rgba(0,0,0,.28);}
+  [data-theme="dark"] #toast.picker-result{background:#243036;}
+  .toast.with-detail{padding:12px 17px;text-align:center;}
+  .toast.with-detail:has(.copied-value,.copy-hint){text-align:center;}
+  .toast .notice-detail{display:block;margin-top:6px;padding-top:6px;border-top:1px solid #ffffff38;
+    color:#e0e7ea;font-size:.84rem;font-weight:400;line-height:1.55;white-space:pre-line;}
+  .toast .copy-result{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
+  .toast .copied-value,.toast .order-highlight{color:#ffda83;}
+  .toast .order-saved-name{display:block;margin:3px 0;color:#ffda83;font-size:1rem;font-weight:700;}
   .toast.show{opacity:1;transform:translate(-50%,0);}
+  @media(prefers-reduced-motion:reduce){.toast{transition:none;}}
+  .toast .notice-folder{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
+  .toast{box-sizing:border-box;margin-bottom:var(--action-clearance,0px);}
+  dialog[data-import-confirm]{margin:auto;}
+  dialog[data-import-confirm] .data-dialog-head button{flex:none;white-space:nowrap;}
+  #mark-color-dialog #toast{bottom:calc(82px + var(--safe-bottom));}
 
   @media (prefers-reduced-motion:reduce){
     *{transition:none!important;animation:none!important;}
@@ -3078,7 +3090,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
       </div>
       <div class="search">
         <div class="search-box">
-          <input id="search" type="search" placeholder="關鍵字搜尋" aria-label="搜尋" title="可用「／」分隔多個條件,全部符合才顯示">
+          <input id="search" type="search" placeholder="關鍵字搜尋" aria-label="搜尋" title="可用「／」分隔多個條件，全部符合才顯示">
           <button type="button" class="search-clear" id="searchClear" aria-label="清除搜尋" title="清除搜尋">✕</button>
         </div>
         <!-- search-help:start -->
@@ -3360,7 +3372,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
     <button class="ib-close" id="ibClose" type="button" aria-label="關閉">✕</button>
   </div>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 </div>
 
@@ -4226,7 +4238,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.21B";
+const APP_VERSION = "2026.12.21C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5461,7 +5473,7 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
     return;
   }
   const rows = list.length ? list.map(d=>trowHTML(d,fields)).join("")
-    : `<tr><td colspan="${fields.length+(editMode ? 1 : 0)}" class="tempty">${items.length ? "找不到符合的需求" : "還沒有需求，點右上「＋ 新增客戶」開始建立。"}</td></tr>`;
+    : `<tr><td colspan="${fields.length+(editMode ? 1 : 0)}" class="tempty">${items.length ? "找不到符合的需求" : "還沒有需求，點「＋ 新增客戶」開始建立。"}</td></tr>`;
   const oldScroll = tableWrap.querySelector(".tbody-wrap");
   const sTop = oldScroll ? oldScroll.scrollTop : 0, sLeft = oldScroll ? oldScroll.scrollLeft : 0;
   const mw = colSumMinWidth(fields);
@@ -5506,8 +5518,77 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
 // Keep the lazy first paint on touch screens. Prepare fixed-size rows in small
 // idle batches so that a fling does not keep laying out and discarding cells.
 let cancelRowPrep=null;
+// Leave the first paint lazy. On large touch tables keep a bounded margin of
+// laid-out rows in both directions. Most swipes then need no row mutations.
+// This only warms fixed-height cells: the DOM, order, hit targets and native
+// scrolling are unchanged. Beyond the margin Chrome can still render any row.
+function prepareLargeScrollRows(){
+  if(!matchMedia("(hover:none)").matches)return;
+  const body=tableWrap.querySelector(".body-table.lazy-large > tbody");
+  if(!body)return;
+  const pane=body.closest(".tbody-wrap");
+  const rowHeight=32; // .ptable --row-height
+  let rows,first=0,last=0,frame=0,timer=0;
+  function clear(start,end){
+    for(let j=start;j<end;j++)rows[j].removeAttribute("data-row-ready");
+  }
+  function ready(start,end){
+    for(let j=start;j<end;j++)rows[j].setAttribute("data-row-ready","");
+  }
+  function update(resting){
+    if(!body.isConnected || viewMode!=="table")return;
+    rows ||= body.querySelectorAll(":scope > tr[data-id]");
+    const view=Math.ceil(pane.clientHeight/rowHeight);
+    const top=Math.floor(pane.scrollTop/rowHeight),end=top+view;
+    // Don't chase every new row near the end of a glide. Refill only
+    // when the leading edge has less than a screen of painted rows left.
+    if(!resting && (first===0 || top-first>=view) &&
+       (last===rows.length || last-end>=view))return;
+    const margin=Math.max(36,2*view);
+    const reserve=3*margin;
+    // Grow in small steps at rest. A long continuous swipe can overtake
+    // the reserve; in that case only prepare the leading edge as needed.
+    const left=Math.max(0,top-reserve),right=Math.min(rows.length,end+reserve);
+    const jump=top>=last || end<=first;
+    let lo=jump ? top-margin : Math.min(first,top-margin);
+    let hi=jump ? end+margin : Math.max(last,end+margin);
+    lo=Math.max(0,lo,top-2*reserve);
+    hi=Math.min(rows.length,hi,end+2*reserve);
+    if(resting){
+      lo=Math.max(left,lo-6);
+      hi=Math.min(right,hi+6);
+    }
+    if(first!==lo || last!==hi){
+      clear(first,Math.min(lo,last));
+      clear(Math.max(hi,first),last);
+      ready(lo,Math.min(first,hi));
+      ready(Math.max(lo,last),hi);
+      first=lo;last=hi;
+    }
+    if(resting && (first>left || last<right))frame=requestAnimationFrame(warm);
+  }
+  function warm(){update(true);}
+  function stop(){
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+  }
+  function scroll(){
+    stop();
+    update(false);
+    timer=setTimeout(warm,180);
+  }
+  timer=setTimeout(warm,120);
+  pane.addEventListener("scroll",scroll,{passive:true});
+  cancelRowPrep=()=>{
+    stop();
+    pane.removeEventListener("scroll",scroll);
+    clear(first,last);
+    cancelRowPrep=null;
+  };
+}
 function prepareScrollRows(){
-  if(items.length>96 || !window.requestIdleCallback || !window.cancelIdleCallback || !matchMedia("(hover:none)").matches)return;
+  if(items.length>96)return prepareLargeScrollRows();
+  if(!window.requestIdleCallback || !window.cancelIdleCallback || !matchMedia("(hover:none)").matches)return;
   const body=tableWrap.querySelector(".body-table.lazy-rows > tbody");
   if(!body)return;
   const pane=body.closest(".tbody-wrap");
@@ -8926,7 +9007,7 @@ tableWrap.addEventListener("click", e=>{
     else {
       const u = (chip.dataset.url || "").trim();
       if (u) openExtUrl(u);
-      else toast(chip.dataset.label + " 尚未設定連結");
+      else toastDetail("尚未設定連結",chip.dataset.label);
     }
     return;
   }
@@ -11848,7 +11929,7 @@ function applyFilter(options){
     if (!reuseView || cardKey===null || !cardMarkupCache.matches(cardKey)){
       const markup = list.length
         ? list.map(cardHTML).join("")
-        : `<p class="empty">${items.length ? "找不到符合的需求" : "尚無需求，點右下角「＋ 新增客戶」開始建立。"}</p>`;
+        : `<p class="empty">${items.length ? "找不到符合的需求" : "還沒有需求，點「＋ 新增客戶」開始建立。"}</p>`;
       clearDensityEdge?.();
       cardsEl.innerHTML=markup;cardMarkupCache.remember(cardKey);
     }
@@ -12261,27 +12342,141 @@ const toastEl = document.getElementById("toast");
 let toastTimer = null;
 function showPickerResult(action,count){
   const message = action==="已重新命名"
-    ? (count ? action+"，並更新"+count+"位客戶" : action+"，並無更新客戶")
+    ? (count ? action+"，已更新 "+count+" 位客戶" : action+"，未更新客戶")
     : action+(count?"，已更新 "+count+" 位客戶":"");
   toast(message,undefined,true);
 }
 function toast(msg, copiedText, pickerResult=false){
-  toastEl.classList.toggle("picker-result",pickerResult===true);
-  toastEl.textContent = "";
-  const _ti = document.createElement("div");
-  _ti.className = "toast-in";
-  _ti.textContent = msg;
-  toastEl.classList.toggle("copy-result", copiedText !== undefined);
-  if (copiedText !== undefined){
-    const value = document.createElement("span");
-    value.className = "copied-value";
-    value.textContent = copiedText;
-    _ti.append(value);
+  toastDetail(msg,copiedText,"copied-value",pickerResult);
+}
+// Shared B. Only the headline is classified, never a file name, copied value or detail.
+// These levels control presentation only. Async operations own their progress lifetime.
+function formatNoticeB(root, msg, requested){
+  const text=String(msg??"");
+  const copied=root.querySelector(".copy-result");
+  const kind=requested || (
+    copied || text.startsWith("已複製") ? "copy" :
+    text==="已開始下載備份檔" ? "download" :
+    text.startsWith("已取消") || text==="沒有變更" ? "cancel" :
+    /失敗|未成功|未能|無法|未完成|未儲存|未移除|未複製|儲存空間不足/.test(text) ? "error" :
+    /不正確|過大|重複|上限|已達|尚未|沒有設定|未載入|不存在|已移除|已變更|超過|重新開啟|請先|請保留|不支援|^請|^先選|^先新增|⚠/.test(text) ? "warn" :
+    /^已/.test(text) ? "success" : "info");
+  // A short receipt needs no icon or separator. Keep warnings, progress and details distinct.
+  const detail=root.querySelector(".notice-detail");
+  const simple=!detail&&!["working","warn","error"].includes(kind);
+  const compact=!!detail&&(text==="已備份到 Google 雲端"||text==="備份檔格式不正確"||text==="備份檔案過大");
+  root.classList.toggle("notice-compact",compact);
+  root.classList.toggle("notice-simple",simple);
+  root.dataset.level=kind;
+  if(simple)return Math.min(7500,Math.max(2200,root.textContent.length*115));
+  if(compact){
+    const title=document.createElement("span");
+    title.className="notice-compact-title";
+    title.textContent=text;
+    root.replaceChildren(title,detail);
+    return Math.min(7500,Math.max(kind==="warn"?5500:3600,root.textContent.length*115));
   }
-  toastEl.appendChild(_ti);
+  const paths={
+    download:"M12 3v11m-4-4 4 4 4-4M4 15v4q0 2 2 2h12q2 0 2-2v-4",
+    copy:"M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2M16 5q0-2-2-2H5q-2 0-2 2v9q0 2 2 2",
+    working:"M12 3a9 9 0 1 1-9 9",
+    success:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6",
+    warn:"M10.2 4.3q1.8-3.3 3.6 0l8.1 13.9q1.4 2.5-1.8 2.5H3.9q-3.2 0-1.8-2.5ZM12 9v5m0 3v.1",
+    error:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7.7v5m0 3.5v.1",
+    cancel:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9l6 6m0-6-6 6",
+    info:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.1"
+  };
+  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
+  svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("aria-hidden","true");
+  path.setAttribute("d",paths[kind]||paths.info);
+  svg.append(path);
+  const title=document.createElement("span"), label=document.createElement("span");
+  title.className="notice-main";
+  title.append(svg,label);
+  while(root.firstChild && !root.firstChild.classList?.contains("notice-detail"))label.append(root.firstChild);
+  root.prepend(title);
+  const base=kind==="error"?6500:kind==="warn"?5500:root.querySelector(".notice-detail")?3600:2200;
+  return Math.min(7500,Math.max(base,root.textContent.length*115));
+}
+
+const toastHome = toastEl.parentNode;
+// Keep actionable controls visible when the normal toast area crosses
+// them. The toast belongs to the active native dialog, or to the card form.
+let toastPlacement=null;
+function stopToastPlacement(){
+  toastPlacement?.abort();
+  toastPlacement=null;
+}
+function avoidToastOverlap(host){
+  toastEl.style.removeProperty("--action-clearance");
+  const buttons=host===toastHome
+    ? document.querySelector("#modalBg.open .modal-foot")
+    : host.querySelector(".data-import-actions,footer");
+  if(!buttons)return;
+  const form=buttons.closest(".modal");
+  const update=()=>{
+    const r=buttons.getBoundingClientRect();
+    const bottom=innerHeight-parseFloat(getComputedStyle(toastEl).bottom);
+    // The form opens with a translation. Use its resting position even
+    // for the restored draft shown at the very start of that animation.
+    const transform=form && getComputedStyle(form).transform;
+    const dy=transform && transform!=="none" ? new DOMMatrixReadOnly(transform).m42 : 0;
+    const top=r.top-dy;
+    const conflict=r.height && r.bottom-dy>bottom-toastEl.offsetHeight && top<bottom+8;
+    const extra=conflict ? Math.max(0,bottom-top+8) : 0;
+    toastEl.style.setProperty("--action-clearance",Math.ceil(extra)+"px");
+  };
+  update();
+  toastPlacement=new AbortController();
+  const {signal}=toastPlacement;
+  window.addEventListener("resize",update,{signal});
+  if(host!==toastHome){
+    host.addEventListener("scroll",update,{signal,passive:true,capture:true});
+    host.addEventListener("toggle",update,{signal,capture:true});
+  }
+}
+
+function dismissToast(token){
+  // A completed read may only clear its own progress notification.
+  if(token!==toastTimer)return;
+  clearTimeout(toastTimer?.timer);
+  toastTimer=null;
+  stopToastPlacement();
+  toastEl.classList.remove("show");
+  if(toastEl.dataset.level==="working")delete toastEl.dataset.level;
+}
+function toastDetail(msg, detail, detailClass, pickerResult=false, level){
+  stopToastPlacement();
+  document.querySelector(".history-feedback.show")?.classList.remove("show");
+  // Native data dialogs are above all document z-indices.
+  const host=document.querySelector("dialog[data-import-confirm][open],#mark-color-dialog[open]") || toastHome;
+  if(toastEl.parentNode!==host)host.append(toastEl);
+  toastEl.classList.toggle("picker-result",pickerResult===true);
+  toastEl.textContent=msg;
+  const hasDetail=detail!=null && detail!=="";
+  toastEl.classList.toggle("with-detail",hasDetail);
+  if(hasDetail && detailClass==="copied-value"){
+    const result=document.createElement("span"),value=document.createElement("span");
+    result.className="copy-result";
+    value.className="copied-value";
+    value.textContent=detail;
+    result.textContent=msg;
+    result.append(value);
+    toastEl.replaceChildren(result);
+  }else if(hasDetail){
+    const line=document.createElement("span");
+    line.className=detailClass ? "notice-detail "+detailClass : "notice-detail";
+    line.textContent=detail;
+    toastEl.append(line);
+  }
+  const duration=formatNoticeB(toastEl,msg,level);
+  avoidToastOverlap(host);
   toastEl.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+  clearTimeout(toastTimer?.timer);
+  const token=toastTimer={};
+  if(level!=="working")token.timer=setTimeout(()=>dismissToast(token),pickerResult ? 2200 : duration);
+  return token;
 }
 // ---- 全螢幕遮罩:背景捲動鎖定 + 焦點輔助 ----
 let _overlayLock = 0, _focusReturn = null, _inertEls = null, _scrollLockY = 0;
@@ -13809,7 +14004,7 @@ function openForm(id){
     }
     applyFormDraft(draft.rec||draft);
     if(draft.base)formBaseRec={source:formBaseRec.source,shared:formBaseRec.shared,...draft.base,line:normalizeLineSymbols(draft.base.line)};
-    toast("已還原未儲存草稿；按儲存才會套用");
+    formDraftToast=toastDetail("已還原上次修改的欄位","按「儲存」即可套用。");
   }
   formPane.scrollTop=0;
   updateFormContext();
@@ -13822,12 +14017,17 @@ function applyPendingMergeIfAny(){
     const m = window._pendingMerge; window._pendingMerge = null; window.__applyMerged(m);
   }
 }
+let formDraftToast=null;
 function closeForm(){
   closeCardChoice();formChoiceExtras={};formChoiceTints={};
   modalBg.querySelectorAll("[data-choice-blank]").forEach(btn=>btn.removeAttribute("data-choice-blank"));
   closeStatusColor();
   closeNeedOrderUI();
   clearFormDraft();
+  if(formDraftToast!==null){
+    dismissToast(formDraftToast);
+    formDraftToast=null;
+  }
   modalBg.classList.remove("open"); editingId = null; formBaseRec=null;
   formContextName.textContent="";
   unlockOverlay();
@@ -14000,7 +14200,7 @@ function saveFormDraft(){
   const rec=buildFormRec();
   if(!editingId&&!formDraftHasContent(rec)){clearFormDraft();return;}
   try{sessionStorage.setItem(FORM_DRAFT_KEY,JSON.stringify({editingId,rec,base:formBaseRec,optionDraft:formChoiceExtras,tintDraft:formChoiceTints}));}
-  catch(e){toast("草稿暫存失敗，請保持表單開啟並按儲存");}
+  catch(e){formDraftToast=toastDetail("草稿暫存失敗","請保持表單開啟並按「儲存」。");}
 }
 
 function loadFormDraft(){
@@ -14806,9 +15006,15 @@ function backupFileName(){
     + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + ".json";
 }
 
-function downloadBackup(){downloadJSON(backupData(),window._storageCorrupt?"客戶總覽原始資料_救援.json":backupFileName());}
-
-document.getElementById("exportBtn").addEventListener("click", () => { downloadBackup(); toast("已下載備份檔"); });
+function downloadBackup(){
+  try{
+    downloadJSON(backupData(),window._storageCorrupt?"客戶總覽原始資料_救援.json":backupFileName());
+    if(!window._saveError || !toastEl.classList.contains("show"))toast("已開始下載備份檔");
+  }catch(e){
+    toastDetail("無法匯出備份檔","請稍後再試。");
+  }
+}
+document.getElementById("exportBtn").addEventListener("click",downloadBackup);
 // 「備份到 Google 雲端」的實作在下方 Google 雲端同步 IIFE 內(用獨立的 drive.file 授權,不影響同步)
 const BACKUP_APP = "customer";
 const BACKUP_MAX_ITEMS = 5000;
@@ -14924,32 +15130,56 @@ function confirmApplyBackup(parsed){
   if(window._unreadableFormat){toast("已保留本機資料，請先匯出原始資料並更新客戶總覽");return;}
   let normalized;
   try{normalized=validateBackup(parsed);}catch(e){
-    toast(e.message==="wrong_app"?"這不是客戶總覽的備份檔":e.message==="too_many"?"備份超過 5000 筆上限":"匯入失敗："+e.message);return;
+    toastDetail("無法匯入備份",e.message==="wrong_app"?"請選擇客戶總覽匯出的備份檔。":
+      e.message==="too_many"?"資料超過 5000 筆上限。":e.message);
+    return;
   }
-  const {body,dialog}=dataDialog("如何匯入 "+normalized.items.length+" 筆客戶資料？");
-  const p=document.createElement("p");p.textContent="合併匯入會保留目前客戶，同欄內容自動採用較新的修改。完整還原會以備份取代目前資料。執行前會先建立安全副本。";
+  const {body,dialog}=dataDialog("如何匯入？");
+  dialog.setAttribute("data-import-confirm","");
+  const title=dialog.querySelector("h2");
+  title.id="customer-import-title";
+  const heading=document.createElement("span");
+  heading.textContent=title.textContent;
+  title.replaceChildren(heading);
+  title.insertAdjacentHTML("afterbegin",'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 4.3q1.8-3.3 3.6 0l8.1 13.9q1.4 2.5-1.8 2.5H3.9q-3.2 0-1.8-2.5Z"/><path d="M12 9v5m0 3v.1"/></svg>');
+  dialog.setAttribute("aria-labelledby",title.id);
+  const p=document.createElement("p");
+  p.innerHTML="合併匯入會保留目前客戶，同欄內容自動採用較新的修改。<br>完整還原會以備份<strong>取代目前資料</strong>。<br>執行前會先建立安全副本。";
+  p.prepend("備份檔內有 "+normalized.items.length+" 筆客戶資料。",document.createElement("br"));
   const note=document.createElement("p");note.textContent=syncConnected?"完整還原會同步到使用新版的其他裝置；必須連上網路才能執行。":"";
   const actions=document.createElement("div");actions.className="data-import-actions";
   for(const [mode,label] of [["merge","合併匯入"],["replace","完整還原"]]){
     const b=document.createElement("button");b.className="s-btn"+(mode==="replace"?" s-btn-danger":"");b.textContent=label;b.disabled=window._storageCorrupt&&mode==="merge";
-    b.onclick=async()=>{actions.querySelectorAll("button").forEach(b=>b.disabled=true);try{await applyBackup(normalized,mode);}catch(e){toast("未匯入："+e.message);actions.querySelectorAll("button").forEach(b=>b.disabled=window._storageCorrupt&&b.textContent==="合併匯入");}};
+    b.onclick=async()=>{actions.querySelectorAll("button").forEach(b=>b.disabled=true);try{await applyBackup(normalized,mode);}catch(e){toastDetail("匯入未完成",e.message);actions.querySelectorAll("button").forEach(b=>b.disabled=window._storageCorrupt&&b.textContent==="合併匯入");}};
     actions.append(b);
   }
-  body.append(backupSourcePreview(normalized),p,note,actions);
+  body.append(backupSourcePreview(normalized),p,note);
+  dialog.append(actions);
 }
 
-// 「匯入備份檔」的來源選擇(手機 / Google 雲端)綁定在下方 Google 雲端 IIFE 內
-importFile.addEventListener("change", e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  if(file.size>20*1024*1024){toast("備份檔超過 20 MB 上限");importFile.value="";return;}
-  const reader = new FileReader();
-  reader.onload = () => {
-    try { confirmApplyBackup(JSON.parse(reader.result)); }
-    catch (err) { toast("匯入失敗：格式不正確"); }
-    importFile.value = "";
-  };
-  reader.readAsText(file);
+function importBackupText(text){
+  let parsed;
+  try{parsed=JSON.parse(text);}
+  catch(e){toastDetail("備份檔格式不正確","請選擇客戶總覽匯出的 JSON 檔。");return;}
+  try{confirmApplyBackup(parsed);}
+  catch(e){toastDetail("匯入未完成",e.message);}
+}
+importFile.addEventListener("change",e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  importFile.value="";
+  if(file.size>20*1024*1024){
+    toastDetail("備份檔案過大","請選擇 20 MB 以內的檔案。");
+    return;
+  }
+  const readError=()=>toastDetail("無法讀取備份檔","請重新選擇檔案後再試。");
+  try{
+    const reader=new FileReader();
+    reader.onload=()=>importBackupText(reader.result);
+    reader.onerror=readError;
+    reader.onabort=()=>toast("已取消讀取備份檔");
+    reader.readAsText(file);
+  }catch(e){readError();}
 });
 document.getElementById("importBtn").addEventListener("click", () => importFile.click());
 
@@ -15891,7 +16121,7 @@ function travelCustomerHistory(move,skipId){
     const log=readCustomerHistory(base);step=log[move].at(-1);
     if(!step)return;
     if(skipId){
-      if(step.id!==skipId)throw new Error("操作紀錄已更新");
+      if(step.id!==skipId)throw new Error("操作紀錄已更新，請重新確認");
       foldCustomerHistory(log,{move,id:skipId,skip:true});
       localStorage.setItem(historyKey,JSON.stringify(log));window.customerHistoryUI.refresh();toast("已略過這一步");return;
     }
@@ -15920,7 +16150,7 @@ function travelCustomerHistory(move,skipId){
     if(error.historyConflict){
       askConfirm("保留目前資料，略過這一步？",error.message+" 略過後可繼續操作其他紀錄。",()=>travelCustomerHistory(move,step.id));
       document.getElementById("confirmOk").textContent="略過這一步";
-    }else toast("未能"+(move==="undo"?"還原":"重做")+"："+error.message);
+    }else toastDetail(move==="undo"?"未能還原":"未能重做",error.message);
   }
 }
 
@@ -16698,7 +16928,10 @@ function dataDialog(title){
   d.innerHTML='<div class="data-dialog-head"><h2></h2><button type="button" class="s-btn" aria-label="關閉">關閉</button></div><div class="data-dialog-body"></div>';
   d.querySelector("h2").textContent=title;d.querySelector("button").onclick=()=>d.close();
   d.addEventListener("keydown",e=>{if(e.key==="Escape")e.stopPropagation();});
-  d.addEventListener("close",()=>{d.remove();applyPendingMergeIfAny();});
+  d.addEventListener("close",()=>{
+    if(toastEl.parentNode===d){dismissToast(toastTimer);toastHome.append(toastEl);}
+    d.remove();applyPendingMergeIfAny();
+  });
   document.body.append(d);d.showModal();return {dialog:d,body:d.querySelector(".data-dialog-body")};
 }
 function openOptionRenameDialog(key,oldName,returnFocus,label=RENAME_FIELDS[key]){
@@ -16747,9 +16980,10 @@ function openOptionRenameDialog(key,oldName,returnFocus,label=RENAME_FIELDS[key]
 function updateDataNotice(){/* completion-check:start */window.refreshCompletionCheck?.();/* completion-check:end */
   const el=document.getElementById("dataNotice");if(!el)return;
   el.hidden=!window._storageCorrupt&&!window._saveError&&!window._autoApplyError;
+  el.classList.toggle("save-warning",!!window._saveError&&!window._storageCorrupt&&!window._unreadableFormat);
   if(window._unreadableFormat)el.innerHTML='此版本無法確認本機資料格式。請保留原始資料並更新客戶總覽。<button class="s-btn" data-rescue>匯出原始資料</button>';
   else if(window._storageCorrupt)el.innerHTML='本機資料無法讀取，已停止改寫與同步。<button class="s-btn" data-rescue>匯出原始資料</button><button class="s-btn" data-import>匯入備份還原</button>';
-  else if(window._saveError)el.innerHTML='本機儲存失敗，修改尚未安全保存。請先匯出備份。<button class="s-btn" data-rescue>匯出備份</button>';
+  else if(window._saveError)el.innerHTML='<h2><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.7v5m0 3.5v.1"/></svg><span>變更尚未儲存</span></h2><p>本機儲存失敗，修改尚未安全保存。<br>請保留目前畫面，先匯出備份。</p><div class="rescue-actions"><button class="s-btn" data-rescue>匯出備份檔</button></div>';
   else if(window._autoApplyError)el.innerHTML='自動整理尚未完成，原資料皆已保留。<button class="s-btn" data-auto-retry>重試整理</button><button class="s-btn" data-rescue>匯出備份</button>';
   else el.textContent="";
   el.querySelector("[data-rescue]")?.addEventListener("click",downloadBackup);
@@ -16763,7 +16997,7 @@ function rescueData(){
 }
 function downloadJSON(value,name){
   const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:"application/json"}));
-  const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  const a=document.createElement("a");a.href=url;a.download=name;try{a.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),10000);}
 }
 document.addEventListener("click",e=>{
   if(!window._storageCorrupt)return;
@@ -16902,22 +17136,44 @@ let syncConnected = false, syncEmail = null;
 
   // ---- 備份到「看得到」的 Google Drive(獨立 drive.file 授權,不影響上面的 appDataFolder 同步)----
   const FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-  let fileTokenClient = null, fileToken = null, fileTokenExpiry = 0;
+  let fileToken = null, fileTokenExpiry = 0;
   function requestFileToken(interactive){
-    return new Promise(function(resolve, reject){
-      if (!gisReady()){ reject(new Error("gis")); return; }
-      if (!fileTokenClient){
-        fileTokenClient = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: FILE_SCOPE, callback: function(){} });
-      }
-      fileTokenClient.callback = function(resp){
-        if (resp && resp.error){ reject(resp); return; }
-        fileToken = resp.access_token;
-        fileTokenExpiry = Date.now() + ((resp.expires_in || 3600) - 90) * 1000;
-        resolve(fileToken);
-      };
-      try { fileTokenClient.requestAccessToken({ prompt: interactive ? "consent" : "" }); }
-      catch (e){ reject(e); }
+    return new Promise((resolve,reject)=>{
+      if(!gisReady()){reject(new Error("gis"));return;}
+      // Only the backup picker asks for drive.file. Never reuse a previous
+      // request's callbacks or change the background sync token.
+      let done=false;
+      const fail=err=>{if(!done){done=true;reject(err);}};
+      const client=google.accounts.oauth2.initTokenClient({
+        client_id:CLIENT_ID,scope:FILE_SCOPE,error_callback:fail,
+        callback(resp){
+          if(done)return;
+          if(resp?.error || !resp?.access_token){fail(resp||new Error("token"));return;}
+          done=true;
+          fileToken=resp.access_token;
+          fileTokenExpiry=Date.now()+((resp.expires_in||3600)-90)*1000;
+          resolve(fileToken);
+        }
+      });
+      try{client.requestAccessToken({prompt:interactive?"consent":""});}catch(e){fail(e);}
     });
+  }
+  function fileError(e){return e?.error||e?.type||e?.message||String(e);}
+  async function backupAccess(){
+    if(fileToken && Date.now()<fileTokenExpiry)return fileToken;
+    try{return await requestFileToken(false);}
+    catch(e){
+      if(["access_denied","popup_closed","popup_failed_to_open","gis"].includes(fileError(e)))throw e;
+      return requestFileToken(true);
+    }
+  }
+  function backupFailure(e,reading){
+    const code=fileError(e);
+    if(code==="access_denied"||code==="popup_closed")toast("已取消");
+    else if(code==="popup_failed_to_open")toastDetail("無法開啟 Google 視窗","請允許彈出式視窗後再試。");
+    else if(code==="gis"||code==="gapi"||code==="picker")toastDetail("Google 服務尚未載入","請稍候再試。");
+    else if(reading)toastDetail("無法從 Google 雲端匯入","請重試，或使用「匯入備份檔」。");
+    else toastDetail("Google 雲端備份失敗","請重試，或使用「匯出備份檔」。");
   }
   const PICKER_KEY = "AIzaSyBw2xZUPFTaY_UsBaGO__LMHH6yrT1vOhg";
   let pickerLoaded = false;
@@ -16930,30 +17186,35 @@ let syncConnected = false, syncEmail = null;
       gapi.load("picker", { callback: function(){ pickerLoaded = true; resolve(); }, onerror: function(){ reject(new Error("picker")); } });
     });
   }
-  function pickFolder(token){
-    return new Promise(function(resolve){
-      lockBg();
-      new google.picker.PickerBuilder()
-        .setDeveloperKey(PICKER_KEY)
-        .setOAuthToken(token)
-        .addView(new google.picker.DocsView(google.picker.ViewId.DOCS)
-          .setParent("root").setIncludeFolders(true).setSelectFolderEnabled(true)
-          .setMimeTypes("application/vnd.google-apps.folder").setMode(google.picker.DocsViewMode.LIST))
-        .setLocale("zh-TW")
-        .setSize(window.innerWidth, window.innerHeight)
-        .setTitle("選擇備份要存放的資料夾")
-        .setCallback(function(data){
-          const act = data[google.picker.Response.ACTION];
-          if (act === google.picker.Action.PICKED){
-            const doc = data[google.picker.Response.DOCUMENTS][0];
-            unlockBg(); resolve({ id: doc[google.picker.Document.ID], name: doc[google.picker.Document.NAME] });
-          } else if (act === google.picker.Action.CANCEL){
-            unlockBg(); resolve(null);
-          }
-        })
-        .build()
-        .setVisible(true);
-    });
+  let openPickers=0;
+  async function pickBackupEntry(token,folder){
+    if(++openPickers===1)lockBg();
+    try{
+      return await new Promise((resolve,reject)=>{
+        const picker=google.picker;
+        const view=new picker.DocsView(picker.ViewId.DOCS).setParent("root").setIncludeFolders(true);
+        if(folder)view.setSelectFolderEnabled(true);
+        view.setMimeTypes(folder?"application/vnd.google-apps.folder":"application/json").setMode(picker.DocsViewMode.LIST);
+        new picker.PickerBuilder()
+          .setDeveloperKey(PICKER_KEY)
+          .setOAuthToken(token)
+          .addView(view)
+          .setLocale("zh-TW")
+          .setSize(window.innerWidth,window.innerHeight)
+          .setTitle(folder?"選擇備份要存放的資料夾":"選擇要匯入的備份檔（.json）")
+          .setCallback(data=>{
+            try{
+              const act=data[picker.Response.ACTION];
+              if(act===picker.Action.PICKED){
+                const doc=data[picker.Response.DOCUMENTS][0];
+                resolve({id:doc[picker.Document.ID],name:doc[picker.Document.NAME]});
+              }else if(act===picker.Action.CANCEL)resolve(null);
+            }catch(e){reject(e);}
+          }).build().setVisible(true);
+      });
+    }finally{
+      if(--openPickers===0)unlockBg();
+    }
   }
   async function driveUploadVisible(token, folderId){
     const name = backupFileName();
@@ -16973,51 +17234,23 @@ let syncConnected = false, syncEmail = null;
     });
     return { res: res, name: name };
   }
-  function pickBackupFile(token){
-    return new Promise(function(resolve){
-      lockBg();
-      new google.picker.PickerBuilder()
-        .setDeveloperKey(PICKER_KEY)
-        .setOAuthToken(token)
-        .addView(new google.picker.DocsView(google.picker.ViewId.DOCS)
-          .setParent("root").setIncludeFolders(true).setMimeTypes("application/json").setMode(google.picker.DocsViewMode.LIST))
-        .setLocale("zh-TW")
-        .setSize(window.innerWidth, window.innerHeight)
-        .setTitle("選擇要匯入的備份檔(.json)")
-        .setCallback(function(data){
-          const act = data[google.picker.Response.ACTION];
-          if (act === google.picker.Action.PICKED){
-            const doc = data[google.picker.Response.DOCUMENTS][0];
-            unlockBg(); resolve({ id: doc[google.picker.Document.ID], name: doc[google.picker.Document.NAME] });
-          } else if (act === google.picker.Action.CANCEL){ unlockBg(); resolve(null); }
-        })
-        .build()
-        .setVisible(true);
-    });
-  }
+
   async function driveImportBackup(){
-    if (!gisReady()){ toast("Google 服務尚未載入,請稍候再試"); return; }
+    if(!gisReady()){backupFailure("gis");return;}
     try {
-      let token;
-      try { token = (fileToken && Date.now() < fileTokenExpiry) ? fileToken : await requestFileToken(false); }
-      catch (e1){ token = await requestFileToken(true); }
+      let token=await backupAccess();
       await loadPicker();
-      const f = await pickBackupFile(token);
+      const f = await pickBackupEntry(token,false);
       if (!f) return;
-      toast("匯入中…");
+      const progress=toastDetail("正在讀取備份檔…",null,null,false,"working");
       const dl = function(tk){ return fetch("https://www.googleapis.com/drive/v3/files/" + f.id + "?alt=media", { headers: { Authorization: "Bearer " + tk } }); };
       let res = await dl(token);
       if (res.status === 401 || res.status === 403){ fileToken = null; token = await requestFileToken(true); res = await dl(token); }
       if (!res.ok) throw new Error("download " + res.status);
       const text = await res.text();
-      let parsed;
-      try { parsed = JSON.parse(text); } catch(e){ toast("匯入失敗：格式不正確"); return; }
-      confirmApplyBackup(parsed);   // 成功會跳「已匯入 X 筆需求」
-    } catch (e){
-      const err = String((e && (e.error || e.type || e.message)) || "");
-      if (err === "access_denied" || err.indexOf("popup") >= 0){ toast("已取消"); }
-      else { toast("匯入失敗,請重試,或改用「從手機檔案」"); }
-    }
+      dismissToast(progress);
+      importBackupText(text);
+    }catch(e){backupFailure(e,true);}
   }
 
 
@@ -17139,7 +17372,7 @@ let syncConnected = false, syncEmail = null;
     else cls = "warn";
     // While a local change is queued, the settings page must not show the last successful sync.
     if(cls==="pending" && dirty && syncConnected && navigator.onLine && !checkHasError() && !displayErrorText){
-      setStatus("新修改等待同步","pending");
+      setStatus("仍有變更等待同步","pending");
     }else setLed(cls);
   }
   window.refreshLed = refreshLed;
@@ -17200,7 +17433,7 @@ let syncConnected = false, syncEmail = null;
     if(!syncConnected)return {ok:false,reason:"not_connected"};
     if (onlyStatusWriteFailed && !window._storageCorrupt && !inFlight && navigator.onLine && !window.isTableBusy() && !detailBg.classList.contains("open")) verifyAbandonedStatus();
     if(window._storageCorrupt||window._saveError){setStatus("本機資料尚未安全保存，請先備份處理","warn");syncError=true;return {ok:false,reason:"local_storage"};}
-    if(!navigator.onLine){setStatus("目前離線，連線後重試","offline");return {ok:false,reason:"offline"};}
+    if(!navigator.onLine){setStatus("目前離線，連上網路後會自動同步","offline");return {ok:false,reason:"offline"};}
     if(inFlight)return {ok:false,reason:"busy"};
     if(window.isTableBusy({includeCategoryManager:dirty||!!window._pendingMerge})||detailBg.classList.contains("open")){clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(),2000);return {ok:false,reason:"editing"};}
     const thisRun=++syncGen;/* completion-check:start */const syncCheckEmail=syncEmail,syncCheckSession=checkSession;beginSyncDisplay();/* completion-check:end */
@@ -17277,7 +17510,7 @@ let syncConnected = false, syncEmail = null;
       guard();
       complete=true;syncError=false;syncHasSucceeded=true;needReauth=false;resetSyncSuccess();
       dirty=dirty||!DataCore.equal(DataCore.autoLatest(DataCore.merge(dataState,merged)),merged);
-      setStatus(dirty?"新修改等待同步":snapshotError?"資料已同步，每日備份未完成，稍後重試":"已同步",dirty||snapshotError?"pending":"ok");
+      setStatus(dirty?"仍有變更等待同步":snapshotError?"資料已同步，每日備份未完成，稍後重試":"已同步",dirty||snapshotError?"pending":"ok");
       localStorage.setItem("customer_app_lastsync_v1",String(Date.now()));window.renderLastSync();/* completion-check:start */confirmSyncCheck(merged,syncCheckEmail,syncCheckSession);/* completion-check:end */
       if(dirty||snapshotError)scheduleSyncRetry();
     }catch(e){
@@ -17330,6 +17563,7 @@ let syncConnected = false, syncEmail = null;
       stopPolling(); saveAuth(); window.renderSyncCard(); refreshLed();
       toast("已解除連結");
     });
+    document.getElementById("confirmOk").textContent="解除連結";
   }
 
   // ---- wire buttons + init ----
@@ -17337,24 +17571,18 @@ let syncConnected = false, syncEmail = null;
   document.getElementById("gDisconnect").addEventListener("click", disconnect);
   document.getElementById("gSyncNow").addEventListener("click", function(){ if (needReauth) connect(); else syncNow(); });
   document.getElementById("cloudBtn").addEventListener("click", async function(){
-    if (!gisReady()){ toast("Google 服務尚未載入,請稍候再試"); return; }
+    if(!gisReady()){backupFailure("gis");return;}
     try {
-      let token;
-      try { token = (fileToken && Date.now() < fileTokenExpiry) ? fileToken : await requestFileToken(false); }
-      catch (e1){ token = await requestFileToken(true); }
+      let token=await backupAccess();
       await loadPicker();
-      const folder = await pickFolder(token);
+      const folder = await pickBackupEntry(token,true);
       if (!folder) return;                         // 使用者取消選資料夾
-      toast("備份中…");
+      const progress=toastDetail("備份中…",null,null,false,"working");
       let r = await driveUploadVisible(token, folder.id);
       if (r.res.status === 401 || r.res.status === 403){ fileToken = null; token = await requestFileToken(true); r = await driveUploadVisible(token, folder.id); }
       if (!r.res.ok) throw new Error("upload " + r.res.status);
-      toast("已備份到「" + folder.name + "」");
-    } catch (e){
-      const err = String((e && (e.error || e.type || e.message)) || "");
-      if (err === "access_denied" || err.indexOf("popup") >= 0){ toast("已取消"); }
-      else { toast("備份失敗,請重試,或改用「匯出備份檔」"); }
-    }
+      if(!toastTimer || toastTimer===progress)toastDetail("已備份到 Google 雲端",folder.name,"notice-folder");
+    }catch(e){backupFailure(e,false);}
   });
   document.getElementById("cloudImportBtn").addEventListener("click", driveImportBackup);
   document.addEventListener("visibilitychange", function(){
@@ -17381,7 +17609,7 @@ let syncConnected = false, syncEmail = null;
     syncNow();
   });
   window.addEventListener("offline", function(){
-    if(syncConnected && !checkHasError() && !displayErrorText) setStatus("目前離線，連線後重試","offline");
+    if(syncConnected && !checkHasError() && !displayErrorText) setStatus("目前離線，連上網路後會自動同步","offline");
     refreshLed();
   });
 
@@ -17654,7 +17882,7 @@ let syncConnected = false, syncEmail = null;
   }
   function signal(step, rev){
     clearTimeout(timer);
-    document.getElementById('toast')?.classList.remove('show');
+    dismissToast(toastTimer);
     const d=step[0];
     const part=(tag,cls,text)=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;};
     const badge=part('span','history-action',rev?'已還原':'已重做');
@@ -18544,6 +18772,68 @@ const mountCustomerColorPalette = (() => {
 #mark-color-dialog .drag-source{opacity:.32}
 #mark-color-dialog .mark-drag-ghost{position:fixed;pointer-events:none;z-index:10;display:grid;place-content:center;justify-items:center;gap:4px;border:1px solid var(--ink-soft);border-radius:8px;background:var(--card);color:var(--ink);box-shadow:0 4px 14px #20344030;font:inherit;font-size:12px}
 #mark-color-dialog .mark-drag-ghost svg{width:18px;height:18px}
+/* Customer-specific import choices and existing local storage warning. */
+dialog[data-import-confirm],#dataNotice.save-warning{
+  --warning-ink:#b43f28;background:var(--card);color:var(--ink);
+  line-height:1.55;text-align:center;overflow-wrap:anywhere;
+}
+[data-theme="dark"] :is(dialog[data-import-confirm],#dataNotice.save-warning){--warning-ink:#ffafa0}
+dialog[data-import-confirm][open]{display:flex;flex-direction:column;width:min(460px,calc(100vw - 24px));overflow:hidden;border-radius:14px;}
+dialog[data-import-confirm] .data-dialog-head{flex:none;display:grid;grid-template-columns:46px minmax(0,1fr) 46px;gap:4px;border:0;padding:10px 10px 0;}
+dialog[data-import-confirm] h2{grid-column:2;}
+dialog[data-import-confirm] .data-dialog-head button{font-size:.875rem;text-align:center;min-height:44px;padding:6px 4px;}
+dialog[data-import-confirm] h2,#dataNotice.save-warning h2{
+  display:flex;justify-content:center;align-items:center;gap:6px;
+  text-wrap:balance;text-align:center;font-size:1rem;line-height:1.5;font-weight:700;margin:0;
+}
+dialog[data-import-confirm] h2 svg,#dataNotice.save-warning h2 svg{
+  display:block;flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;color:var(--warning-ink);
+}
+dialog[data-import-confirm] .data-dialog-body{min-height:0;overscroll-behavior:contain;padding:6px 14px 12px;color:var(--ink-soft);font-size:.9rem;}
+dialog[data-import-confirm] .data-dialog-body>p{margin:0;text-wrap:balance;text-align:center;}
+dialog[data-import-confirm] .data-dialog-body>p:not(:empty)+p{margin-top:6px;}
+dialog[data-import-confirm] .backup-source-preview{margin:0 0 9px;text-align:start;}
+dialog[data-import-confirm] .backup-source-preview summary{padding:6px;background:var(--surface-2);border-radius:8px;text-align:center;color:var(--ink);}
+dialog[data-import-confirm] strong,dialog[data-import-confirm] .s-btn-danger,#dataNotice.save-warning h2{color:var(--warning-ink);}
+dialog[data-import-confirm] .s-btn-danger{border-color:var(--danger-tint-bd);}
+dialog[data-import-confirm] .data-import-actions,#dataNotice.save-warning .rescue-actions{
+  flex:none;display:flex;gap:8px;margin:0 12px 12px;padding-top:11px;border-top:1px solid var(--line);
+}
+dialog[data-import-confirm] .data-import-actions button,#dataNotice.save-warning .s-btn{
+  flex:1;min-width:0;min-height:44px;text-align:center;margin:0;padding:8px 4px;
+}
+#dataNotice.save-warning{padding:12px 0 0;font-family:inherit;border-bottom:1px solid var(--danger-tint-bd);max-height:70dvh;overflow:auto;}
+#dataNotice.save-warning p{margin:6px 12px 10px;line-height:1.55;text-wrap:balance;}
+#dataNotice.save-warning .rescue-actions{max-width:420px;margin-inline:auto;width:calc(100% - 24px);}
+@media(max-height:480px){
+  dialog[data-import-confirm][open]{max-height:calc(100dvh - 16px);}
+  dialog[data-import-confirm] .data-dialog-head{padding-top:4px;}
+  dialog[data-import-confirm] .data-import-actions{padding-top:6px;margin-bottom:6px;}
+}
+/* Center the visible icon and headline together. The detail stays centered separately. */
+#toast .notice-main{display:flex;align-items:center;justify-content:center;gap:7px;text-align:center}
+#toast .notice-main>svg{flex:none}
+#toast .notice-main>span{min-width:0;overflow-wrap:anywhere;text-align:center;text-wrap:balance}
+#toast .notice-main>svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.85;color:#c2dae6}
+#toast[data-level="working"] svg{color:#aed4ff;stroke-width:2.8}
+@media(prefers-reduced-motion:no-preference){#toast[data-level="working"] svg{animation:noticeSpin 1.15s linear infinite}}
+@keyframes noticeSpin{to{transform:rotate(360deg)}}
+#toast[data-level="success"] svg{color:#96ebbd}
+#toast[data-level="warn"] svg{color:#ffcf73}
+#toast[data-level="warn"] .notice-main,#toast[data-level="error"] .notice-main{font-weight:700}
+#toast[data-level="error"] .notice-main,#toast[data-level="error"] svg{color:#ffafa0}
+#toast .notice-detail{text-align:center;text-wrap:balance}
+#toast .notice-folder{color:#ffda83;font-weight:600}
+#toast.notice-simple{border-radius:999px;padding:11px 20px;background:#17232b;color:#fff;text-align:center;box-shadow:0 6px 17px #14253030}
+[data-theme="dark"] #toast.notice-simple{background:#243036}
+#toast.notice-simple.picker-result{padding:12px 20px}
+#toast.notice-compact{background:#17232b;color:#fff;padding:11px 20px;border-radius:17px;box-shadow:0 6px 17px #14253030}
+[data-theme="dark"] #toast.notice-compact{background:#243036}
+#toast.notice-compact .notice-compact-title{display:block;text-align:center}
+#toast.notice-compact .notice-detail{margin-top:3px;padding-top:0;border:0}
+#toast.notice-compact[data-level="warn"] .notice-compact-title{color:#ffcf73;font-weight:700}
+#toast.notice-compact[data-level="success"] .notice-detail{color:#ffda83;font-weight:600}
+
 </style>
 <script id="customer-focus-marks">
 (()=>{
@@ -18632,13 +18922,13 @@ function markGuard(item){
 }
 function setMark(guard,value,look){
  const item=items.find(i=>i.id===guard.id);
- if(!item||(item.priorityMark||'')!==guard.value){toast('客戶標記已更新，請重新開啟');return false;}
+ if(!item||(item.priorityMark||'')!==guard.value){toast('客戶標記已更新，請重新開啟。');return false;}
  const edit=value!==guard.value?{id:item.id,value,updatedAt:Date.now()}:null;
  const changed=look&&!DataCore.equal(look,storedLook());
  if(!edit&&!changed)return true;
  const saved=edit&&!changed?persistMarkToggle(edit,guard):storeCurrentState(null,{markAppearance:look},edit,guard);
  if(!saved){
-   if(window._saveError)toast('標記尚未儲存，請稍後重試');
+   if(window._saveError)toastDetail('標記尚未儲存','請稍後重試。',null,false,'error');
    return false;
  }
  if(edit){item.priorityMark=value;item.updatedAt=edit.updatedAt;}
@@ -18855,7 +19145,9 @@ colorDialog.addEventListener('keydown',event=>{
  event.preventDefault();event.stopPropagation();
  if(!event.repeat)apply.click();
 },true);
-colorDialog.addEventListener('close',()=>{stopIconDrag();picker?.destroy();picker=null;loadLook(true);schedule()});
+colorDialog.addEventListener('close',()=>{
+ if(toastEl.parentNode===colorDialog){dismissToast(toastTimer);toastHome.append(toastEl);}
+ stopIconDrag();picker?.destroy();picker=null;loadLook(true);schedule()});
 let frame=0;
 const schedule=()=>{if(!frame)frame=requestAnimationFrame(layout)};
 const track=document.createElement('div');
@@ -18933,7 +19225,7 @@ const toggle=document.createElement('button'),count=document.createElement('butt
 const space=document.getElementById('listCountSpace');
 toggle.id='bulkTouch';toggle.type='button';toggle.textContent='多選';toggle.setAttribute('aria-controls','tableWrap');
 const exit=document.createElement('button');
-exit.id='bulkDesktopExit';exit.type='button';exit.textContent='多選關閉';exit.hidden=true;
+exit.id='bulkDesktopExit';exit.title='點擊退出多選';exit.type='button';exit.textContent='多選關閉';exit.hidden=true;
 exit.setAttribute('aria-controls','tableWrap');
 document.getElementById('fab').before(toggle,exit);
 count.id='bulkCount';count.type='button';count.hidden=true;
