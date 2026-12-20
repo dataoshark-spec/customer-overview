@@ -2426,7 +2426,7 @@ tr.history-highlight .tdel button > .tdi{stroke:var(--ink-soft)}
 .profile-meta .shared{justify-content:center}
 .profile-meta .date{justify-content:flex-end;text-align:end}
 .profile-meta .filed-date{display:inline-block;max-width:100%;overflow-wrap:anywhere}
-.profile-meta .filed-date [data-card-field]{margin-inline-start:.2em}
+.profile-meta .filed-date [data-card-field]{margin-inline-start:0}
 .profile-card .agent{margin-top:8px;padding-block:6px;flex-wrap:wrap}
 #cards > .card.profile-card .agent-info,#cards > .card.profile-card .agent-info b{color:var(--ink-soft)}
 .profile-card .tel{margin-inline-start:auto;border-color:var(--profile-rule,var(--border-2))}
@@ -3085,7 +3085,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
         <button type="button" class="search-help-btn" id="searchHelpBtn" aria-label="搜尋說明" aria-expanded="false" aria-controls="searchHelpPop" title="搜尋說明"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r=".65" fill="currentColor" stroke="none"/></svg></button>
         <div class="search-help-pop" id="searchHelpPop" role="region" aria-label="搜尋說明" hidden>
           <p>輸入部分文字即可搜尋；多個條件用 /（半形或全形都可） 隔開，而且必須全部符合。</p>
-          <p class="search-help-fields"><strong>會搜尋：</strong><span>客戶稱呼、電話、LINE、狀態、區域、類型、預算、房數、車類、車數、來源、詢問、共有，以及「註」欄的三段內容與自訂標題。</span></p>
+          <p class="search-help-fields"><strong>會搜尋：</strong><span>客戶稱呼、電話、訊息、狀態、區域、類型、預算、房數、車類、車數、來源、詢問、共有，以及「註」欄的三段內容與自訂標題。</span></p>
           <p class="search-help-fields"><strong>不搜尋：</strong><span>建檔日、連結欄的網址，以及「註」欄內的連結網址。</span></p>
         </div>
         <!-- search-help:end -->
@@ -3195,8 +3195,8 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
           <label>狀態
             <div class="cselect opt-sel" id="statusSel"><button type="button" class="cselect-btn" id="statusBtn" aria-haspopup="listbox"><span class="cselect-txt" id="statusTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="statusMenu" role="listbox" aria-label="狀態"></div></div>
           </label>
-          <label>LINE
-            <div class="cselect opt-sel" id="lineSel"><button type="button" class="cselect-btn" id="lineBtn" aria-haspopup="listbox" aria-label="選擇 LINE"><span class="cselect-txt" id="lineTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="lineMenu" role="listbox"></div></div>
+          <label>訊息
+            <div class="cselect opt-sel" id="lineSel"><button type="button" class="cselect-btn" id="lineBtn" aria-haspopup="listbox" aria-label="選擇訊息"><span class="cselect-txt" id="lineTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="lineMenu" role="listbox"></div></div>
           </label>
           <label>來源
             <div class="cselect opt-sel" id="sourceSel"><button type="button" class="cselect-btn" id="sourceBtn" aria-haspopup="listbox" aria-label="選擇來源"><span class="cselect-txt" id="sourceTxt"></span><span class="cselect-chev" aria-hidden="true"></span></button><div class="cselect-menu opt-menu" id="sourceMenu" role="listbox"></div></div>
@@ -3511,7 +3511,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
   function optionSettingList(setting, field, values){
     if(field!=="source"&&field!=="shared"&&!(field==="line"&&setting==="optorder"))return strings(values);
     const limit=setting==="optorder"?50503:setting==="colFilter"?50001:50000;
-    const label=field==="shared"?"共有":field==="line"?"LINE":"來源";
+    const label=field==="shared"?"共有":field==="line"?"訊息":"來源";
     if(!Array.isArray(values))fail(label+"篩選或排序格式不正確"); if(values.length>limit)unsupported("超過上限的"+label+"篩選或排序");
     values.forEach(value=>str(value,2000));
   }
@@ -4226,7 +4226,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.20D";
+const APP_VERSION = "2026.12.20E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4395,8 +4395,8 @@ function cardHTML(d){
         <dl class="profile-criteria"><div><dt>區域</dt><dd class="profile-area" data-card-field="area">${areas||missing}</dd></div>
           <div><dt>條件</dt><dd>${conditions}</dd></div></dl></div>
       <div class="ov-need"><div class="profile-note-label">客需</div><div class="ov-need-in" data-card-field="need">${brief||missing}</div></div>
-      <dl class="profile-meta"><div><dt>來源</dt><dd data-card-field="source">${esc(String(d.source ?? "").trim())||missing}</dd></div><div class="shared"><dt>共有</dt><dd data-card-field="shared">${esc(shared)||missing}</dd></div><div class="date"><dt hidden>建檔資訊</dt><dd>${catLabel ? `<b data-card-field="cat" title="${esc(catTip)}">${esc(catLabel)}</b>／<wbr>` : ""}<span class="filed-date">建檔<span data-card-field="date">${esc(String(d.date ?? "").trim())||missing}</span></span></dd></div></dl>
-      <div class="agent"><div class="agent-info">LINE${line ? " " : ""}<b data-card-field="line">${esc(line)||missing}</b></div>
+      <dl class="profile-meta"><div><dt>來源</dt><dd data-card-field="source">${esc(String(d.source ?? "").trim())||missing}</dd></div><div class="shared"><dt>共有</dt><dd data-card-field="shared">${esc(shared)||missing}</dd></div><div class="date"><dt hidden>建檔資訊</dt><dd><span class="filed-date">建檔 <span data-card-field="date">${esc(String(d.date ?? "").trim())||missing}</span></span></dd></div></dl>
+      <div class="agent"><div class="agent-info">訊息${line ? " " : ""}<b data-card-field="line">${esc(line)||missing}</b></div>
         ${phone ? `<a class="tel" data-card-field="tel" href="tel:${esc(phone)}" aria-label="撥打 ${esc(phone)}">${TELSVG}${esc(phone)}</a>` : `<span class="phone-empty">電話${missing}</span>`}</div>
     </div></article>`;
 }
@@ -4727,6 +4727,7 @@ const tableWrap = document.getElementById("tableWrap");
 const countEl  = document.getElementById("listCount");
 const titleEl  = document.getElementById("listTitle");
 const searchEl = document.getElementById("search");
+let _searchDeb = null;
 
 // list-count:start — local view preference; display preference only; customer counts follow the filtered list.
 let headerCountRows=[];
@@ -5079,7 +5080,7 @@ function canonicalOptionInput(key,value){
 function usesRecordOptions(key){ return key==="source" || key==="shared" || key==="line"; }
 function canAddRecordOption(key, value){
   if (!usesRecordOptions(key)) return true;
-  const label = key==="line" ? "LINE" : key==="source" ? "來源" : "共有", custom = customOpts[key] || [];
+  const label = key==="line" ? "訊息" : key==="source" ? "來源" : "共有", custom = customOpts[key] || [];
   if (value.length > 2000){ toast(label+"名稱最多 2000 字"); return false; }
   const known = DEF_OPTS[key].includes(value) || custom.includes(value) || items.some(d => fieldHas(d,key,value));
   if (!known && custom.length >= 500){
@@ -5090,9 +5091,9 @@ function canAddRecordOption(key, value){
 function canRemoveRecordOption(key, value){
   const hidden = customOpts.hidden[key] || [];
   if (!usesRecordOptions(key) || hidden.includes(value) || hidden.length < 500) return true;
-  toast("已移除的"+(key==="line"?"LINE":key==="source"?"來源":"共有")+"已達 500 個"); return false;
+  toast("已移除的"+(key==="line"?"訊息":key==="source"?"來源":"共有")+"已達 500 個"); return false;
 }
-const T_COLS = ["建檔","狀態","區域","類型","預算","房數","車類","車數","客戶","電話","LINE","來源","詢問","共有","註"];
+const T_COLS = ["建檔","狀態","區域","類型","預算","房數","車類","車數","客戶","電話","訊息","來源","詢問","共有","註"];
 const T_FIELDS = ["date","status","area","cat","budget","rooms","pType","pNum","cust","tel","line","source","ask","shared","need"];
 const HIDDEN_STATUS_KEY = "customer_app_hidden_status_v1";
 function readHiddenStatus(){
@@ -5594,7 +5595,10 @@ function isNeedExpEditing(){
 // 編輯中(格子聚焦、連結框或類別選單開啟)時,暫停同步重繪,避免游標被打斷、畫面跳動。
 // 注意:唯讀詳情(detailBg)不算忙碌——雲端合併已走 _pendingMerge,關詳情再套用;
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
-window.isTableBusy = function({includeCategoryManager=true}={}){
+let _rz=null, pendingCellPress=()=>false;
+window.isTableBusy = function({includeCategoryManager=true,includeCellPress=true}={}){
+  // Do not replace the live header or the first cell before the range is visible.
+  if(_rz || (includeCellPress && pendingCellPress()))return true;
   if(needOrderBusy || tableWrap.classList.contains("bulk-on"))return true;
   if(document.querySelector("dialog.data-dialog[open],#optionDeleteDialog[open],#mark-color-dialog[open]"))return true;
   if (modalBg.classList.contains("open")) return true;   // 編輯/新增表單才算忙碌
@@ -5618,7 +5622,6 @@ tableWrap.addEventListener("compositionstart", e => {
   const editor = e.target.closest(tableTextEditor);
   if (!editor) return;
   editor._textComposing = true;
-  clearTimeout(editor._saveT);
 }, true);
 tableWrap.addEventListener("compositionend", e => {
   const editor = e.target.closest(tableTextEditor);
@@ -5690,7 +5693,6 @@ function caretEnd(el){ try{ const r=document.createRange(); r.selectNodeContents
 function caretStart(el){ try{ const r=document.createRange(); r.selectNodeContents(el); r.collapse(true); const s=window.getSelection(); s.removeAllRanges(); s.addRange(r); }catch(e){} }
 function tCellIsEditing(cell){ return !!(cell && cell.classList && cell.classList.contains("tcell") && cell.dataset.field && cell.getAttribute("contenteditable") === "true"); }
 function startTableDraft(cell){
-  cell.toggleAttribute('data-desktop-editor', matchMedia('(any-pointer: fine)').matches || !!cell.closest('[data-quick-edit]'));
   cell.setAttribute('contenteditable','true');
   editorSizeObserver.disconnect();
   tableWrap.addEventListener('scroll', queueTableEditorSize, {capture:true,passive:true});
@@ -5731,22 +5733,17 @@ window.visualViewport?.addEventListener('resize', queueTableEditorSize);
 window.visualViewport?.addEventListener('scroll', queueTableEditorSize);
 const editorSizeObserver = new ResizeObserver(queueTableEditorSize);
 function tableDraftChanged(cell){
-  clearTimeout(cell._saveT);
-  if (!tCellIsEditing(cell)) return;
-  sizeTableEditor(cell);
-  if (!cell.hasAttribute('data-desktop-editor') && !cell._textComposing) cell._saveT = setTimeout(() => {
-    if (cell.isConnected && tCellIsEditing(cell)) tCommitCell(cell);
-  }, 200);
+  // Drafts can still be cancelled with Escape on a touch device with a keyboard.
+  // Enter, blur and flushEditing commit through the same exit path.
+  if (tCellIsEditing(cell)) sizeTableEditor(cell);
 }
 function tCellExitEdit(cell, opts){
   if (!tCellIsEditing(cell)) return;
   opts = opts || {};
   cell._finishComposition = cell._textComposing && opts.commit !== false;
-  clearTimeout(cell._saveT);
   cell.setAttribute("contenteditable", "false");
   editorSizeObserver.disconnect();
   tableWrap.removeEventListener('scroll', queueTableEditorSize, true);
-  cell.removeAttribute('data-desktop-editor');
   cell.removeAttribute('data-expanded-editor');
   if (opts.commit === false){
     cell.removeAttribute("aria-invalid");
@@ -8675,17 +8672,26 @@ function autoFitColumn(field){
   saveColW();
   onLocalChange("settings"); // 自適應後的欄寬也同步/備份
 }
-let _rz = null, _lastRzField = null, _lastRzTime = 0;
+let _lastRzField = null, _lastRzTime = 0, resizeTouchId = null;
+// A short resize can generate a click on the header that moved below the finger.
+tableWrap.addEventListener("click", e => {
+  if (resizeTouchId===null || e.pointerId!==resizeTouchId) return;
+  resizeTouchId=null;
+  e.preventDefault(); e.stopImmediatePropagation();
+},true);
 tableWrap.addEventListener("pointerdown", e => {
-  const h = e.target.closest(".col-resize"); if (!h) return;
+  const h = e.target.closest(".col-resize");
+  if (e.isPrimary) resizeTouchId=null;
+  if (!h || !e.isPrimary || e.button!==0 || _rz) return;
+  if (e.pointerType==="touch") resizeTouchId=e.pointerId;
   e.preventDefault(); e.stopPropagation();
   const field = h.dataset.field, now = Date.now();
   if (field === _lastRzField && (now - _lastRzTime) < 500){
     _lastRzTime = 0; _lastRzField = null; autoFitColumn(field); return;
   }
-  _lastRzField = field; _lastRzTime = now;
+  _lastRzField = null; _lastRzTime = 0;
   const th = h.closest("th"), idx = th.cellIndex;
-  _rz = { field, startX: e.clientX, startW: th.offsetWidth, h, hMin: colHeaderMin(idx), moved: false,
+  _rz = { field, id:e.pointerId, startX: e.clientX, startW: th.offsetWidth, h, hMin: colHeaderMin(idx), moved: false,
     otherWidth: colSumMinWidth() - (colW[field] || DEFAULT_COLW[field]),
     columns: tableWrap.querySelectorAll(`col[data-field="${field}"]`),
     sheets: tableWrap.querySelectorAll(".ptable,.table-sheets"), frame: 0 };
@@ -8706,13 +8712,16 @@ function applyResizeWidth(){
   _rz.sheets.forEach(t => t.style.minWidth = (_rz.otherWidth + w) + "px");
 }
 window.addEventListener("pointermove", e => {
-  if (!_rz) return;
+  if (!_rz || e.pointerId!==_rz.id) return;
   _rz.moved = true;
   _rz.width = Math.max(_rz.hMin, Math.min(COLW_MAX, _rz.startW + e.clientX - _rz.startX));
   if (!_rz.frame) _rz.frame = requestAnimationFrame(applyResizeWidth);
 });
-function _rzEnd(){
-  if (!_rz) return;
+function _rzEnd(e){
+  if (!_rz || (e.pointerId!=null && e.pointerId!==_rz.id)) return;
+  if (e.type==="pointerup" && !_rz.moved){
+    _lastRzField=_rz.field; _lastRzTime=Date.now();
+  }
   if (_rz.frame){ cancelAnimationFrame(_rz.frame); applyResizeWidth(); }
   const moved = _rz.moved;
   _rz.h.classList.remove("dragging");
@@ -8722,6 +8731,17 @@ function _rzEnd(){
 }
 window.addEventListener("pointerup", _rzEnd);
 window.addEventListener("pointercancel", _rzEnd);
+window.addEventListener("lostpointercapture", _rzEnd);
+function interruptColumnResize(e){
+  _lastRzField=null; _lastRzTime=0;
+  if(!_rz)return;
+  const {h,id}=_rz;
+  _rzEnd(e);
+  if(h.hasPointerCapture(id))h.releasePointerCapture(id);
+}
+window.addEventListener("blur",interruptColumnResize);
+window.addEventListener("pagehide",interruptColumnResize);
+document.addEventListener("visibilitychange",e=>{if(document.hidden)interruptColumnResize(e)});
 tableWrap.addEventListener("keydown", e=>{
   const c = e.target;
   if (!c.classList || !c.classList.contains("tcell") || !c.dataset.field) return;
@@ -8737,7 +8757,7 @@ tableWrap.addEventListener("keydown", e=>{
     if (tCellIsEditing(c)){
       e.preventDefault();
       e.stopPropagation();
-      tCellExitEdit(c, {commit: !c.hasAttribute('data-desktop-editor')});
+      tCellExitEdit(c, {commit:false});
       tCellSelect(c);
     }
     else c.blur();
@@ -9773,7 +9793,7 @@ function openTableCal(trigger){
   });
 }
 function clearStatusFailureToast(){
-  if (["LINE未儲存，請稍後重試","LINE與選項未儲存，請稍後重試","狀態未儲存，請稍後重試","狀態與選項未儲存，請稍後重試","共有未儲存，請稍後重試","共有與選項未儲存，請稍後重試"].includes(toastEl.textContent))
+  if (["訊息未儲存，請稍後重試","訊息與選項未儲存，請稍後重試","狀態未儲存，請稍後重試","狀態與選項未儲存，請稍後重試","共有未儲存，請稍後重試","共有與選項未儲存，請稍後重試"].includes(toastEl.textContent))
     toastEl.classList.remove("show");
 }
 function verifyAbandonedStatus(){
@@ -10367,26 +10387,38 @@ function restoreSwitchCardPosition(previousTop){
     // A second finger may land anywhere, including outside this button.
     cancel();
     const now = performance.now();
-    if(e.touches.length !== 1 || now - lastScroll >= 140)return;
+    if(e.touches.length !== 1)return;
     const button = controls.find(b => b.contains(e.target));
     if(!button)return;
     const t = e.touches[0];
-    press = {button, id:t.identifier, x:t.clientX, y:t.clientY, time:e.timeStamp, limit:button.id==="modeBtn"?8:9};
+    press = {button, id:t.identifier, x:t.clientX, y:t.clientY, time:e.timeStamp, scrolling:now-lastScroll<140, limit:button.id==="modeBtn"?8:9};
   }, {capture:true, passive:true});
   for(const button of controls){
     button.addEventListener("touchcancel", cancel, {passive:true});
     button.addEventListener("pointercancel", cancel);
+    // Chrome may send pointermove only for a short excursion that returns before touchend.
+    const trackPress=e=>{
+      if(e.pointerType!=="touch" || !e.isPrimary || press?.button!==button || press.moved)return;
+      if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>press.limit ||
+         !button.contains(document.elementFromPoint(e.clientX,e.clientY)))press.moved=true;
+    };
+    button.addEventListener("pointermove",trackPress);
+    button.addEventListener("pointerup",trackPress);
     button.addEventListener("touchmove", e => {
       const t = e.touches[0];
-      if(press && (e.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > press.limit)) cancel();
+      if(press && (e.touches.length !== 1 || Math.hypot(t.clientX - press.x, t.clientY - press.y) > press.limit)) press.moved=true;
     }, {passive:true});
     button.addEventListener("touchend", e => {
       const start = press, t = e.changedTouches[0];
       cancel();
       if(!start || start.button !== button || !e.cancelable || e.defaultPrevented || e.touches.length ||
-          !t || t.identifier !== start.id || e.timeStamp - start.time > 450 ||
-          Math.hypot(t.clientX - start.x, t.clientY - start.y) > start.limit ||
-          !button.contains(document.elementFromPoint(t.clientX,t.clientY))) return;
+          !t || t.identifier !== start.id) return;
+      if(start.moved || Math.hypot(t.clientX-start.x,t.clientY-start.y)>start.limit ||
+          !button.contains(document.elementFromPoint(t.clientX,t.clientY))){
+        e.preventDefault();
+        return;
+      }
+      if(!start.scrolling || e.timeStamp-start.time>450)return;
       e.preventDefault();
       button.click();
     }, {passive:false});
@@ -11705,6 +11737,8 @@ function customersMatchingSearch(){
   return list;
 }
 function applyFilter(options){
+  // Every refresh reads the current keyword. Do not rerun a stale timer after clear or a mode change.
+  clearTimeout(_searchDeb); _searchDeb=null;
   cancelFilterPaint();
   const reuseView = options?.reuseView === true;
   syncToggleUI();
@@ -11917,8 +11951,22 @@ categoryStrip.parentElement.addEventListener("click", e => {
   if (btn) { exitSelectMode(); currentCat = btn.dataset.cat; applyFilter(); }
 });
 // 搜尋防抖:原本每敲一鍵就整表重繪,幾百筆無感,上千筆會卡;150ms 內連續輸入只重繪最後一次
-let _searchDeb = null;
-searchEl.addEventListener("input", () => { clearTimeout(_searchDeb); _searchDeb = setTimeout(applyFilter, 150); });
+let searchComposing=false;
+function scheduleKeywordFilter(){
+  clearTimeout(_searchDeb);
+  _searchDeb=setTimeout(()=>applyFilter({reuseView:true}),150);
+}
+searchEl.addEventListener("compositionstart",()=>{
+  searchComposing=true;
+  clearTimeout(_searchDeb); _searchDeb=null;
+});
+searchEl.addEventListener("compositionend",()=>{
+  searchComposing=false;
+  scheduleKeywordFilter();
+});
+searchEl.addEventListener("input",e=>{
+  if(!searchComposing && !e.isComposing)scheduleKeywordFilter();
+});
 document.getElementById("searchClear").addEventListener("click", () => { searchEl.value = ""; applyFilter(); });
 /* search-help:start */
 const searchHelpBtn = document.getElementById("searchHelpBtn");
@@ -13441,7 +13489,7 @@ function loadOpts(){ try { return normOpts(JSON.parse(localStorage.getItem("cust
 function saveOpts(previous, statusEdit){
   if (!storeCurrentState(null, {opts:customOpts}, statusEdit)){
     customOpts = previous;
-    toast(statusEdit ? (statusEdit.field==="line"?"LINE":statusEdit.field==="shared"?"共有":"狀態")+"與選項未儲存，請稍後重試" : "選項未儲存，請稍後重試");
+    toast(statusEdit ? (statusEdit.field==="line"?"訊息":statusEdit.field==="shared"?"共有":"狀態")+"與選項未儲存，請稍後重試" : "選項未儲存，請稍後重試");
     return false;
   }
   try { localStorage.setItem("customer_app_opts_v1", JSON.stringify(customOpts)); } catch(e){}
@@ -13548,7 +13596,7 @@ function makeOptSel(key, emptyLabel, multi){
 const areaPick = makeOptSel("area","選擇區域", true), roomsPick = makeOptSel("rooms","選擇房數", true),
       ptypePick = makeOptSel("ptype","選擇車類", true), pnumPick = makeOptSel("pnum","選擇車數", true),
       statusPick = makeOptSel("status","選擇狀態", false), sourcePick = makeOptSel("source","選擇來源", false),
-      linePick = makeOptSel("line","選擇 LINE", false), sharedPick = makeOptSel("shared","選擇共有", true);
+      linePick = makeOptSel("line","選擇訊息", false), sharedPick = makeOptSel("shared","選擇共有", true);
 
 
 // ---- 預算/車位 結構化 ----
@@ -13786,7 +13834,7 @@ function openDetail(id){
   const IC_FOLDER = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg>';
   const contact = `<div class="dtl-sec">
     <div class="dtl-h">${IC_USER}客戶資訊<button type="button" class="dtl-tg" aria-controls="dtlMeta" aria-expanded="false" title="顯示建檔資訊">${IC_CHEV}</button></div>
-    <div class="dtl-card">${cell("電話", d.tel)}${cell("LINE", normalizeLineSymbols(d.line))}</div>
+    <div class="dtl-card">${cell("電話", d.tel)}${cell("訊息", normalizeLineSymbols(d.line))}</div>
   </div>
   <div class="dtl-sec dtl-meta" id="dtlMeta">
     <div class="dtl-h">${IC_FOLDER}<span>建檔資訊</span></div>
@@ -16095,7 +16143,7 @@ function readOptionRenameState(key){
   const names=key==="cat"?(state.prefs.cats?view.cats:DEFAULT_CATS).map(c=>c.key):optList(key,settings.opts,view.items,settings.optorder);
   return {state,view,settings,names};
 }
-const RENAME_FIELDS={status:"狀態",area:"區域",cat:"類型",rooms:"房數",ptype:"車類",pnum:"車數",source:"來源",shared:"共有",line:"LINE"};
+const RENAME_FIELDS={status:"狀態",area:"區域",cat:"類型",rooms:"房數",ptype:"車類",pnum:"車數",source:"來源",shared:"共有",line:"訊息"};
 function renameUsesAlias(key){return key!=="area"&&!usesRecordOptions(key);}
 function renameFieldCode(key){return key==="ptype"?"pType":key==="pnum"?"pNum":key;}
 // Remove the catalog entry and update the matching customer fields in one saved state.
@@ -17460,7 +17508,7 @@ let syncConnected = false, syncEmail = null;
   feedback.setAttribute('role','status'); feedback.className='history-feedback';
   document.body.append(feedback);
   let timer;
-  const labels={priorityMark:"重點標記",cust:"客戶",date:"建檔日",area:"區域",cat:"類型",status:"狀態",budget:"預算",rooms:"房數",parking:"車位",pType:"車類",pNum:"車數",tel:"電話",line:"LINE",ask:"詢問",source:"來源",shared:"共有",bMin:"預算下限",bMax:"預算上限",t1:"需求標題",t2:"想看標題",t3:"看過標題",url591:"591 連結",urlLeju:"樂居連結",urlI:"永慶連結",needOrder:"段落順序"};
+  const labels={priorityMark:"重點標記",cust:"客戶",date:"建檔日",area:"區域",cat:"類型",status:"狀態",budget:"預算",rooms:"房數",parking:"車位",pType:"車類",pNum:"車數",tel:"電話",line:"訊息",ask:"詢問",source:"來源",shared:"共有",bMin:"預算下限",bMax:"預算上限",t1:"需求標題",t2:"想看標題",t3:"看過標題",url591:"591 連結",urlLeju:"樂居連結",urlI:"永慶連結",needOrder:"段落順序"};
   function resultRows(changes,back){
     const d=changes[0],to=back?d.before:d.after,from=back?d.after:d.before;
     if(!to||!from)return [["客戶",to?"已回到清單":"已移出清單"]];
@@ -19077,6 +19125,7 @@ const halt=e=>{e.preventDefault();e.stopImmediatePropagation()};
 // Desktop cell selection uses the same visible cells, count and read-only menu as touch.
 // Ordinary clicks remain with the original table until a drag crosses a cell boundary.
 let mouse=null,anchor=null,lastSingle=null;
+pendingCellPress=()=>!!mouse;
 table.tabIndex=-1;
 function focusTable(){
  _tCellTap.cell=null;
@@ -19152,7 +19201,7 @@ function dragMouse(e){
  const d=mouse,td=here(e);
  if(!td||td===d.last)return;
  if(d.pending){
-   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<4||!d.first.isConnected||!readyTable()||window.isTableBusy())return;
+   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<4||!d.first.isConnected||!readyTable()||window.isTableBusy({includeCellPress:false}))return;
    d.pending=false;d.start=anchor=d.first;d.base=new Set();lastSingle=null;
    focusTable();getSelection()?.removeAllRanges();
  }
