@@ -4226,7 +4226,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.21A";
+const APP_VERSION = "2026.12.21B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5470,7 +5470,7 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
   const markup =
     `<div class="tbody-wrap"><div class="table-sheets" style="min-width:${mw}px">`+
     `<div class="thead-wrap"><table class="ptable ${cls}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><thead><tr>${head}</tr></thead></table></div>`+
-    `<table class="ptable body-table ${cls}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><tbody></tbody></table></div></div>`;
+    `<table class="ptable body-table ${cls}${list.length?"":" empty-rows"}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><tbody></tbody></table></div></div>`;
   tableMarkupCache.remember(null);
   tableLayoutObserver?.disconnect();
   clearNeedPin();
@@ -5555,7 +5555,7 @@ function syncRowColumns(){
   const fields=visibleTableFields();
   // Keep the same layout while filtering. Fixed row heights and the trailing
   // flexible note column are required for deferred layout outside the viewport.
-  const lazy=fields.at(-1)==="need" && (items.length>96 || (items.length>32 && matchMedia("(hover:none)").matches));
+  const lazy=!body.classList.contains("empty-rows") && fields.at(-1)==="need" && (items.length>96 || (items.length>32 && matchMedia("(hover:none)").matches));
   body.classList.toggle("lazy-rows",lazy);
   body.classList.toggle("lazy-large",lazy && items.length>96);
   if(!lazy)return;
@@ -18468,7 +18468,7 @@ const mountCustomerColorPalette = (() => {
    Unknown spanning rows and layouts without a final note stay native. */
 @media screen{
  @supports (content-visibility:auto) and selector(:has(*)) and selector(&){
-  .body-table.lazy-large:not(:has(tbody>tr:not([data-id],.needexp))),
+  .body-table.lazy-large,
   .body-table.lazy-rows:not(.lazy-large):not(:has(tbody>tr:not([data-id]),[data-quick-edit],.exp-open)){
     display:block;
     & > colgroup {display:none;}
