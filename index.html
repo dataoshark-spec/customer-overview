@@ -4226,7 +4226,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.20E";
+const APP_VERSION = "2026.12.20F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5229,6 +5229,11 @@ function trowHTML(d, fields = visibleTableFields()){
 }
 // Compare complete rendering inputs. If an editor or another feature touched
 // the rendered contents, rebuild normally even when the saved values match.
+function rowHoverOnly(m){
+  if(m.attributeName!=="class" || m.target.tagName!=="TR")return false;
+  const withoutHover=value=>(value||"").split(/\s+/).filter(c=>c && c!=="table-row-hover").join(" ");
+  return withoutHover(m.oldValue)===withoutHover(m.target.className);
+}
 function viewMarkupCache(host){
   let previous=null,edited=null;
   const invalidate=changes=>{
@@ -5238,6 +5243,7 @@ function viewMarkupCache(host){
       // The temporary reveal hint does not change cell content or its column.
       if(m.attributeName==="data-discreet-revealed")return false;
       if(m.attributeName==="data-row-ready" && m.target.tagName==="TR")return false;
+      if(rowHoverOnly(m))return false;
       // Measuring a card to restore its scroll position does not change its contents.
       if(m.attributeName==="data-switch-layout" && m.target.parentElement===cardsEl)return false;
       if(m.target.closest?.("#mark-outside"))return false;
@@ -5258,7 +5264,7 @@ function viewMarkupCache(host){
     added(){invalidate(observer.takeRecords());return edited;},
     remember(markup){
       observer.disconnect();previous=markup;edited=null;
-      if(markup!==null)observer.observe(host,{subtree:true,childList:true,characterData:true,attributes:true});
+      if(markup!==null)observer.observe(host,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true});
     }
   };
 }
@@ -5267,7 +5273,7 @@ const tableMarkGutter=document.createElement("div");
 let renderedModeSignature=null;
 function tableModeSignature(list,fields){
   if(!statusColorsReady)return null;
-  return JSON.stringify([fields,list,cats,customOpts,optOrder,optionAliases,statusColors,statusColorDraft,
+  return JSON.stringify([fields,list,buyerNameMouse.matches,cats,customOpts,optOrder,optionAliases,statusColors,statusColorDraft,
     document.documentElement.dataset.theme]);
 }
 // A pure mode toggle keeps the scroller, data rows, and option labels alive.
@@ -5296,6 +5302,7 @@ function changeTableControls(list,fields,signature,adding=false){
     const row=rows[i],item=list[i];
     for(let j=0;j<fields.length;j++){
       const field=fields[j],td=row.cells[j],el=td.lastElementChild;
+      if(field==="need")continue;
       if(el.tagName==="BUTTON"){
         if(editMode){el.removeAttribute("tabindex");el.setAttribute("aria-keyshortcuts","F2");}
         else{el.tabIndex=-1;el.removeAttribute("aria-keyshortcuts");}
@@ -5327,11 +5334,15 @@ function recordsForRows(rows){
 function reconcileVisibleRows(host,rows,list,html){
   const remaining=new Set(list.map(d=>String(d.id)));
   for(const row of rows)if(!remaining.has(row.dataset.id))row.remove();
-  let before=host.firstElementChild;
+  let before=host.firstElementChild, pending="";
   for(let i=0;i<list.length;i++){
-    if(before?.dataset.id===String(list[i].id))before=before.nextElementSibling;
-    else if(before)before.insertAdjacentHTML("beforebegin",html(list[i],i));
-    else host.insertAdjacentHTML("beforeend",html(list[i],i));
+    if(before?.dataset.id!==String(list[i].id)){pending+=html(list[i],i);continue;}
+    if(pending){before.insertAdjacentHTML("beforebegin",pending);pending="";}
+    before=before.nextElementSibling;
+  }
+  if(pending){
+    if(before)before.insertAdjacentHTML("beforebegin",pending);
+    else host.insertAdjacentHTML("beforeend",pending);
   }
   // A simultaneous change in sort order is not a simple subset.
   while(before){const next=before.nextElementSibling;before.remove();before=next;}
@@ -5388,7 +5399,7 @@ function updateVisibleTable(list,fields,head,cols,adding){
   }
   return true;
 }
-function renderTable(list,reuseView=false,modeChange=false,visibilityChange=false,checkboxChange=false,adding=false){
+function renderTable(list,reuseView=false,modeChange=false,visibilityChange=false,checkboxChange=false,adding=false,queryChange=false){
   if(!commitOpenNeedEditors())return false;
   closeNeedOrderUI();
   const fields = visibleTableFields();
@@ -5401,22 +5412,41 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
     return;
   }
   const signature=tableModeSignature(list,fields);
-  if(modeChange && signature!==null && changeTableControls(list,fields,signature))return;
-  const head = fields.map(f => {
+  const headers = fields.map(f => {
     const h = T_COLS[T_FIELDS.indexOf(f)];
     const rz = (f && f !== "need") ? `<span class="col-resize" data-field="${f}"></span>` : "";
     const lab = `<button type="button" class="th-flt${colFilterOn(f) ? " on" : ""}" data-flt="${f}"><span class="th-label">${h}</span><span class="fmk" aria-hidden="true"></span></button>`;
     return `<th data-field="${f}">${lab}${rz}</th>`;
-  }).join("") + (editMode ? `<th></th>` : "");
-  const cols = fields.map(f => f === "need"
+  }).join("");
+  const widths = fields.map(f => f === "need"
     ? `<col data-field="need">`
     : `<col data-field="${f}" style="width:${colW[f] || DEFAULT_COLW[f]}px">`
-  ).join("") + (editMode ? `<col data-field="_del" style="width:${DEL_W}px">` : "");
-  // Compare input values and the live DOM before building any cell strings.
-  // The selection, hint, edit state and empty message are not part of the record data.
-  const contentKey=signature===null||openNeedId||tselMode?null:
-    JSON.stringify([signature,cols,head,editMode,items.length===0,[...historyHighlightIds]]);
-  const patched=(visibilityChange||checkboxChange||adding) && signature!==null && updateVisibleTable(list,fields,head,cols,adding);
+  ).join("");
+  const head=headers+(editMode?"<th></th>":"");
+  const cols=widths+(editMode?'<col data-field="_del" style="width:'+DEL_W+'px">':"");
+  // A committed edit table may be reused only with identical inputs AND an intact DOM.
+  // A changed record, draft, toolbar, open detail or pending editor still takes the safe path.
+  const keyFor=(data,editing)=>data===null||openNeedId||tselMode?null:
+    JSON.stringify([data,widths,headers,editing,items.length===0,[...historyHighlightIds]]);
+  const contentKey=keyFor(signature,editMode);
+  const reusable=reuseView && contentKey!==null && !window._saveError && !window._pendingMerge &&
+    tableMarkupCache.intact();
+  if(reusable && tableMarkupCache.matches(contentKey) && (!editMode || !window.isTableBusy())){
+    requestAnimationFrame(syncTableChrome);
+    return "unchanged";
+  }
+  if(modeChange && contentKey!==null){
+    const clean=tableMarkupCache.matches(keyFor(signature,!editMode));
+    if(changeTableControls(list,fields,signature)){
+      if(clean)tableMarkupCache.remember(contentKey);
+      return;
+    }
+  }
+  // Verify the previous header, mode, and widths too. updateVisibleTable independently
+  // verifies every previously rendered record before retaining any of the rows.
+  const subset=queryChange && reusable && tableMarkupCache.matches(keyFor(renderedModeSignature,editMode)) &&
+    !window.isTableBusy();
+  const patched=(visibilityChange||checkboxChange||adding||subset) && signature!==null && updateVisibleTable(list,fields,head,cols,adding);
   renderedModeSignature=signature;
   if(patched){
     if(adding)syncTableChrome();
@@ -5426,10 +5456,6 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
       requestAnimationFrame(syncTableChrome);
     }
     tableMarkupCache.remember(contentKey);
-    return;
-  }
-  if(reuseView && contentKey!==null && !editMode && tableMarkupCache.matches(contentKey)){
-    requestAnimationFrame(syncTableChrome);
     return;
   }
   const rows = list.length ? list.map(d=>trowHTML(d,fields)).join("")
@@ -11754,25 +11780,26 @@ function applyFilter(options){
     tableWrap.removeAttribute("aria-hidden");
     if(tableWrap.inert)tableWrap.inert=false;
     cardsEl.style.display = "none"; tableWrap.style.display = "";
-    cancelRowPrep?.();
     // A merge may replace the header just after the filter closes. Never revive focus from an earlier task.
     const focused=document.activeElement;
     const field=focused?.matches(".th-flt[data-flt]") && tableWrap.contains(focused) ? focused.dataset.flt : null;
     const byPointer=field && focused.hasAttribute("data-pointer-focus");
-    renderTable(list,reuseView,options?.modeChange===true,options?.visibilityChange===true,options?.checkboxChange===true,options?.adding===true);
+    const rendered=renderTable(list,reuseView,options?.modeChange===true,options?.visibilityChange===true,options?.checkboxChange===true,options?.adding===true,options?.queryChange===true);
     if(field && !focused.isConnected && document.activeElement===document.body &&
        viewMode==="table" && !_overlayLock && !tselMode && !document.querySelector("dialog[open]") && tabModeToggleAllowed()){
       focusFilterHeader(field,byPointer);
     }
-    prepareScrollRows();
+    if(rendered!=="unchanged" || !cancelRowPrep){cancelRowPrep?.();prepareScrollRows();}
   } else {
     tableWrap.style.display = tableWrap.hasAttribute("aria-hidden") ? "" : "none"; cardsEl.style.display = "";
     // A switch may reuse the hidden cards only if both their inputs and their DOM match.
-    const cardSignature=records=>statusColorsReady ? JSON.stringify([records,items.length===0,density,
+    const cardSignature=records=>statusColorsReady ? JSON.stringify([records,items.length===0,density,cats,
       [...selected],customOpts,optOrder,optionAliases,statusColors,statusColorDraft,
       document.documentElement.dataset.theme]) : null;
     const cardKey=cardSignature(list);
-    if(options?.visibilityChange && cardKey!==null && list.length && cardMarkupCache.intact()){
+    const subset=options?.queryChange && !selectMode && !window._saveError && !window._pendingMerge &&
+      !cardMarkupCache.matches(cardKey);
+    if((options?.visibilityChange || subset) && cardKey!==null && list.length && cardMarkupCache.intact()){
       const rows=Array.from(cardsEl.children),prior=recordsForRows(rows);
       if(rows.length && prior.every(Boolean) && cardMarkupCache.matches(cardSignature(prior))){
         clearDensityEdge?.();
@@ -11948,13 +11975,13 @@ function bindCategoryDragging(strip){
 bindCategoryDragging(categoryStrip);
 categoryStrip.parentElement.addEventListener("click", e => {
   const btn = e.target.closest(".tab");
-  if (btn) { exitSelectMode(); currentCat = btn.dataset.cat; applyFilter(); }
+  if (btn) { exitSelectMode(); currentCat = btn.dataset.cat; applyFilter({reuseView:true,queryChange:true}); }
 });
 // 搜尋防抖:原本每敲一鍵就整表重繪,幾百筆無感,上千筆會卡;150ms 內連續輸入只重繪最後一次
 let searchComposing=false;
 function scheduleKeywordFilter(){
   clearTimeout(_searchDeb);
-  _searchDeb=setTimeout(()=>applyFilter({reuseView:true}),150);
+  _searchDeb=setTimeout(()=>applyFilter({reuseView:true,queryChange:true}),150);
 }
 searchEl.addEventListener("compositionstart",()=>{
   searchComposing=true;
@@ -11967,7 +11994,7 @@ searchEl.addEventListener("compositionend",()=>{
 searchEl.addEventListener("input",e=>{
   if(!searchComposing && !e.isComposing)scheduleKeywordFilter();
 });
-document.getElementById("searchClear").addEventListener("click", () => { searchEl.value = ""; applyFilter(); });
+document.getElementById("searchClear").addEventListener("click", () => { searchEl.value = ""; applyFilter({reuseView:true,queryChange:true}); });
 /* search-help:start */
 const searchHelpBtn = document.getElementById("searchHelpBtn");
 const searchHelpPop = document.getElementById("searchHelpPop");
@@ -16527,7 +16554,9 @@ function paintDataState(next,alreadyStored=false){
   }finally{applyingDataState=false;}
 }
 // Apply one deterministic latest value per field, only after durable recovery copies.
-const autoApplyEditing=()=>window.isTableBusy()||detailBg.classList.contains("open");
+// A background paint also reads the search box. Wait for the IME to finish,
+// then let the existing pending-merge path revalidate and apply its input.
+const autoApplyEditing=()=>(searchComposing && document.activeElement===searchEl)||window.isTableBusy()||detailBg.classList.contains("open");
 function queueMergedState(incoming){
   window._pendingMerge=window._pendingMerge?DataCore.merge(window._pendingMerge,incoming):DataCore.clone(incoming);
 }
@@ -18820,13 +18849,13 @@ function layout(){
   if(openNeedId)syncNeedPin();
 }
 const observe=new MutationObserver(changes=>{
- if(changes.every(change=>gutter.contains(change.target) ||
+ if(changes.every(change=>gutter.contains(change.target) || rowHoverOnly(change) ||
     (change.type==="attributes" && change.attributeName==="class" && change.target.tagName==="TD" &&
      table.classList.contains("bulk-on"))))return;
  if(changes.some(m=>m.type==='childList'&&(m.target===rowBody||!rowBody?.isConnected))){if(rowBody)resize.unobserve(rowBody);rowBody=null;}
  schedule();
 });
-observe.observe(table,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});
+observe.observe(table,{childList:true,subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['style','class']});
 const resize=new ResizeObserver(schedule);resize.observe(table);
 new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['class']});
 window.addEventListener('resize',schedule);
