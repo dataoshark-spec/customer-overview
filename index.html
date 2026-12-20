@@ -4226,7 +4226,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.20F";
+const APP_VERSION = "2026.12.20G";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -9968,19 +9968,27 @@ function bindOptionReorder(menu, renderMenu, getKey){
 }
 
 function addTableRow(){
-  if (!editMode){ editMode = true; saveEditMode(); }
   // 新增列一律留空白,跟表單新增的行為一致(openForm(null) 本來就是日期空、類型空)。
   // 類型例外:目前正停在某個分類頁時仍沿用該分類 —— 分類頁是 items.filter(d => d.cat === currentCat),
   // 給空字串的話新列會當場被自己的篩選條件濾掉、整列消失,連遊標都聚焦不到。
   const cat = currentCat || "";
   const now = Date.now();
   const it = { id: uid(), date: "", area:"", cat, status:"", budget:"", rooms:"", parking:"", cust:"", tel:"", line:"", ask:"", need:"", createdAt: now, updatedAt: now };
+  // A filtered-out blank row cannot receive input. Save the filter reset and
+  // the new row together, so a failed write leaves the original list intact.
+  const previousFilters=clearBlockingCustomerFilters(it);
   const previousItems=items;
   items=items.concat(it);
-  if(saveAddedCustomer(it,true)===false){items=previousItems;toast("新增尚未儲存，請稍後重試");return;}
-  // The local state and history have already been committed. Only queue sync.
+  if((previousFilters ? saveItems() : saveAddedCustomer(it,true))===false){
+    items=previousItems;
+    if(previousFilters)applyColFilterState(previousFilters);
+    toast("新增尚未儲存，請稍後重試");return;
+  }
+  if (!editMode){ editMode = true; saveEditMode(); }
+  if(previousFilters){saveColFilterState();window.touchSettings();}
+  searchEl.value="";
   window.scheduleSync();
-  applyFilter({adding:true});
+  applyFilter({adding:!previousFilters});
   const row = tableWrap.querySelector(`tr[data-id="${it.id}"]`);
   if(row){
     const cell=row.querySelector('.tcell[data-field="cust"]');
@@ -9988,8 +9996,17 @@ function addTableRow(){
       tableMarkupCache.watchAdded(cell,it);
       cell._newCustomer=true;
       tCellEdit(cell,null,null,{reveal:true});
-    }else row.scrollIntoView({behavior:"instant",block:"nearest",inline:"nearest"});
+    }else{
+      // Keep hidden columns hidden. Prefer a visible text field to a choice.
+      const text=row.querySelector(".tcell[data-field]");
+      if(text)tCellEdit(text,null,null,{reveal:true});
+      else{
+        const target=row.querySelector(".topt-trigger,.tcat-trigger,.tneed");
+        if(target){target.focus({preventScroll:true});tScrollFieldIntoView(target,true);}
+      }
+    }
   }
+  if(previousFilters)toast("已清除欄位篩選，請填寫新增客戶");
 }
 
 // ---- link paste popover ----
@@ -11302,8 +11319,24 @@ function colFilterOn(f){
   if(f==="budget")return fltB.lo!=null||fltB.hi!=null;
   return !!(filterKeywords[f]?.trim()||colFilter[f]?.size);
 }
-function applyColFilters(list,skipField){
-  if(skipField!=="date" && colFilterOn("date")){
+function clearBlockingCustomerFilters(row){
+  if(!anyColFilter() || applyColFilters([row]).length)return null;
+  const previous=serializeColFilterState();
+  // Use the table's own matching rules to keep all compatible filters.
+  for(const field of T_FIELDS){
+    if(!colFilterOn(field) || applyColFilters([row],null,field).length)continue;
+    if(field==="date")Object.assign(filterDates,{lo:"",hi:"",manual:false,blank:false});
+    else if(field==="budget")fltB.lo=fltB.hi=null;
+    else{
+      colFilter[field]=null;
+      if(field in filterKeywords)filterKeywords[field]="";
+    }
+  }
+  return previous;
+}
+function applyColFilters(list,skipField,onlyField){
+  const include=field=>field!==skipField && (!onlyField || field===onlyField);
+  if(include("date") && colFilterOn("date")){
     const dated=includesDated(filterDates);
     list=list.filter(d=>{
       const key=dateOption(d.date,filterDates);
@@ -11312,7 +11345,7 @@ function applyColFilters(list,skipField){
   }
   for(const [field,raw] of Object.entries(filterKeywords)){
     const term=raw.trim().toLowerCase();
-    if(!term || field===skipField || (isTextFilter(field)&&colFilter[field]?.size))continue;
+    if(!term || !include(field) || (isTextFilter(field)&&colFilter[field]?.size))continue;
     if(field==="need")list=list.filter(d=>filterNoteParts(d).some(v=>filterMatch(v,term)));
     else{
       const query=columnSearchTerm(field,raw.trim());
@@ -11320,14 +11353,14 @@ function applyColFilters(list,skipField){
     }
   }
   Object.keys(colFilter).forEach(f => {
-    const st = colFilter[f]; if (f === skipField || !st || !st.size) return;
+    const st = colFilter[f]; if (!include(f) || !st || !st.size) return;
     list = list.filter(d => {
       const vals = columnFilterValues(d,f);
       if (!vals.length) return st.has(blankFilterValue(f));
       return vals.some(v => st.has(v));
     });
   });
-  if (fltB.lo != null || fltB.hi != null){
+  if ((!onlyField || onlyField==="budget") && (fltB.lo != null || fltB.hi != null)){
     const flo = fltB.lo != null ? fltB.lo : 0, fhi = fltB.hi != null ? fltB.hi : Infinity;
     list = list.filter(d => { const r = itemBRange(d); return r && r[0] <= fhi && r[1] >= flo; });
   }
@@ -14154,6 +14187,7 @@ function enterSelectMode(){
 function exitSelectMode(){
   exitTselMode();                        // 所有「離開選取」呼叫點(切模式/分頁/檢視/備份還原…)一併退出表格批次選取
   if (!selectMode) return;
+  _cselDragEnd();
   selectMode = false; cardsEl.classList.remove("selmode");
   selected.clear();
   cardsEl.classList.remove("selecting");
@@ -14208,7 +14242,7 @@ cardsEl.addEventListener("pointerdown", e => {
       enterSelectMode();
       toggleSelect(pressId);
       if(card.isConnected)alignCardAfterLayout(card,top);
-      _cselDragStart(card);
+      _cselDragStart(card,e.pointerId);
     }   // 編輯模式:長按進刪除多選,並選取這張;不放手可直接拖曳連選
     else { toggleDensity(pressId,pressY); }                      // 正常模式:長按切換 正常↔緊湊
   }, holdMs);
@@ -14237,17 +14271,18 @@ cardsEl.addEventListener("contextmenu", e => {
 // 拖曳前就已勾選的卡不受影響。卡片佔畫面較大,指標拖到「視窗」上/下邊緣時會自動慢速捲動整頁,
 // 一路邊捲邊選到畫面外的卡片(手機、電腦皆適用)。
 let cselDrag = null;
-function _cselDragStart(seedCard){
+function _cselDragStart(seedCard,pointerId){
   const arr = [...cardsEl.querySelectorAll(".card[data-id]")];
   let i = arr.indexOf(seedCard);
   // 卡片若在長按期間被重繪(例:前景同步套用合併結果),閉包裡的是舊節點 → 改用 id 對回新節點
   if (i < 0 && seedCard && seedCard.dataset) i = arr.findIndex(c => c.dataset.id === seedCard.dataset.id);
   if (i < 0) return;
-  cselDrag = { cards: arr, anchor: i, cur: i, added: new Set(), x: 0, y: 0, raf: null };
+  cselDrag = { cards: arr, anchor: i, cur: i, added: new Set(), pointerId, x: pressX, y: pressY, raf: null };
   document.body.classList.add("dragsel");   // 拖曳中:覆蓋層穿透(見 selbar CSS 註解)
 }
 function _cselSet(id, on){ if (on !== selected.has(id)) toggleSelect(id); }
-function _cselDragPaint(){
+function _cselDragPaint(){ _cselUpdateRange(true); }
+function _cselUpdateRange(autoScroll){
   const d = cselDrag; if (!d) return;
   d.raf = null;
   if (!selectMode){ _cselDragEnd(); return; }
@@ -14261,8 +14296,8 @@ function _cselDragPaint(){
   // 視窗上/下邊緣:自動慢速捲動整頁(卡片檢視是整頁捲動,不是內部捲動層)
   let nearEdge = false;
   const se = document.scrollingElement || document.documentElement;
-  if (d.y > window.innerHeight - 90){ nearEdge = true; se.scrollTop += 7; }
-  else if (d.y < 140 && se.scrollTop > 0){ nearEdge = true; se.scrollTop -= 7; }
+  if (autoScroll && d.y > window.innerHeight - 90){ nearEdge = true; se.scrollTop += 7; }
+  else if (autoScroll && d.y < 140 && se.scrollTop > 0){ nearEdge = true; se.scrollTop -= 7; }
   const el = document.elementFromPoint ? document.elementFromPoint(d.x, d.y) : null;
   const c = el && el.closest ? el.closest(".card[data-id]") : null;
   if (c && cardsEl.contains(c)){ const i = d.cards.indexOf(c); if (i >= 0) d.cur = i; }
@@ -14275,19 +14310,28 @@ function _cselDragPaint(){
   if (nearEdge) d.raf = requestAnimationFrame(_cselDragPaint);   // 靠邊時持續捲動+重算範圍
 }
 function _cselDragMove(e){
-  if (!cselDrag) return;
+  if (!cselDrag || e.pointerId !== cselDrag.pointerId || !e.isPrimary) return;
   cselDrag.x = e.clientX; cselDrag.y = e.clientY;
   if (cselDrag.raf == null) cselDrag.raf = requestAnimationFrame(_cselDragPaint);
 }
-function _cselDragEnd(){
-  if (!cselDrag) return;
-  if (cselDrag.raf != null) cancelAnimationFrame(cselDrag.raf);
+function _cselDragEnd(e){
+  const d = cselDrag;
+  if (!d || (e && (e.pointerId !== d.pointerId || !e.isPrimary))) return;
+  if (d.raf != null) cancelAnimationFrame(d.raf);
+  // The last move can still be waiting for a frame. Only an actual release
+  // commits that position. Cancellation keeps the already visible selection.
+  if (e?.type === "pointerup" && selectMode &&
+      (d.raf != null || d.x !== e.clientX || d.y !== e.clientY)){
+    d.x = e.clientX; d.y = e.clientY;
+    _cselUpdateRange(false);
+  }
   cselDrag = null;
   document.body.classList.remove("dragsel");
 }
 document.addEventListener("pointermove", _cselDragMove);
 document.addEventListener("pointerup", _cselDragEnd);
 document.addEventListener("pointercancel", _cselDragEnd);
+window.addEventListener("blur", () => { if (pressTimer) endPress(); _cselDragEnd(); });
 // 拖曳連選進行中:擋掉瀏覽器的原生捲動手勢,拖曳才不會被中斷(平常的捲動完全不受影響)
 cardsEl.addEventListener("touchmove", e => { if (cselDrag) e.preventDefault(); }, { passive:false });
 
