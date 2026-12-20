@@ -1355,7 +1355,7 @@
   /* 展開聚焦切換鈕(只在表格檢視顯示) */
   .exp-focus-btn{display:none;}
   .table-mode .exp-focus-btn,#statusHideBtn,.exp-focus-btn:where(#discreetBtn){display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:none;}
-  @media (max-width:819px){#app:not(.table-mode) #discreetBtn{display:none;}}
+  #app:not(.table-mode) #discreetBtn{display:none;}
   .exp-focus-btn svg{width:18px;height:18px;}
   .exp-focus-btn.on,#statusHideBtn.on{background:var(--accent);border-color:var(--accent);color:#fff;}
   .ptable [data-discreet-revealed]{
@@ -4226,7 +4226,7 @@ return {create};
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.20H";
+const APP_VERSION = "2026.12.21A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5507,7 +5507,7 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
 // idle batches so that a fling does not keep laying out and discarding cells.
 let cancelRowPrep=null;
 function prepareScrollRows(){
-  if(!window.requestIdleCallback || !window.cancelIdleCallback || !matchMedia("(hover:none)").matches)return;
+  if(items.length>96 || !window.requestIdleCallback || !window.cancelIdleCallback || !matchMedia("(hover:none)").matches)return;
   const body=tableWrap.querySelector(".body-table.lazy-rows > tbody");
   if(!body)return;
   const pane=body.closest(".tbody-wrap");
@@ -5551,12 +5551,13 @@ function prepareScrollRows(){
 }
 function syncRowColumns(){
   const body=tableWrap.querySelector(".body-table");
-  if(!body || !matchMedia("(hover:none)").matches)return;
+  if(!body)return;
   const fields=visibleTableFields();
-  // Keep native tables for small lists and for large sets where watching
-  // hundreds of lazy rows would slow down a fling. Filtering must not flip modes.
-  const lazy=items.length>32 && items.length<=96 && fields.at(-1)==="need";
+  // Keep the same layout while filtering. Fixed row heights and the trailing
+  // flexible note column are required for deferred layout outside the viewport.
+  const lazy=fields.at(-1)==="need" && (items.length>96 || (items.length>32 && matchMedia("(hover:none)").matches));
   body.classList.toggle("lazy-rows",lazy);
+  body.classList.toggle("lazy-large",lazy && items.length>96);
   if(!lazy)return;
   const columns=fields.map(f=>f==="need"?"minmax(0,1fr)":(colW[f]||DEFAULT_COLW[f])+"px").join(" ");
   if(body.style.getPropertyValue("--row-columns")!==columns)body.style.setProperty("--row-columns",columns);
@@ -18462,20 +18463,23 @@ const mountCustomerColorPalette = (() => {
 @media(hover:hover){#app #tableWrap>.tbody-wrap{will-change:scroll-position;}}
 
 /* Fixed column widths and the flexible final need column are known before
-   layout. Use one lazy box per row on touch screens. Keep the native table
-   for spanning rows, inline editors and configurations without that column. */
-@media screen and (hover:none){
+   layout. Large tables only need to lay out visible rows and nearby rows.
+   Keep expanded notes full width and inline editors in their own row.
+   Unknown spanning rows and layouts without a final note stay native. */
+@media screen{
  @supports (content-visibility:auto) and selector(:has(*)) and selector(&){
-  .body-table.lazy-rows:not(:has(tbody>tr:not([data-id]),[data-quick-edit],.exp-open)){
+  .body-table.lazy-large:not(:has(tbody>tr:not([data-id],.needexp))),
+  .body-table.lazy-rows:not(.lazy-large):not(:has(tbody>tr:not([data-id]),[data-quick-edit],.exp-open)){
     display:block;
     & > colgroup {display:none;}
     & > tbody {display:block;overflow-anchor:none;}
+    & > tbody > tr.needexp, & > tbody > tr.needexp > td {display:block;}
     & > tbody > tr[data-id] {
       display:grid;grid-template-columns:var(--row-columns);
     }
     &:not(.ro) > tbody > tr[data-id] {grid-template-columns:var(--row-columns) 40px;}
     /* Avoid recalculating adjacent row heights as new cells enter the scrollport. */
-    & > tbody > tr[data-id]:not(:focus-within) {
+    & > tbody > tr[data-id]:not(:focus-within,.exp-open,:has([data-quick-edit])) {
       contain:strict;height:var(--row-height);
       &:not([data-row-ready]){content-visibility:auto;}
     }
