@@ -4436,7 +4436,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.21D";
+const APP_VERSION = "2026.12.21E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -12867,7 +12867,12 @@ function closeConfirm(){
   subjectEl.textContent="";subjectEl.hidden=true;subjectEl.removeAttribute("data-unfilled");
   unlockOverlay(); confirmCb = null; confirmCancelCb = null; applyPendingMergeIfAny();
 }
-document.getElementById("confirmOk").addEventListener("click", () => { const cb = confirmCb; closeConfirm(); if (cb) cb(); });
+document.getElementById("confirmOk").addEventListener("click", e=>{
+  const cb=confirmCb;
+  if(cb && confirmBg.classList.contains("customer-delete"))guardOrderRepeat(e);
+  closeConfirm();
+  if(cb)cb();
+});
 document.getElementById("confirmCancel").addEventListener("click", () => { const cb = confirmCancelCb; closeConfirm(); if (cb) cb(); });
 confirmBg.addEventListener("pointerdown", e => { _confirmDownOnBg = e.target === confirmBg; });
 confirmBg.addEventListener("click", e => { if (e.target === confirmBg && _confirmDownOnBg) closeConfirm(); _confirmDownOnBg = false; });
@@ -14114,7 +14119,7 @@ renderCatOptions();
 let editingId = null;
 let formNeedFontSizes = needFontPrefs(null);
 let formNeedOrder=[1,2,3];
-let formBaseRec=null;
+let formBaseRec=null,formOpenedRec=null;
 function setupFormNeedFonts(d){
   closeNeedOrderUI();
   formNeedOrder=needOrder(d);
@@ -14218,8 +14223,9 @@ function openForm(id){
   F.t2.value = d ? (d.t2||"想看") : "想看";
   F.t3.value = d ? (d.t3||"看過") : "看過";
   setupFormNeedFonts(d);
-  formBaseRec=buildFormRec();
+  formOpenedRec=formBaseRec=buildFormRec();
   modalBg.classList.add("open");
+  reserveCardTurn();
   lockOverlay();
 
   const draft=loadFormDraft();
@@ -14254,6 +14260,7 @@ function applyPendingMergeIfAny(){
 }
 let formDraftToast=null;
 function closeForm(){
+  releaseCardTurn();
   closeCardChoice();formChoiceExtras={};formChoiceTints={};
   modalBg.querySelectorAll("[data-choice-blank]").forEach(btn=>btn.removeAttribute("data-choice-blank"));
   closeStatusColor();
@@ -14263,7 +14270,7 @@ function closeForm(){
     dismissToast(formDraftToast);
     formDraftToast=null;
   }
-  modalBg.classList.remove("open"); editingId = null; formBaseRec=null;
+  modalBg.classList.remove("open"); editingId = null; formOpenedRec=formBaseRec=null;
   formContextName.textContent="";
   unlockOverlay();
   applyPendingMergeIfAny();
@@ -14509,12 +14516,27 @@ function planFormOptions(rec){
   }
   return {nextCats,opts,nextColors};
 }
-function persistFormChoices({nextCats,opts,nextColors},added){
-  if(!nextCats&&!opts)return added ? saveAddedCustomer(added,true) : saveItems();
+function formFieldConflict(base,edit){
+  const row=base.records[edit.id];
+  if(!row || row.$alive.choices.some(c=>!c.value) || DataCore.epochCmp(base.epoch,savedViewState.epoch)!==0)return true;
+  const before=DataCore.flat(formBaseRec),desired=DataCore.flat(edit.rec),opened=DataCore.flat(formOpenedRec);
+  const original=DataCore.flat(edit.row);
+  const same=(a,b)=>DataCore.equal(a??null,b??null);
+  for(const key of Object.keys(desired)){
+    if(same(before[key],desired[key]))continue;
+    const versions=row[key]?.choices||[{value:null}];
+    if(versions.some(({value})=>!same(value,desired[key]) &&
+      (!same(value,original[key]) || !same(opened[key],before[key]))))return true;
+  }
+  return false;
+}
+function persistFormChoices({nextCats,opts,nextColors},added,edit){
+  const persist=()=>storeCurrentState(null,null,null,null,nextCats,edit);
+  if(!nextCats&&!opts)return added ? saveAddedCustomer(added,true) : saveCustomerItems(window._persistData===storeCurrentState?persist:window._persistData);
   const previous=customOpts,previousColors=statusColors;
   if(opts)customOpts=opts;
   if(nextColors)statusColors=nextColors;
-  if(!storeCurrentState(null,null,null,null,nextCats)){customOpts=previous;statusColors=previousColors;return false;}
+  if(!persist()){customOpts=previous;statusColors=previousColors;return false;}
   // The v6 write above is authoritative. Refresh legacy mirrors only afterwards.
   if(nextCats){cats=nextCats;saveCats();window.touchCats?.();}
   if(opts)window.touchSettings();
@@ -14552,7 +14574,13 @@ function saveForm(){
     if (!rec.shared) delete rec.shared;
     items.push({...rec, id: uid(), createdAt: now, updatedAt: now});
   }
-  if(persistFormChoices(plan,isEdit?null:items.at(-1))===false){items=previousItems;saveFormDraft();toast("尚未儲存成功，表單草稿已保留，請稍後重試");return;}
+  const edit=isEdit?{id:editingId,row:previousItems.find(r=>r.id===editingId),rec}:null;
+  if(persistFormChoices(plan,isEdit?null:items.at(-1),edit)===false){
+    items=previousItems;saveFormDraft();
+    if(edit?.conflict)toastDetail("此欄位已在其他分頁更新","未覆蓋新資料。請保留修改內容，重新開啟後再試。");
+    else toast("尚未儲存成功，表單草稿已保留，請稍後重試");
+    return;
+  }
   window.scheduleSync();
   closeForm();
   applyFilter({visibilityChange:!isEdit});
@@ -15123,9 +15151,52 @@ selDelete.addEventListener("click", () => {
   if(n===1)askCustomerDelete(items.find(item=>selected.has(item.id)),removeSelected);
   else askCustomerDelete(null,removeSelected,n);
 });
+// Reserve the write turn while this editor is active so an ordinary Save
+// commits before the tab can close. A waiting peer asks us to yield the
+// reservation. No records or identifiers travel over the channel.
+const cardWriteLock="customer-card-write";
+let pendingFormSave=null,releaseFormLock=null,reserveTicket=0,cardChannel=null;
+if(navigator.locks?.request && window.BroadcastChannel){
+  try{
+    cardChannel=new BroadcastChannel(cardWriteLock);
+    cardChannel.onmessage=releaseCardTurn;
+  }catch{}
+}
+function releaseCardTurn(){
+  ++reserveTicket;
+  releaseFormLock?.();
+  releaseFormLock=null;
+}
+function reserveCardTurn(){
+  if(!cardChannel||!editingId||document.hidden||releaseFormLock||pendingFormSave)return;
+  const ticket=++reserveTicket;
+  navigator.locks.request(cardWriteLock,{ifAvailable:true},lock=>{
+    if(!lock || ticket!==reserveTicket || document.hidden || pendingFormSave)return;
+    return new Promise(resolve=>{releaseFormLock=resolve;});
+  }).catch(()=>{});
+}
+window.addEventListener("pagehide",releaseCardTurn);
+document.addEventListener("visibilitychange",()=>document.hidden?releaseCardTurn():reserveCardTurn());
+document.getElementById("modalSave").addEventListener("pointerdown",reserveCardTurn);
 document.getElementById("modalSave").addEventListener("click", e=>{
-  saveForm();
-  if(!modalBg.classList.contains("open"))guardOrderRepeat(e);
+  const original=formBaseRec;
+  if(!original || pendingFormSave===original)return;
+  const commit=()=>{
+    if(formBaseRec!==original)return;
+    saveForm();
+    if(!modalBg.classList.contains("open"))guardOrderRepeat(e);
+  };
+  if(!editingId || !navigator.locks?.request || releaseFormLock){
+    try{commit();}finally{releaseCardTurn();}
+    return;
+  }
+  releaseCardTurn();
+  pendingFormSave=original;
+  saveFormDraft();
+  cardChannel?.postMessage(null);
+  navigator.locks.request(cardWriteLock,commit).catch(()=>{
+    if(formBaseRec===original)toast("儲存未完成，請保留修改內容後再試");
+  }).finally(()=>{if(pendingFormSave===original)pendingFormSave=null;});
 });
 for(const id of ["modalCancel","modalClose"]){
   document.getElementById(id).addEventListener("click",e=>{closeForm();guardOrderRepeat(e);});
@@ -15280,6 +15351,26 @@ function validateBackup(parsed){return DataCore.normalizeBackup(parsed,uid);}
 const importFile = document.getElementById("importFile");
 
 async function applyBackup(parsed,mode="replace",verifyRecovery=null){
+  try{return await applyValidatedBackup(parsed,mode,verifyRecovery);}
+  catch(error){
+    if(!verifyRecovery && error?.name==="QuotaExceededError")
+      throw new Error("本機儲存空間不足，請保留原始檔，釋放空間後再試。");
+    throw error;
+  }
+}
+function checkImportCapacity(restored,stored,repairRaw){
+  // Test net growth of the state and its compatibility mirror before either changes.
+  // The temporary value contains only spaces, never customer data.
+  const delta=(next,old)=>Math.max(0,next.length-(old?.length||0));
+  const extra=delta(JSON.stringify(restored),stored)+
+    delta(JSON.stringify(DataCore.project(restored).items),localStorage.getItem(STORE_KEY))+
+    (repairRaw?delta(repairRaw,localStorage.getItem(repairKey)):0);
+  if(!extra)return;
+  const probe="import-check-"+DataCore.newId();
+  localStorage.setItem(probe," ".repeat(extra));
+  localStorage.removeItem(probe);
+}
+async function applyValidatedBackup(parsed,mode,verifyRecovery){
   const normalized=validateBackup(parsed);
   if(window._unreadableFormat)throw new Error("本機資料格式無法確認，請匯出原始資料並更新客戶總覽");
   if(window._storageCorrupt&&(mode!=="replace"||!verifyRecovery))throw new Error("本機資料損壞時，請使用完整還原");
@@ -15348,8 +15439,17 @@ async function applyBackup(parsed,mode="replace",verifyRecovery=null){
     }
     recoverySnapshot=null;
   }else{
+    checkImportCapacity(restored,stored,repairRaw);
+    if(!unchanged())throw new Error("資料剛有更新，請重新選擇匯入");
+    const priorRepair=repairRaw?localStorage.getItem(repairKey):null;
     if(repairRaw)localStorage.setItem(repairKey,repairRaw);
-    paintDataState(restored);
+    try{paintDataState(restored);}
+    catch(error){
+      if(repairRaw && localStorage.getItem(DATA_V6_KEY)===stored && localStorage.getItem(repairKey)===repairRaw){
+        if(priorRepair===null)localStorage.removeItem(repairKey);else localStorage.setItem(repairKey,priorRepair);
+      }
+      throw error;
+    }
   }
   if(mode==="replace"&&repair&&!repair.damaged.length){
     // Clear only the obsolete repair confirmed by this restore. Another tab or
@@ -16426,7 +16526,7 @@ function travelCustomerHistory(move,skipId){
   }
 }
 
-function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nextCats){
+function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nextCats, formEdit){
   if(applyingDataState)return true;
   if(window._storageCorrupt){
     if(nextCats)toast("本機資料無法讀取，請先確認備份");
@@ -16452,6 +16552,14 @@ function storeCurrentState(observed, changedSettings, statusEdit, markGuard, nex
       base=DataCore.merge(base,stored);
     }
     if(observed)base=DataCore.merge(base,observed);
+    if(formEdit){
+      if(window._pendingMerge)base=DataCore.merge(base,window._pendingMerge);
+      if(formFieldConflict(base,formEdit)){
+        formEdit.conflict=true;
+        queueMergedState(base);scheduleAutoLatest();
+        return false;
+      }
+    }
     if(nextCats){
       if(window._pendingMerge)base=DataCore.merge(base,window._pendingMerge);
       const choices=base.prefs.cats?.choices??[{value:DEFAULT_CATS}];
@@ -17391,6 +17499,10 @@ let syncConnected = false, syncEmail = null;
   const SYNC_FAIL_MAX = 3;
 
   let tokenClient = null, accessToken = null, tokenExpiry = 0;
+  let linkGeneration=0;
+  function checkLink(generation){
+    if(generation!==linkGeneration)throw new DOMException("已停止本機同步","AbortError");
+  }
   let fileId = null, lastVersion = null;
   let inFlight = false, needReauth = false, pollTimer = null;
   let syncAbort = null, syncFailCount = 0, bootSyncPending = false;
@@ -17450,12 +17562,15 @@ let syncConnected = false, syncEmail = null;
     tokenClient = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPES, callback: function(){} });
   }
   function requestToken(interactive){
+    const generation=linkGeneration;
     return new Promise(function(resolve, reject){
       if (!tokenClient){ reject(new Error("gis")); return; }
       let done = false;
       const finish = function(fn, v){ if (done) return; done = true; clearTimeout(tmr); fn(v); };
       const tmr = setTimeout(function(){ finish(reject, new Error("token_timeout")); }, TOKEN_MS);
       tokenClient.callback = function(resp){
+        if(done)return;
+        if(generation!==linkGeneration){finish(reject,new DOMException("已停止本機同步","AbortError"));return;}
         if (resp && resp.error){ finish(reject, resp); return; }
         accessToken = resp.access_token;
         tokenExpiry = Date.now() + ((resp.expires_in || 3600) - 90) * 1000;
@@ -17489,15 +17604,29 @@ let syncConnected = false, syncEmail = null;
     const o = Object.assign({}, opts, { signal: ac.signal });
     return fetch(url, o).finally(function(){ clearTimeout(timer); });
   }
-  async function dfetch(url, opts){
+  async function dfetch(url, opts, generation=linkGeneration){
+    checkLink(generation);
     const token = await ensureToken();
+    checkLink(generation);
     opts = opts || {}; opts.headers = Object.assign({}, opts.headers, { Authorization: "Bearer " + token });
 /* completion-check:start */if(inFlight&&/^(POST|PATCH|PUT|DELETE)$/i.test(opts.method||"GET"))showSyncWork();/* completion-check:end */    let res = await tfetch(url, opts);
-    if (res.status === 401){ accessToken = null; clearGToken(); const t2 = await requestToken(false); opts.headers.Authorization = "Bearer " + t2; res = await tfetch(url, opts); }
+    checkLink(generation);
+    if (res.status === 401){
+      accessToken = null; clearGToken();
+      const t2 = await requestToken(false);
+      checkLink(generation);
+      opts.headers.Authorization = "Bearer " + t2;
+      res = await tfetch(url, opts);
+      checkLink(generation);
+    }
     return res;
   }
 
-  let drive=CustomerDrive.create(dfetch,DataCore,()=>DataCore.newId());
+  function linkedDrive(){
+    const generation=linkGeneration;
+    return CustomerDrive.create((url,opts)=>dfetch(url,opts,generation),DataCore,()=>DataCore.newId());
+  }
+  let drive=linkedDrive();
   window.prepareCloudRestore=async()=>{
     if(!navigator.onLine)throw new Error("請連上網路後再完整還原");
     if(inFlight)throw new Error("同步正在進行，請稍後重試");
@@ -17866,9 +17995,10 @@ let syncConnected = false, syncEmail = null;
       }
       dirty=!DataCore.equal(latest,merged)||!!window._pendingMerge;
 
-      if(published)await drive.compact(pulled.loaded,published,merged);
+      if(published){await drive.compact(pulled.loaded,published,merged);guard();}
       if(repair&&published){
         await drive.removeDamaged(repair.files.filter(f=>f.name.startsWith("customer-state-v6-")).map(f=>f.id));
+        guard();
         localStorage.removeItem("customer_app_repair_v6");
       }
       guard();
@@ -17906,31 +18036,50 @@ let syncConnected = false, syncEmail = null;
 
   // ---- connect / disconnect ----
   async function connect(){/* completion-check:start */resetSyncCheckAccount();/* completion-check:end */
+    const generation=linkGeneration;
     try {
       initClient();
       setStatus("連結中…", "busy");
       await requestToken(true);
+      checkLink(generation);
       const res = await dfetch("https://www.googleapis.com/oauth2/v2/userinfo");
       if(!res.ok)throw new Error("Google 帳號讀取失敗");
       const info = await res.json();
-      if(syncEmail!==info.email)drive=CustomerDrive.create(dfetch,DataCore,()=>DataCore.newId());
+      checkLink(generation);
+      if(syncEmail!==info.email)drive=linkedDrive();
       syncEmail = info.email || "已連結"; syncConnected = true; needReauth = false;
       resetSyncSuccess(); bootSyncPending = false;
       saveAuth(); saveGToken(); window.renderSyncCard();
       await syncNow();
+      if(generation!==linkGeneration || !syncConnected)return;
       startPolling();
       toast("已連結 Google 雲端");
     } catch (e){
-      setStatus("連結失敗", "warn");
+      if(generation===linkGeneration)setStatus("連結失敗", "warn");
     }
   }
+  // Unlinking stops this browser's sync. Leave the account grant and Drive files alone.
+  function stopLocalLink(persist){
+    ++linkGeneration;
+    ++syncGen;
+    syncAbort?.abort();
+    syncAbort=null;inFlight=false;bootSyncPending=false;tokenClient=null;
+    resetSyncCheckAccount();
+    clearTimeout(pushTimer);pushTimer=null;
+    stopPolling();
+    syncHasSucceeded=false;syncConnected=false;syncEmail=null;
+    accessToken=null;tokenExpiry=0;fileId=null;lastVersion=null;needReauth=false;
+    if(persist){clearGToken();saveAuth();}
+    window.renderSyncCard();refreshLed();
+  }
+  window.addEventListener("storage",event=>{
+    if(event.storageArea!==localStorage || event.key!=="customer_app_gauth_v1" || !syncConnected)return;
+    // A sibling tab has already updated storage. Do not overwrite a later login.
+    if(!loadAuth().connected)stopLocalLink(false);
+  });
   function disconnect(){
     askConfirm("解除 Google 連結？", "只會停止這台裝置的同步，雲端資料不會被刪除。", function(){
-      if (accessToken && window.google && google.accounts && google.accounts.oauth2){ try { google.accounts.oauth2.revoke(accessToken, function(){}); } catch(e){} }
-      ++syncGen;if(syncAbort)syncAbort.abort();inFlight=false;/* completion-check:start */resetSyncCheckAccount();/* completion-check:end */clearTimeout(pushTimer);syncHasSucceeded=false;
-      syncConnected = false; syncEmail = null; accessToken = null; tokenExpiry = 0; fileId = null; lastVersion = null; needReauth = false;
-      clearGToken();
-      stopPolling(); saveAuth(); window.renderSyncCard(); refreshLed();
+      stopLocalLink(true);
       toast("已解除連結");
     });
     document.getElementById("confirmOk").textContent="解除連結";
