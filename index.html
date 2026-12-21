@@ -4436,7 +4436,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.21E";
+const APP_VERSION = "2026.12.21F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -17499,7 +17499,7 @@ let syncConnected = false, syncEmail = null;
   const SYNC_FAIL_MAX = 3;
 
   let tokenClient = null, accessToken = null, tokenExpiry = 0;
-  let linkGeneration=0;
+  let linkGeneration=0, linking=false;
   function checkLink(generation){
     if(generation!==linkGeneration)throw new DOMException("已停止本機同步","AbortError");
   }
@@ -17559,32 +17559,54 @@ let syncConnected = false, syncEmail = null;
   }
   function initClient(){
     if (tokenClient || !gisReady()) return;
-    tokenClient = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPES, callback: function(){} });
+    const client=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:()=>{},
+      error_callback:e=>client.callback({error:e?.type||"token"})});
+    tokenClient=client;
   }
-  function requestToken(interactive){
+  async function requestToken(interactive){
     const generation=linkGeneration;
-    return new Promise(function(resolve, reject){
-      if (!tokenClient){ reject(new Error("gis")); return; }
-      let done = false;
-      const finish = function(fn, v){ if (done) return; done = true; clearTimeout(tmr); fn(v); };
-      const tmr = setTimeout(function(){ finish(reject, new Error("token_timeout")); }, TOKEN_MS);
-      tokenClient.callback = function(resp){
+    const grant=await new Promise(function(resolve,reject){
+      // A delayed GIS response must not resolve another request's callback.
+      initClient();
+      if(!tokenClient){reject(new Error("gis"));return;}
+      const client=tokenClient;
+      tokenClient=null;
+      let done=false;
+      const finish=(fn,v)=>{if(done)return;done=true;clearTimeout(timer);fn(v);};
+      const timer=setTimeout(()=>finish(reject,new Error("token_timeout")),TOKEN_MS);
+      client.callback=resp=>{
         if(done)return;
         if(generation!==linkGeneration){finish(reject,new DOMException("已停止本機同步","AbortError"));return;}
-        if (resp && resp.error){ finish(reject, resp); return; }
-        accessToken = resp.access_token;
-        tokenExpiry = Date.now() + ((resp.expires_in || 3600) - 90) * 1000;
-        needReauth = false;
-        saveGToken();
-        finish(resolve, accessToken);
+        if(resp?.error || !resp?.access_token){finish(reject,resp||new Error("token"));return;}
+        const expires=Date.now()+Number(resp.expires_in??3600)*1000;
+        if(!Number.isFinite(expires)||expires<=Date.now()){finish(reject,new Error("token_timeout"));return;}
+        finish(resolve,{token:resp.access_token,expires});
       };
-      try {
-        const cfg = { prompt: interactive ? "consent" : "" };
-        if (syncEmail && syncEmail.indexOf("@") >= 0) cfg.hint = syncEmail;   // 指定已連結的帳號,避免每次重開都跳「選擇帳戶」
-        tokenClient.requestAccessToken(cfg);
-      }
-      catch (e){ finish(reject, e); }
+      try{
+        const cfg={prompt:interactive?"consent":""};
+        if(syncEmail?.includes("@"))cfg.login_hint=syncEmail;
+        client.requestAccessToken(cfg);
+      }catch(e){finish(reject,e);}
     });
+    // Verify once per new token, before caching it or using it for any Drive operation.
+    checkLink(generation);
+    const response=await tfetch("https://www.googleapis.com/oauth2/v2/userinfo",{
+      headers:{Authorization:"Bearer "+grant.token},cache:"no-store"
+    });
+    checkLink(generation);
+    if(!response.ok)throw Object.assign(new Error("Google 帳號讀取失敗"),{status:response.status});
+    const {email}=await response.json();
+    checkLink(generation);
+    if(!email || (syncConnected && email.toLowerCase()!==syncEmail?.toLowerCase())){
+      throw Object.assign(new Error("請重新連結原 Google 帳號"),{error:"interaction_required"});
+    }
+    if(grant.expires<=Date.now())throw new Error("token_timeout");
+    if(interactive)return {...grant,email};
+    accessToken=grant.token;
+    tokenExpiry=grant.expires-90000;
+    needReauth=false;
+    saveGToken();
+    return accessToken;
   }
   async function ensureToken(){
     if (accessToken && Date.now() < tokenExpiry) return accessToken;
@@ -17635,40 +17657,93 @@ let syncConnected = false, syncEmail = null;
 
   // ---- 備份到「看得到」的 Google Drive(獨立 drive.file 授權,不影響上面的 appDataFolder 同步)----
   const FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-  let fileToken = null, fileTokenExpiry = 0;
-  function requestFileToken(interactive){
-    return new Promise((resolve,reject)=>{
-      if(!gisReady()){reject(new Error("gis"));return;}
-      // Only the backup picker asks for drive.file. Never reuse a previous
-      // request's callbacks or change the background sync token.
-      let done=false;
-      const fail=err=>{if(!done){done=true;reject(err);}};
-      const client=google.accounts.oauth2.initTokenClient({
-        client_id:CLIENT_ID,scope:FILE_SCOPE,error_callback:fail,
-        callback(resp){
-          if(done)return;
-          if(resp?.error || !resp?.access_token){fail(resp||new Error("token"));return;}
-          done=true;
-          fileToken=resp.access_token;
-          fileTokenExpiry=Date.now()+((resp.expires_in||3600)-90)*1000;
-          resolve(fileToken);
-        }
-      });
-      try{client.requestAccessToken({prompt:interactive?"consent":""});}catch(e){fail(e);}
-    });
+  // File authorizations are short-lived, in-memory and bound to this link.
+  // Never let an older popup, Picker or download continue in a new session.
+  const PICKER_APP_ID=CLIENT_ID.split("-")[0];
+  let fileGrant=null, fileJob=null, drivePreview=null;
+  function resetFileAccess(){
+    fileGrant=null;
+    const prev=fileJob;
+    fileJob=null;
+    if(prev){
+      prev.controller.abort();
+      if(prev.progress)dismissToast(prev.progress);
+    }
+    if(drivePreview?.open)drivePreview.close();
+    drivePreview=null;
   }
-  function fileError(e){return e?.error||e?.type||e?.message||String(e);}
-  async function backupAccess(){
-    if(fileToken && Date.now()<fileTokenExpiry)return fileToken;
-    try{return await requestFileToken(false);}
-    catch(e){
-      if(["access_denied","popup_closed","popup_failed_to_open","gis"].includes(fileError(e)))throw e;
-      return requestFileToken(true);
+  function checkFileJob(job){
+    if(job!==fileJob || job.signal.aborted)throw new DOMException("已取消","AbortError");
+    if(job.email!==syncEmail || job.linked!==syncConnected || job.auth!==JSON.stringify(loadAuth())){
+      resetFileAccess();
+      throw new DOMException("連結已變更","AbortError");
     }
   }
+  function requestFileToken(job,interactive){
+    checkFileJob(job);
+    return new Promise((resolve,reject)=>{
+      if(!gisReady()){reject(new Error("gis"));return;}
+      let done=false;
+      const finish=(fn,value)=>{
+        if(done)return;
+        done=true;
+        clearTimeout(timer);
+        job.signal.removeEventListener("abort",abort);
+        fn(value);
+      };
+      const fail=err=>finish(reject,err);
+      const abort=()=>fail(new DOMException("已取消","AbortError"));
+      const timer=setTimeout(()=>fail(new Error("token_timeout")),TOKEN_MS);
+      job.signal.addEventListener("abort",abort,{once:true});
+      try{
+        const client=google.accounts.oauth2.initTokenClient({
+          client_id:CLIENT_ID,scope:FILE_SCOPE,include_granted_scopes:false,
+          ...(job.linked?{login_hint:job.email}:{}),error_callback:fail,
+          callback(resp){
+            if(done)return;
+            if(resp?.error || !resp?.access_token){fail(resp||new Error("token"));return;}
+            const expires=Date.now()+Number(resp.expires_in??3600)*1000;
+            if(!Number.isFinite(expires)||expires<=Date.now()){fail(new Error("expired"));return;}
+            finish(resolve,{token:resp.access_token,expires});
+          }
+        });
+        client.requestAccessToken({prompt:interactive?"consent":job.linked?"":"select_account"});
+      }catch(e){fail(e);}
+    });
+  }
+  async function backupAccess(job,refresh=false){
+    checkFileJob(job);
+    if(!refresh && fileGrant?.email===job.email && fileGrant?.auth===job.auth && fileGrant.expires>Date.now()+90000)return fileGrant;
+    fileGrant=null;
+    let grant;
+    try{grant=await requestFileToken(job,refresh);}
+    catch(e){
+      checkFileJob(job);
+      if(refresh||["access_denied","popup_closed","popup_failed_to_open","gis","token_timeout","expired"].includes(fileError(e)))throw e;
+      grant=await requestFileToken(job,true);
+    }
+    checkFileJob(job);
+    if(job.linked){
+      // A login hint alone does not prove which account granted drive.file.
+      const res=await fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)",{
+        headers:{Authorization:"Bearer "+grant.token},signal:job.signal,cache:"no-store"
+      });
+      checkFileJob(job);
+      const email=res.ok?(await res.json()).user?.emailAddress:null;
+      checkFileJob(job);
+      if(!email||!job.email||email.toLowerCase()!==job.email.toLowerCase())throw new Error("file_account");
+    }
+    if(grant.expires<=Date.now())throw new Error("expired");
+    fileGrant={...grant,email:job.email,auth:job.auth};
+    return grant;
+  }
+  function fileError(e){return e?.error||e?.type||e?.message||String(e);}
+
   function backupFailure(e,reading){
     const code=fileError(e);
     if(code==="access_denied"||code==="popup_closed")toast("已取消");
+    else if(code==="file_account")toastDetail("無法確認備份帳號","請使用已連結的 Google 帳號再試。");
+    else if(code==="expired"||code==="token_timeout")toastDetail("Google 授權已逾時","請重新選擇檔案或資料夾。");
     else if(code==="popup_failed_to_open")toastDetail("無法開啟 Google 視窗","請允許彈出式視窗後再試。");
     else if(code==="gis"||code==="gapi"||code==="picker")toastDetail("Google 服務尚未載入","請稍候再試。");
     else if(reading)toastDetail("無法從 Google 雲端匯入","請重試，或使用「匯入備份檔」。");
@@ -17682,19 +17757,29 @@ let syncConnected = false, syncEmail = null;
     return new Promise(function(resolve, reject){
       if (pickerLoaded && window.google && google.picker){ resolve(); return; }
       if (!(window.gapi && gapi.load)){ reject(new Error("gapi")); return; }
-      gapi.load("picker", { callback: function(){ pickerLoaded = true; resolve(); }, onerror: function(){ reject(new Error("picker")); } });
+      const timer=setTimeout(()=>reject(new Error("picker")),TOKEN_MS);
+      gapi.load("picker", {callback(){clearTimeout(timer);pickerLoaded=true;resolve();},onerror(){clearTimeout(timer);reject(new Error("picker"));}});
     });
   }
   let openPickers=0;
-  async function pickBackupEntry(token,folder){
+  async function pickBackupEntry(token,folder,signal){
+    let popup;
+    const abort=()=>{
+      try{popup?.dispose?.();}catch(e){}
+    };
     if(++openPickers===1)lockBg();
     try{
       return await new Promise((resolve,reject)=>{
+        signal.addEventListener("abort",()=>{
+          reject(new DOMException("已取消","AbortError"));
+          abort();
+        },{once:true});
         const picker=google.picker;
         const view=new picker.DocsView(picker.ViewId.DOCS).setParent("root").setIncludeFolders(true);
         if(folder)view.setSelectFolderEnabled(true);
         view.setMimeTypes(folder?"application/vnd.google-apps.folder":"application/json").setMode(picker.DocsViewMode.LIST);
-        new picker.PickerBuilder()
+        popup=new picker.PickerBuilder()
+          .setAppId(PICKER_APP_ID)
           .setDeveloperKey(PICKER_KEY)
           .setOAuthToken(token)
           .addView(view)
@@ -17709,13 +17794,14 @@ let syncConnected = false, syncEmail = null;
                 resolve({id:doc[picker.Document.ID],name:doc[picker.Document.NAME]});
               }else if(act===picker.Action.CANCEL)resolve(null);
             }catch(e){reject(e);}
-          }).build().setVisible(true);
+          }).build();
+        popup.setVisible(true);
       });
     }finally{
       if(--openPickers===0)unlockBg();
     }
   }
-  async function driveUploadVisible(token, folderId){
+  async function driveUploadVisible(token, folderId, signal){
     const name = backupFileName();
     const metadata = { name: name, mimeType: "application/json" };
     if (folderId) metadata.parents = [folderId];
@@ -17727,31 +17813,74 @@ let syncConnected = false, syncEmail = null;
       JSON.stringify(backupData(), null, 2) +
       "\r\n--" + boundary + "--";
     const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name", {
-      method: "POST",
+      method: "POST", signal,
       headers: { Authorization: "Bearer " + token, "Content-Type": "multipart/related; boundary=" + boundary },
       body: body
     });
     return { res: res, name: name };
   }
 
-  async function driveImportBackup(){
+  async function runDriveFile(reading){
+    if(fileJob)return; // One user gesture owns the popup, Picker and transfer.
+    if(linking){toast("Google 帳號連結中，請稍後再試");return;}
     if(!gisReady()){backupFailure("gis");return;}
-    try {
-      let token=await backupAccess();
+    const controller=new AbortController();
+    const job=fileJob={controller,signal:controller.signal,email:syncEmail,linked:syncConnected,auth:JSON.stringify(loadAuth())};
+    try{
+      let grant=await backupAccess(job);
+      checkFileJob(job);
       await loadPicker();
-      const f = await pickBackupEntry(token,false);
-      if (!f) return;
-      const progress=toastDetail("正在讀取備份檔…",null,null,false,"working");
-      const dl = function(tk){ return fetch("https://www.googleapis.com/drive/v3/files/" + f.id + "?alt=media", { headers: { Authorization: "Bearer " + tk } }); };
-      let res = await dl(token);
-      if (res.status === 401 || res.status === 403){ fileToken = null; token = await requestFileToken(true); res = await dl(token); }
-      if (!res.ok) throw new Error("download " + res.status);
-      const text = await res.text();
-      dismissToast(progress);
-      importBackupText(text);
-    }catch(e){backupFailure(e,true);}
+      checkFileJob(job);
+      let entry;
+      for(let attempt=0;attempt<2;attempt++){
+        // A standalone reauthorization may select another account. Its token
+        // must never be paired with the old account's file or folder ID.
+        if(!entry || !job.linked){
+          entry=await pickBackupEntry(grant.token,!reading,job.signal);
+          checkFileJob(job);
+          if(!entry)return;
+        }
+        if(Date.now()>=grant.expires){fileGrant=null;throw new Error("expired");}
+        job.progress=toastDetail(reading?"正在讀取備份檔…":"備份中…",null,null,false,"working");
+        const res=reading
+          ?await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(entry.id)+"?alt=media",
+             {headers:{Authorization:"Bearer "+grant.token},signal:job.signal})
+          :(await driveUploadVisible(grant.token,entry.id,job.signal)).res;
+        checkFileJob(job);
+        if(res.status===401||res.status===403){
+          fileGrant=null;
+          if(!attempt){
+            dismissToast(job.progress);
+            job.progress=null;
+            grant=await backupAccess(job,true);
+            checkFileJob(job);
+            continue;
+          }
+        }
+        if(!res.ok)throw new Error("drive "+res.status);
+        if(reading){
+          const text=await res.text();
+          checkFileJob(job);
+          dismissToast(job.progress);
+          importBackupText(text);
+          drivePreview=document.querySelector("dialog[data-import-confirm][open]");
+          if(drivePreview)drivePreview.addEventListener("close",function(){
+            if(drivePreview===this)drivePreview=null;
+          },{once:true});
+        }else if(!toastTimer || toastTimer===job.progress){
+          toastDetail("已備份到 Google 雲端",entry.name,"notice-folder");
+        }
+        return;
+      }
+    }catch(e){
+      if(job===fileJob)backupFailure(e,reading);
+    }finally{
+      if(job===fileJob){
+        fileJob=null;
+        if(job.progress)dismissToast(job.progress);
+      }
+    }
   }
-
 
   // ---- status UI ----/* completion-check:start */
   // Display only: existing requests, storage and timers remain owned by the original sync flow.
@@ -17893,6 +18022,7 @@ let syncConnected = false, syncEmail = null;
   function isSyncAuthError(e){ return e && (e.error === "access_denied" || e.error === "interaction_required" || e.error === "login_required"); }
   function isAbortError(e){ return e && (e.name === "AbortError" || e.message === "AbortError" || e.message === "token_timeout"); }
   function markNeedReauth(){
+    resetFileAccess();
     needReauth = true; syncFailCount = 0;
     clearTimeout(pushTimer); pushTimer = null;
     setStatus("需要重新連結", "warn"); window.renderSyncCard();
@@ -17933,7 +18063,7 @@ let syncConnected = false, syncEmail = null;
     if (onlyStatusWriteFailed && !window._storageCorrupt && !inFlight && navigator.onLine && !window.isTableBusy() && !detailBg.classList.contains("open")) verifyAbandonedStatus();
     if(window._storageCorrupt||window._saveError){setStatus("本機資料尚未安全保存，請先備份處理","warn");syncError=true;return {ok:false,reason:"local_storage"};}
     if(!navigator.onLine){setStatus("目前離線，連上網路後會自動同步","offline");return {ok:false,reason:"offline"};}
-    if(inFlight)return {ok:false,reason:"busy"};
+    if(inFlight||linking)return {ok:false,reason:"busy"};
     if(window.isTableBusy({includeCategoryManager:dirty||!!window._pendingMerge})||detailBg.classList.contains("open")){clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(),2000);return {ok:false,reason:"editing"};}
     const thisRun=++syncGen;/* completion-check:start */const syncCheckEmail=syncEmail,syncCheckSession=checkSession;beginSyncDisplay();/* completion-check:end */
     syncAbort=new AbortController();const runAbort=syncAbort;
@@ -18036,18 +18166,18 @@ let syncConnected = false, syncEmail = null;
 
   // ---- connect / disconnect ----
   async function connect(){/* completion-check:start */resetSyncCheckAccount();/* completion-check:end */
+    if(linking||inFlight)return;
     const generation=linkGeneration;
+    linking=true;
+    resetFileAccess();
     try {
-      initClient();
       setStatus("連結中…", "busy");
-      await requestToken(true);
+      const grant=await requestToken(true);
       checkLink(generation);
-      const res = await dfetch("https://www.googleapis.com/oauth2/v2/userinfo");
-      if(!res.ok)throw new Error("Google 帳號讀取失敗");
-      const info = await res.json();
-      checkLink(generation);
-      if(syncEmail!==info.email)drive=linkedDrive();
-      syncEmail = info.email || "已連結"; syncConnected = true; needReauth = false;
+      const {email}=grant;
+      if(syncEmail!==email)drive=linkedDrive();
+      accessToken=grant.token;tokenExpiry=grant.expires-90000;
+      syncEmail=email;syncConnected=true;needReauth=false;linking=false;
       resetSyncSuccess(); bootSyncPending = false;
       saveAuth(); saveGToken(); window.renderSyncCard();
       await syncNow();
@@ -18055,13 +18185,15 @@ let syncConnected = false, syncEmail = null;
       startPolling();
       toast("已連結 Google 雲端");
     } catch (e){
-      if(generation===linkGeneration)setStatus("連結失敗", "warn");
+      if(generation===linkGeneration){linking=false;setStatus("連結失敗", "warn");}
     }
   }
   // Unlinking stops this browser's sync. Leave the account grant and Drive files alone.
   function stopLocalLink(persist){
     ++linkGeneration;
     ++syncGen;
+    linking=false;
+    resetFileAccess();
     syncAbort?.abort();
     syncAbort=null;inFlight=false;bootSyncPending=false;tokenClient=null;
     resetSyncCheckAccount();
@@ -18073,9 +18205,11 @@ let syncConnected = false, syncEmail = null;
     window.renderSyncCard();refreshLed();
   }
   window.addEventListener("storage",event=>{
-    if(event.storageArea!==localStorage || event.key!=="customer_app_gauth_v1" || !syncConnected)return;
-    // A sibling tab has already updated storage. Do not overwrite a later login.
-    if(!loadAuth().connected)stopLocalLink(false);
+    if(event.storageArea!==localStorage || (event.key!==null && event.key!=="customer_app_gauth_v1"))return;
+    const auth=loadAuth();
+    // A sibling tab changed the link. Do not overwrite its newer credentials.
+    if(linking || (syncConnected && (!auth.connected || auth.email!==syncEmail)))stopLocalLink(false);
+    else resetFileAccess();
   });
   function disconnect(){
     askConfirm("解除 Google 連結？", "只會停止這台裝置的同步，雲端資料不會被刪除。", function(){
@@ -18089,21 +18223,8 @@ let syncConnected = false, syncEmail = null;
   document.getElementById("gConnect").addEventListener("click", connect);
   document.getElementById("gDisconnect").addEventListener("click", disconnect);
   document.getElementById("gSyncNow").addEventListener("click", function(){ if (needReauth) connect(); else syncNow(); });
-  document.getElementById("cloudBtn").addEventListener("click", async function(){
-    if(!gisReady()){backupFailure("gis");return;}
-    try {
-      let token=await backupAccess();
-      await loadPicker();
-      const folder = await pickBackupEntry(token,true);
-      if (!folder) return;                         // 使用者取消選資料夾
-      const progress=toastDetail("備份中…",null,null,false,"working");
-      let r = await driveUploadVisible(token, folder.id);
-      if (r.res.status === 401 || r.res.status === 403){ fileToken = null; token = await requestFileToken(true); r = await driveUploadVisible(token, folder.id); }
-      if (!r.res.ok) throw new Error("upload " + r.res.status);
-      if(!toastTimer || toastTimer===progress)toastDetail("已備份到 Google 雲端",folder.name,"notice-folder");
-    }catch(e){backupFailure(e,false);}
-  });
-  document.getElementById("cloudImportBtn").addEventListener("click", driveImportBackup);
+  document.getElementById("cloudBtn").addEventListener("click",()=>runDriveFile(false));
+  document.getElementById("cloudImportBtn").addEventListener("click",()=>runDriveFile(true));
   document.addEventListener("visibilitychange", function(){
     if (!document.hidden){ if (syncConnected) syncNow(); return; }
     if (window.flushEditing) window.flushEditing();
