@@ -4442,7 +4442,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.22B";
+const APP_VERSION = "2026.12.22C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5532,11 +5532,14 @@ function tableModeSignature(list,fields){
 function changeTableControls(list,fields,signature,adding=false,reuseSegments=false){
   const tbody=tableWrap.querySelector(".tbody-wrap tbody");
   if(renderedModeSignature!==signature || !list.length || tbody?.rows.length!==list.length ||
-     openNeedId || tableWrap.querySelector('tr.needexp,[data-quick-edit],[contenteditable=true]'))return false;
+     openNeedId || (!reuseSegments && tableWrap.querySelector('tr.needexp,[data-quick-edit],[contenteditable=true]')))return false;
+  // A clean render has already matched every record, field and mode, and the
+  // mutation observer has drained pending edits. Only a dirty table needs
+  // another walk to check editors and row identity.
   const rows=Array.from(tbody.rows);
-  if(rows.some((row,i)=>row.dataset.id!==String(list[i].id)))return false;
-  const tables=tableWrap.querySelectorAll(".ptable");
-  if(tables.length!==2 || tables[0].classList.contains("ro")!==editMode)return false;
+  if(!reuseSegments && rows.some((row,i)=>row.dataset.id!==String(list[i].id)))return false;
+  const tables=[tableWrap.querySelector(".thead-wrap .ptable"),tbody.parentElement];
+  if(!tables[0]?.tHead || !tables[1].matches(".ptable.body-table") || tables[0].classList.contains("ro")!==editMode)return false;
   tableMarkupCache.remember(null);
   // The existing mode-change path restarts row preparation after rendering.
   // Release offscreen rows first so layout need not process the whole warm region.
@@ -5685,7 +5688,9 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
   // A committed edit table may be reused only with identical inputs AND an intact DOM.
   // A changed record, draft, toolbar, open detail or pending editor still takes the safe path.
   const keyFor=(data,editing)=>data===null||openNeedId||tselMode?null:
-    JSON.stringify([data,widths,headers,editing,items.length===0,[...historyHighlightIds]]);
+    // Both halves are complete JSON arrays. Keep the full comparison without
+    // escaping every customer a second time for each of the two modes.
+    JSON.stringify([widths,headers,editing,items.length===0,[...historyHighlightIds]])+data;
   const contentKey=keyFor(signature,editMode);
   const reusable=reuseView && contentKey!==null && !window._saveError && !window._pendingMerge &&
     tableMarkupCache.intact();
@@ -5898,9 +5903,11 @@ function syncTableChrome(){
   const minWidth = colSumMinWidth() + "px";
   const touchHead=bw.querySelector(".thead-wrap");
   const height=touchHead?.offsetHeight;
-  tableWrap.querySelectorAll(".ptable,.table-sheets").forEach(table => {
-    if (table.style.minWidth !== minWidth) table.style.minWidth = minWidth;
-  });
+  // Stop at the two table roots instead of walking through all their cells.
+  const sheets=bw.querySelector(".table-sheets");
+  for(const table of [sheets,touchHead?.querySelector(".ptable"),sheets?.querySelector(".body-table")]){
+    if (table && table.style.minWidth !== minWidth) table.style.minWidth = minWidth;
+  }
   if(height && tableWrap.style.getPropertyValue("--touch-head-height")!==height+"px")
     tableWrap.style.setProperty("--touch-head-height",height+"px");
 }
