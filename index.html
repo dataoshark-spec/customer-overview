@@ -4106,15 +4106,17 @@ function create(fetcher,core,uuid){
     if(!core.equal(verified,obj))throw new Error("雲端回讀驗證失敗");
     return {id:data.id,name};
   }
-  async function checkpointFiles(){
-    const files=(await list("name contains 'customer-state-v'")).filter(f=>/^customer-state-v\d+-.*\.json$/.test(f.name));
+  async function checkpointFiles(listed){
+    const files=(listed||await list("name contains 'customer-state-v'")).filter(f=>/^customer-state-v\d+-.*\.json$/.test(f.name));
     if(files.some(f=>!f.name.startsWith(PREFIX)))throw new Error("雲端含有此版本無法讀取的同步檔，請先更新客戶總覽");
     return files;
   }
   async function pull(ignoreIds=[],onDownload){
     for(let attempt=0;attempt<3;attempt++){
       try{
-        const files=(await checkpointFiles()).filter(f=>!ignoreIds.includes(f.id));
+        const listed=await list("name contains 'customer-state-v'");
+        const visibilityFiles=listed.filter(f=>/^customer-state-visibility-v\d+-[a-zA-Z0-9_-]+\.json$/.test(f.name));
+        const files=(await checkpointFiles(listed)).filter(f=>!ignoreIds.includes(f.id));
         let state=null;const loaded=[];
         for(const f of files){
           if(!memo.has(f.id))onDownload?.();
@@ -4128,7 +4130,7 @@ function create(fetcher,core,uuid){
             state=state?core.merge(state,legacy):legacy;
           }
         }
-        return {state,loaded};
+        return {state,loaded,visibilityFiles};
       }catch(e){if(e.status===404&&attempt<2)continue;throw e;}
     }
   }
@@ -4206,7 +4208,10 @@ function create(fetcher,core,uuid){
     const stamp=cutoff.getFullYear()+"-"+String(cutoff.getMonth()+1).padStart(2,"0")+"-"+String(cutoff.getDate()).padStart(2,"0");
     for(const f of files)if(f.name.slice(21,31)<stamp){try{await checked(API+"/"+encodeURIComponent(f.id),{method:"DELETE"});}catch(e){}}
   }
-  return {list,read,put,pull,publish,compact,daily,prepareRestore,checkPendingRepair,removeDamaged};
+  async function retireVisibility(id){
+    try{await checked(API+"/"+encodeURIComponent(id),{method:"DELETE"});}catch{/* retry cleanup on the next complete pull */}
+  }
+  return {list,read,put,pull,publish,compact,daily,prepareRestore,checkPendingRepair,removeDamaged,retireVisibility};
 }
 return {create};
 });
@@ -4436,7 +4441,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.21F";
+const APP_VERSION = "2026.12.22A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5532,6 +5537,9 @@ function changeTableControls(list,fields,signature,adding=false){
   const tables=tableWrap.querySelectorAll(".ptable");
   if(tables.length!==2 || tables[0].classList.contains("ro")!==editMode)return false;
   tableMarkupCache.remember(null);
+  // The existing mode-change path restarts row preparation after rendering.
+  // Release offscreen rows first so layout need not process the whole warm region.
+  if(!adding)cancelRowPrep?.();
   const header=tables[0].tHead.rows[0];
   const delTemplate=document.createElement("template");
   delTemplate.innerHTML='<table><tbody><tr><td class="tdel"><button data-act="del" title="刪除此列">'+ICON_TRASH+'</button></td></tr></tbody></table>';
@@ -9451,7 +9459,10 @@ function setEditMode(on){
   const anchor=viewMode==="card" && editMode!==!!on ? visibleCardAnchor() : null;
   editMode = !!on; saveEditMode();
   if (!editMode) exitSelectMode();       // 離開編輯模式時取消卡片多選
-  closeCatMenu(); closeLinkPop();         // 收合表格的類別/連結浮層
+  // Each actual close also rechecks the synced checkpoint. Do not close an
+  // already absent popup twice on an ordinary mode toggle.
+  if(catTrigger || catmenu.classList.contains("show"))closeCatMenu();
+  if(lpChip || lpNeed || lpop.classList.contains("show"))closeLinkPop();
   // 卡片共用同一份內容與點擊處理；表格切換模式時才需重建欄位。
   if (viewMode === "card"){
     syncToggleUI();
@@ -10954,7 +10965,7 @@ const discreetDialog = document.getElementById("discreetDialog");
     for(const cell of highlighted)cell.setAttribute("data-discreet-revealed","");
     revealTimer=setTimeout(resetReveal,matchMedia("(prefers-reduced-motion:reduce)").matches?650:1050);
   }
-  function setDiscreet(on,fields){
+  function setDiscreet(on,fields,applied=false){
     const redraw = on || discreet.on;
     if (redraw){
       if (lpop.classList.contains("show")) commitLink();
@@ -10965,6 +10976,7 @@ const discreetDialog = document.getElementById("discreetDialog");
       if (on && fields.length === T_FIELDS.length && tselMode) exitTselMode();
     }
     resetReveal();
+    if(!window.visibilitySync.remember("discreet",on,fields,applied))return false;
     const restored=discreet.on?discreet.fields.filter(field=>!on||!fields.includes(field)):[];
     const toggled = discreet.on !== on;
     discreet = {on,fields};
@@ -10974,8 +10986,8 @@ const discreetDialog = document.getElementById("discreetDialog");
       if(restored.length)highlightRestoredColumns(restored);
     }
     const message = toggled ? (on ? "低調模式：開" : "低調模式：關") : "";
-    try { localStorage.setItem(DISCREET_KEY, JSON.stringify(discreet)); }
-    catch(e){ toast((message ? message + "。" : "") + "設定只套用於這次使用"); return true; }
+    window.visibilitySync.mirror();
+    window.scheduleVisibilitySync();
     if (message) toast(message);
     return true;
   }
@@ -10996,7 +11008,7 @@ const discreetDialog = document.getElementById("discreetDialog");
   });
   document.getElementById("discreetApply").onclick = () => {
     const fields = Array.from(choices.querySelectorAll(":checked"), x => x.value);
-    if (setDiscreet(discreet.on && fields.length > 0,fields)) discreetDialog.close();
+    if (setDiscreet(discreet.on && fields.length > 0,fields,true)) discreetDialog.close();
   };
   syncButton();
 })();
@@ -11007,8 +11019,9 @@ const statusHideDialog=document.getElementById("statusHideDialog");
     button.classList.toggle("on",hiddenStatus.on);
     button.setAttribute("aria-pressed",String(hiddenStatus.on));
   }
-  function apply(on,values){
+  function apply(on,values,applied=false){
     if(!commitOpenNeedEditors()||window._saveError)return false;
+    if(!window.visibilitySync.remember("status",on,[...values],applied))return false;
     const anchor=viewMode==="card" ? visibleCardAnchor() : null;
     exitSelectMode();
     hiddenStatus={on:on&&values.size>0,values};
@@ -11025,8 +11038,8 @@ const statusHideDialog=document.getElementById("statusHideDialog");
       }
     }
     let message=hiddenStatus.on?"隱藏狀態：開":"隱藏狀態：關";
-    try{localStorage.setItem(HIDDEN_STATUS_KEY,JSON.stringify({on:hiddenStatus.on,values:[...values]}));}
-    catch{message+="。設定只套用於這次使用";}
+    window.visibilitySync.mirror();
+    window.scheduleVisibilitySync();
     toast(message);return true;
   }
   function open(){
@@ -11043,7 +11056,7 @@ const statusHideDialog=document.getElementById("statusHideDialog");
   });
   document.getElementById("statusHideApply").onclick=()=>{
     const values=new Set([...choices.querySelectorAll(":checked")].map(input=>input.value));
-    if(apply(values.size>0,values))statusHideDialog.close();
+    if(apply(values.size>0,values,true))statusHideDialog.close();
   };
   refresh();
 })();
@@ -16782,7 +16795,11 @@ function persistListPreference(name,value){
     }
     if(name==="colFilter")DataCore.settings({colFilter:value},true);
     const next=DataCore.capturePreference(dataState,key,value,editActor);
-    const encoded=JSON.stringify(next);
+    // capturePreference changes only prefs. Reuse the bytes we just checked for
+    // the untouched records instead of serializing them twice on a toolbar tap.
+    const tail=JSON.stringify(dataState.prefs)+"}";
+    const encoded=next.records===dataState.records && Object.keys(dataState).at(-1)==="prefs" &&
+      raw.endsWith(',"prefs":'+tail) ? raw.slice(0,-tail.length)+JSON.stringify(next.prefs)+"}" : JSON.stringify(next);
     if(localStorage.getItem(DATA_V6_KEY)!==raw)return mergeAndSave();
     localStorage.setItem(DATA_V6_KEY,encoded);
     dataState=next;
@@ -17512,6 +17529,152 @@ let syncConnected = false, syncEmail = null;
   function loadTs(kind){ if (storageOK){ try { const v = parseInt(localStorage.getItem("customer_app_"+kind+"_ts_v1"),10); if (!isNaN(v)) return v; } catch(e){} } return 0; }
   window.__catsTs = loadTs("cats");
   window.__settingsTs = loadTs("settings");
+// Toolbar choices are independent of the v6 customer/backup schema. Older clients
+// ignore the companion files because they only accept customer-state-v<digits>-*.
+// Only a user action creates a local clock. Imported v1 switches alone never publish.
+window.visibilitySync=(()=>{
+  const key="customer_app_visibility_sync_v1";
+  const prefix="customer-state-visibility-v1-";
+  const actor=DataCore.newId();
+  const memo=new Map();
+  const invalid=()=>{throw new Error("顯示設定無法確認，已保留原檔");};
+  const obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+  function validate(parts){
+    if(!obj(parts))invalid();
+    for(const [name,e] of Object.entries(parts)){
+      if(!obj(e)||Object.keys(e).length!==3||!Number.isSafeInteger(e.at)||e.at<0||e.at>8640000000000000||
+         typeof e.actor!=="string"||!/^[A-Za-z0-9_-]{1,128}$/.test(e.actor))invalid();
+      const v=e.value;
+      if(name==="statusOn"||name==="discreetOn"){
+        if(typeof v!=="boolean")invalid();
+      }else if(name==="values"||name==="fields"){
+        if(!Array.isArray(v)||v.length>50000||new Set(v).size!==v.length||
+           v.some(x=>typeof x!=="string"||!x.length||x.length>2000||(name==="fields"&&!T_FIELDS.includes(x))))invalid();
+      }else invalid();
+    }
+    for(const [a,b] of [["statusOn","values"],["discreetOn","fields"]]){
+      if(Object.hasOwn(parts,a)!==Object.hasOwn(parts,b))invalid();
+    }
+    return parts;
+  }
+  function merge(...groups){
+    const result={};
+    for(const group of groups)for(const [k,e] of Object.entries(group)){
+      const prior=result[k];
+      if(!prior||e.at>prior.at||e.at===prior.at&&(e.actor>prior.actor||
+         e.actor===prior.actor&&JSON.stringify(e.value)>JSON.stringify(prior.value)))result[k]=e;
+    }
+    return result;
+  }
+  function readLocal(){
+    const raw=localStorage.getItem(key);
+    if(raw===null)return {raw,parts:{}};
+    const data=JSON.parse(raw);
+    if(!obj(data)||data.version!==1||(data.owner!==null&&typeof data.owner!=="string"))invalid();
+    return {raw,parts:data.owner && data.owner!==syncEmail?{}:validate(data.parts)};
+  }
+  function saveLocal(prior,parts){
+    const encoded=JSON.stringify({version:1,owner:syncEmail||null,parts:validate(parts)});
+    if(prior!==localStorage.getItem(key))throw new Error("其他視窗已更新顯示設定，請再試一次");
+    if(prior!==encoded)localStorage.setItem(key,encoded);
+    return encoded;
+  }
+  function remember(group,on,list,applied){
+    if(!storageOK||window._storageCorrupt||window._saveError){toast("本機資料尚未安全保存，顯示設定未變更");return false;}
+    try{
+      const {raw,parts}=readLocal();
+      const status=group==="status",toggle=status?"statusOn":"discreetOn",names=status?"values":"fields";
+      const at=Math.max(Date.now(),...Object.values(parts).map(e=>e.at+1));
+      // A simple toggle must not overwrite another device's newer list, and
+      // changing discreet columns does not turn the switch on.
+      if(!applied||status||!list.length||parts[toggle]?.value!==on){
+        // An empty list masks true from an offline peer. Applying a nonempty list
+        // while the visible button is off must keep it off, including after reload.
+        const seed=applied&&!status&&list.length&&!parts[toggle];
+        parts[toggle]={value:on,actor,at:seed?0:at};
+      }
+      if(applied||!parts[names])parts[names]={value:list,actor,at:applied?at:0};
+      saveLocal(raw,parts);
+      return true;
+    }catch(error){
+      toast(error.name==="QuotaExceededError"?"本機儲存空間不足，顯示設定未儲存":"顯示設定未儲存，請再試一次");
+      return false;
+    }
+  }
+  function mirror(){
+    try{
+      localStorage.setItem(HIDDEN_STATUS_KEY,JSON.stringify({on:hiddenStatus.on,values:[...hiddenStatus.values]}));
+      localStorage.setItem(DISCREET_KEY,JSON.stringify(discreet));
+    }catch{} // The small atomic entry above remains authoritative on this client.
+  }
+  function display(parts,paint){
+    const values=parts.values?.value,fields=parts.fields?.value;
+    const statusChanged=values&&(hiddenStatus.on!==(parts.statusOn.value&&values.length>0)||
+      !DataCore.equal([...hiddenStatus.values],values));
+    const columnsChanged=fields&&(discreet.on!==(parts.discreetOn.value&&fields.length>0)||
+      !DataCore.equal(discreet.fields,fields));
+    if(!statusChanged&&!columnsChanged)return;
+    if(statusChanged)hiddenStatus={on:parts.statusOn.value&&values.length>0,values:new Set(values)};
+    if(columnsChanged)discreet={on:parts.discreetOn.value&&fields.length>0,fields:fields.slice()};
+    for(const [id,on] of [["statusHideBtn",hiddenStatus.on],["discreetBtn",discreet.on]]){
+      const el=document.getElementById(id);el.classList.toggle("on",on);el.setAttribute("aria-pressed",String(on));
+    }
+    mirror();
+    if(paint&&(statusChanged||viewMode==="table")){
+      hideNeedHover();hideMultiHover();applyFilter({visibilityChange:true});
+    }
+  }
+  function blocked(){
+    return autoApplyEditing()||selectMode||discreetDialog.open||statusHideDialog.open;
+  }
+  let localTimer;
+  function showStored(){
+    if(window._storageCorrupt||!storageOK)return;
+    if(blocked()){clearTimeout(localTimer);localTimer=setTimeout(showStored,350);return;}
+    try{display(readLocal().parts,true);}catch{ /* an invalid record is reported at the sync boundary */ }
+  }
+  window.addEventListener("storage",e=>{
+    if(e.key!==key||e.storageArea!==localStorage)return;
+    showStored();
+    if(syncConnected)window.scheduleVisibilitySync();
+  });
+  async function exchange(drive,files,guard){
+    let cloud={};const sources=[];
+    for(const f of files){
+      guard();
+      if(!f.name.startsWith(prefix))invalid();
+      let parts=memo.get(f.id);
+      if(!parts){
+        const s=await drive.read(f.id);guard();
+        if(!obj(s)||s.app!=="customer-visibility"||s.version!==1||Object.keys(s).length!==3)invalid();
+        parts=validate(s.parts);memo.set(f.id,parts);
+      }
+      sources.push({id:f.id,parts});cloud=merge(cloud,parts);
+    }
+    guard();
+    const local=readLocal(),parts=merge(cloud,local.parts);
+    if(!Object.keys(parts).length)return local.raw;
+    if(blocked())return undefined;
+    const saved=saveLocal(local.raw,parts);
+    display(parts,true);
+    if(!DataCore.equal(parts,cloud)||sources.length>1){
+      let winner=sources.find(x=>DataCore.equal(x.parts,parts));
+      if(!winner){
+        guard();
+        winner=await drive.put(prefix+DataCore.newId()+".json",{app:"customer-visibility",version:1,parts});
+        guard();memo.set(winner.id,parts);
+      }
+      // Compact only those immutable preference files whose entire contents
+      // are superseded. Never touch a customer checkpoint, daily backup or equal copy.
+      for(const old of sources){
+        if(old.id===winner.id||DataCore.equal(old.parts,parts)||!DataCore.equal(merge(old.parts,parts),parts))continue;
+        guard();await drive.retireVisibility(old.id);memo.delete(old.id);
+      }
+    }
+    return saved;
+  }
+  return {remember,mirror,showStored,exchange,current:raw=>raw!==undefined&&raw===localStorage.getItem(key),clear:()=>memo.clear()};
+})();
   function saveAuth(){ if (storageOK){ try { localStorage.setItem("customer_app_gauth_v1", JSON.stringify({connected: syncConnected, email: syncEmail})); } catch(e){} } }
   function loadAuth(){ if (storageOK){ try { return JSON.parse(localStorage.getItem("customer_app_gauth_v1")||"{}") || {}; } catch(e){} } return {}; }
   function saveGToken(){ if (storageOK){ try { localStorage.setItem("customer_app_gtoken_v1", JSON.stringify({ t: accessToken, exp: tokenExpiry, email: syncEmail || "" })); } catch(e){} } }
@@ -17524,6 +17687,15 @@ let syncConnected = false, syncEmail = null;
   window.onLocalChange = function(kind){ if (kind === "cats") window.touchCats(); if (kind === "settings") window.touchSettings(); storeCurrentState(); window.scheduleSync(); };
   let pushTimer = null;
   let syncError=false, syncHasSucceeded=false, snapshotError=false;
+  // A pending display-only change invalidates the check mark, but not the
+  // proof of the customer checkpoint. Keep the same poll, retry and session.
+  let visibilityDirty=false;
+  window.scheduleVisibilitySync=function(){
+    if(!syncConnected)return;
+    visibilityDirty=true;
+    clearSyncCheck();refreshLed();
+    clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(),1500);
+  };
   let dirty = false;      // 本機有尚未成功推上雲端的變更(記憶體旗標即可:每次開啟 App 都會先做一次完整同步)
   let retryMs = 5000;     // 失敗重試的退避間隔;成功後歸位,每次失敗加倍,上限 60 秒
   window.scheduleSync = function(){ dirty = true;/* completion-check:start */ resetSyncCheck();refreshLed();/* completion-check:end */ if (!syncConnected) return; clearTimeout(pushTimer); pushTimer = setTimeout(function(){ syncNow(); }, 1500); };
@@ -17893,7 +18065,7 @@ let syncConnected = false, syncEmail = null;
     for(const id of ["listLed","coverLed","gDot"]){try{document.getElementById(id)?.classList.remove("sync-complete");}catch(_){}}
   }
   function resetSyncCheck(){quietCheck=false;completedCheckState=null;completedCheckEmail=null;completedCheckProof=null;clearSyncCheck();}
-  function resetSyncCheckAccount(){checkSession++;displayErrorText=null;resetSyncCheck();}
+  function resetSyncCheckAccount(){visibilityDirty=false;stopManualLamp();checkSession++;displayErrorText=null;resetSyncCheck();}
   function checkHasError(){return needReauth||syncError||snapshotError||window._saveError||window._storageCorrupt||window._autoApplyError;}
   function checkContentMatches(){
     try{
@@ -17933,7 +18105,7 @@ let syncConnected = false, syncEmail = null;
   function syncDisplayKind(cls){
     if(displayErrorText||checkHasError())return "warn";
     if(syncConnected&&!navigator.onLine)return "offline";
-    if(cls==="busy"&&quietCheck&&checkContentMatches())return "ok";
+    if(cls==="busy"&&!visibilityDirty&&quietCheck&&checkContentMatches())return "ok";
     return cls;
   }
   function syncDisplayStatus(text,kind){
@@ -17953,6 +18125,7 @@ let syncConnected = false, syncEmail = null;
     try{
       const wasQuiet=quietCheck;
       if(cls==="warn"||cls==="offline"||!syncConnected||!navigator.onLine||checkHasError()||displayErrorText||syncAbort?.signal.aborted)resetSyncCheck();
+      if(visibilityDirty){clearSyncCheck();return;}
       let matches=checkContentMatches();
       if(quietCheck&&!matches){resetSyncCheck();matches=false;}
       if(wasQuiet&&!quietCheck&&inFlight){setStatus("同步中…","busy");}
@@ -17977,7 +18150,26 @@ let syncConnected = false, syncEmail = null;
   });
 
 /* completion-check:end */
+  // A manual check borrows the busy appearance without changing the cache proof,
+  // network request, or the truth shown in the settings panel.
+  let manualLampUntil=0,manualLampTimer=0;
+  function stopManualLamp(){
+    clearTimeout(manualLampTimer);manualLampTimer=0;manualLampUntil=0;
+  }
+  function startManualLamp(){
+    stopManualLamp();
+    manualLampUntil=performance.now()+360;
+    manualLampTimer=setTimeout(()=>{
+      manualLampTimer=0;
+      if(!inFlight){manualLampUntil=0;refreshLed();}
+    },365);
+  }
   function setLed(cls){/* completion-check:start */cls=syncDisplayKind(cls);/* completion-check:end */   // 同時更新列表 + 封面兩顆同步燈(封面那顆保留 cover-led 容器樣式)
+    if(manualLampUntil){
+      if(!syncConnected || !navigator.onLine || cls==="warn" || cls==="offline" || cls==="pending")stopManualLamp();
+      else if(inFlight || performance.now()<manualLampUntil)cls="busy";
+      else stopManualLamp();
+    }
     ["listLed","coverLed"].forEach(function(id){
       const el = document.getElementById(id); if (!el) return;
       el.className = (id === "coverLed" ? "sync-led cover-led" : "sync-led") + (cls ? " " + cls : "");
@@ -17993,18 +18185,18 @@ let syncConnected = false, syncEmail = null;
   function refreshLed(){
     let cls;
     if (inFlight) cls = "busy";
-    else if (window._pendingMerge || window.isTableBusy({includeCategoryManager:false})) cls = "pending";   // 編輯中、變更尚未落地
+    else if (visibilityDirty || window._pendingMerge || window.isTableBusy({includeCategoryManager:false})) cls = "pending";   // 編輯中、變更尚未落地
     else if (syncConnected && !navigator.onLine) cls = "offline";           // 已連結但目前沒網路:離線(灰),畫面是上次同步的資料
     else if (syncConnected && !needReauth && syncHasSucceeded && !dirty && !syncError && !snapshotError && !window._saveError && !window._storageCorrupt && !window._autoApplyError) cls = "ok";
     else if (syncConnected && !syncError && !needReauth && !window._storageCorrupt) cls = "pending";
     else cls = "warn";
     // While a local change is queued, the settings page must not show the last successful sync.
-    if(cls==="pending" && dirty && syncConnected && navigator.onLine && !checkHasError() && !displayErrorText){
+    if(cls==="pending" && (dirty||visibilityDirty) && syncConnected && navigator.onLine && !checkHasError() && !displayErrorText){
       setStatus("仍有變更等待同步","pending");
     }else setLed(cls);
   }
   window.refreshLed = refreshLed;
-  window.ledAction = function(){ if (!syncConnected || needReauth) connect(); else syncNow(); };
+  window.ledAction = function(){ if (!syncConnected || needReauth) connect(); else syncNow(false,true); };
   function fmtSyncTime(ts){ const d=new Date(ts); const p=n=>String(n).padStart(2,"0"); return d.getFullYear()+"/"+p(d.getMonth()+1)+"/"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes()); }
   window.renderLastSync = function(){ const el=document.getElementById("gLastSync"); if(!el) return; let ts=0; try{ ts=parseInt(localStorage.getItem("customer_app_lastsync_v1")||"0",10);}catch(e){} el.textContent = ts ? fmtSyncTime(ts) : "尚未同步"; };
   window.renderSyncCard = function(){
@@ -18058,13 +18250,17 @@ let syncConnected = false, syncEmail = null;
     });
   }
   // ---- core two-way sync ----
-  async function syncNow(force){/* completion-check:start */updateSyncCheck();/* completion-check:end */
+  async function syncNow(force,manual=false){
     if(!syncConnected)return {ok:false,reason:"not_connected"};
     if (onlyStatusWriteFailed && !window._storageCorrupt && !inFlight && navigator.onLine && !window.isTableBusy() && !detailBg.classList.contains("open")) verifyAbandonedStatus();
     if(window._storageCorrupt||window._saveError){setStatus("本機資料尚未安全保存，請先備份處理","warn");syncError=true;return {ok:false,reason:"local_storage"};}
     if(!navigator.onLine){setStatus("目前離線，連上網路後會自動同步","offline");return {ok:false,reason:"offline"};}
-    if(inFlight||linking)return {ok:false,reason:"busy"};
+    if(inFlight||linking){
+      if(manual && inFlight && !linking && !checkHasError()){startManualLamp();setLed("busy");}
+      return {ok:false,reason:"busy"};
+    }
     if(window.isTableBusy({includeCategoryManager:dirty||!!window._pendingMerge})||detailBg.classList.contains("open")){clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(),2000);return {ok:false,reason:"editing"};}
+    if(manual){startManualLamp();setLed("busy");}
     const thisRun=++syncGen;/* completion-check:start */const syncCheckEmail=syncEmail,syncCheckSession=checkSession;beginSyncDisplay();/* completion-check:end */
     syncAbort=new AbortController();const runAbort=syncAbort;
     const guard=()=>{if(window._storageCorrupt||thisRun!==syncGen||runAbort.signal.aborted||!syncConnected)throw new DOMException("同步已中止","AbortError");};
@@ -18094,18 +18290,25 @@ let syncConnected = false, syncEmail = null;
       });guard();
       const acknowledged=localCheckpointCurrent();
       if(!acknowledged && !storeCurrentState())throw new Error("本機儲存失敗");
-      let merged=pulled.state?DataCore.merge(dataState,pulled.state):DataCore.clone(dataState);/* completion-check:start */const sameLocal=DataCore.equal(DataCore.autoLatest(merged),dataState);if(!sameLocal)showSyncWork();/* completion-check:end */
+      // Only an already acknowledged, byte-identical single immutable checkpoint
+      // can skip merging it with itself. All edits and recovery still take the full path.
+      const unchanged=acknowledged && !repair && pulled.loaded.length===1 &&
+        JSON.stringify(pulled.state)===JSON.stringify(dataState);
+      let merged=unchanged?pulled.state:pulled.state?DataCore.merge(dataState,pulled.state):DataCore.clone(dataState);
+      const sameLocal=unchanged||DataCore.equal(DataCore.autoLatest(merged),dataState);if(!sameLocal)showSyncWork();/* completion-check:end */
       // Matching settled data needs no adoption. Real changes and recovery still
       // pass through the normal merge, checkpoint and write paths.
       const verifiedIdle=(acknowledged || catBg.classList.contains("open")) && !window.isTableBusy({includeCategoryManager:false}) &&
         !dirty && !window._pendingMerge && !needsDataPaint && !autoApplyBusy && !window._autoApplyError &&
-        !repair && sameLocal && pulled.loaded.length>0 && DataCore.equal(dataState,pulled.state) &&
+        !repair && sameLocal && pulled.loaded.length>0 && (unchanged || DataCore.equal(dataState,pulled.state)) &&
         !DataCore.needsSourceCheckpoint(pulled.loaded,dataState);
       if(!verifiedIdle && !await acceptMergedState(merged,guard)){scheduleSyncRetry();return {ok:false,reason:"local_change"};}
-      guard();merged=DataCore.clone(dataState);
+      guard();
+      const reuse=verifiedIdle && unchanged;
+      if(!reuse)merged=DataCore.clone(dataState);
       let published=null;
       const sourceRecovery=DataCore.needsSourceCheckpoint(pulled.loaded,merged);
-      if(repair||!pulled.loaded.length||!pulled.state||!DataCore.equal(merged,pulled.state)||sourceRecovery){/* completion-check:start */showSyncWork();/* completion-check:end */
+      if(!reuse && (repair||!pulled.loaded.length||!pulled.state||!DataCore.equal(merged,pulled.state)||sourceRecovery)){/* completion-check:start */showSyncWork();/* completion-check:end */
         // Preserve individual cloud sources before compaction can remove them.
         for(const source of pulled.loaded)if(!DataCore.equal(source.state,merged)){
           // Drive checkpoint IDs are immutable. Retrying a partial cleanup reuses its durable backup.
@@ -18119,11 +18322,13 @@ let syncConnected = false, syncEmail = null;
         published=existing ? existing.file : await drive.publish(merged);guard();
       }
       // A verified upload contains exactly this checkpoint. New local changes remain dirty.
-      const latest=DataCore.autoLatest(DataCore.merge(dataState,merged));
-      if(!DataCore.equal(latest,dataState)){
-        queueMergedState(latest);scheduleAutoLatest();
+      if(!reuse){
+        const latest=DataCore.autoLatest(DataCore.merge(dataState,merged));
+        if(!DataCore.equal(latest,dataState)){
+          queueMergedState(latest);scheduleAutoLatest();
+        }
+        dirty=!DataCore.equal(latest,merged)||!!window._pendingMerge;
       }
-      dirty=!DataCore.equal(latest,merged)||!!window._pendingMerge;
 
       if(published){await drive.compact(pulled.loaded,published,merged);guard();}
       if(repair&&published){
@@ -18132,6 +18337,8 @@ let syncConnected = false, syncEmail = null;
         localStorage.removeItem("customer_app_repair_v6");
       }
       guard();
+      const visibilityRaw=await window.visibilitySync.exchange(drive,pulled.visibilityFiles,guard);
+      guard();
       snapshotError=false;
       try{
         const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -18139,10 +18346,13 @@ let syncConnected = false, syncEmail = null;
       }catch(e){snapshotError=true;}
       guard();
       complete=true;syncError=false;syncHasSucceeded=true;needReauth=false;resetSyncSuccess();
-      dirty=dirty||!DataCore.equal(DataCore.autoLatest(DataCore.merge(dataState,merged)),merged);
-      setStatus(dirty?"仍有變更等待同步":snapshotError?"資料已同步，每日備份未完成，稍後重試":"已同步",dirty||snapshotError?"pending":"ok");
-      localStorage.setItem("customer_app_lastsync_v1",String(Date.now()));window.renderLastSync();/* completion-check:start */confirmSyncCheck(merged,syncCheckEmail,syncCheckSession);/* completion-check:end */
+      visibilityDirty=!window.visibilitySync.current(visibilityRaw);
+      const stillCurrent=reuse && localCheckpointCurrent();
+      dirty=dirty||(!stillCurrent&&!DataCore.equal(DataCore.autoLatest(DataCore.merge(dataState,merged)),merged));
+      setStatus(dirty||visibilityDirty?"仍有變更等待同步":snapshotError?"資料已同步，每日備份未完成，稍後重試":"已同步",dirty||visibilityDirty||snapshotError?"pending":"ok");
+      localStorage.setItem("customer_app_lastsync_v1",String(Date.now()));window.renderLastSync();/* completion-check:start */if(!stillCurrent)confirmSyncCheck(merged,syncCheckEmail,syncCheckSession);/* completion-check:end */
       if(dirty||snapshotError)scheduleSyncRetry();
+      else if(visibilityDirty)window.scheduleVisibilitySync();
     }catch(e){
       if(thisRun!==syncGen)return {ok:false,reason:"cancelled"};
       syncError=true;
@@ -18152,7 +18362,7 @@ let syncConnected = false, syncEmail = null;
       clearTimeout(watchdog);
       if(thisRun===syncGen){inFlight=false;/* completion-check:start */quietCheck=false;/* completion-check:end */if(syncAbort===runAbort)syncAbort=null;refreshLed();}
     }
-    return {ok:complete&&!dirty&&!needReauth,reason:complete?undefined:"failed"};
+    return {ok:complete&&!dirty&&!visibilityDirty&&!needReauth,reason:complete?undefined:"failed"};
   }
 
   window.__syncNow = syncNow;
@@ -18175,7 +18385,7 @@ let syncConnected = false, syncEmail = null;
       const grant=await requestToken(true);
       checkLink(generation);
       const {email}=grant;
-      if(syncEmail!==email)drive=linkedDrive();
+      if(syncEmail!==email){drive=linkedDrive();window.visibilitySync.clear();}
       accessToken=grant.token;tokenExpiry=grant.expires-90000;
       syncEmail=email;syncConnected=true;needReauth=false;linking=false;
       resetSyncSuccess(); bootSyncPending = false;
@@ -18195,6 +18405,7 @@ let syncConnected = false, syncEmail = null;
     linking=false;
     resetFileAccess();
     syncAbort?.abort();
+    window.visibilitySync.clear();
     syncAbort=null;inFlight=false;bootSyncPending=false;tokenClient=null;
     resetSyncCheckAccount();
     clearTimeout(pushTimer);pushTimer=null;
@@ -18257,6 +18468,7 @@ let syncConnected = false, syncEmail = null;
   // 避免視窗長時間背景後恢復/開啟時,「連結 Google 帳號」登入介面因枯等 GIS 載入而先露出、隨後才被隱藏(閃一下)。
   (function(){
     try { const a = loadAuth(); if (a && a.connected){ syncConnected = true; syncEmail = a.email || null; } } catch(e){}
+    window.visibilitySync.showStored();
     window.renderSyncCard();
     refreshLed();   // 開檔即顯示兩顆燈的初始狀態(含離線判斷)
   })();
