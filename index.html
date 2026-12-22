@@ -726,6 +726,7 @@
   .ask-row .seg-plain{color:var(--ink);font-weight:500;}
   .cv-empty{color:var(--ink-soft);}
   .ptable.ro .segcell{cursor:default;}
+  .ptable:not(.ro) .segcell > span{pointer-events:none;padding:0;opacity:1;}
   .ptable.ro .segcell .seg{cursor:pointer;border-radius:4px;padding:0;}
   @media (hover:hover){ .ptable.ro .segcell .seg:hover{background:var(--surface-2);} }
   .ptable.ro .segcell .seg-sep{opacity:.55;}
@@ -4441,7 +4442,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.22A";
+const APP_VERSION = "2026.12.22B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5446,7 +5447,7 @@ function trowHTML(d, fields = visibleTableFields()){
   const cell = (f, cls) => { const value = f === "line" ? normalizeLineSymbols(d[f]) : d[f]; return `<td ${hint(f)}><div class="tcell${cls?" "+cls:""}" contenteditable="${ce}"${tTab} data-field="${f}" title="${esc(value)}">${esc(tableDisplayValue(value))}</div></td>`; };
   const segCell = (f, cls) => editMode
     ? `<td ${hint(f)}><div class="tcell${cls?" "+cls:""}" contenteditable="${ce}"${tTab} data-field="${f}" title="${esc(d[f])}">${esc(tableDisplayValue(d[f]))}</div></td>`
-    : `<td ${hint(f)}><div class="tcell segcell${cls?" "+cls:""}" data-field="${f}" title="${esc(d[f])}">${segCopyHTML(tableDisplayValue(d[f]))}</div></td>`;
+    : `<td ${hint(f)}><div contenteditable="false" class="tcell segcell${cls?" "+cls:""}" data-field="${f}" title="${esc(d[f])}">${segCopyHTML(tableDisplayValue(d[f]))}</div></td>`;
   const optCell = (f, optKey) => {
     const vals = fieldVals(d, f);
     const m = multiInnerHTML(vals, optKey);
@@ -5528,7 +5529,7 @@ function tableModeSignature(list,fields){
 }
 // A pure mode toggle keeps the scroller, data rows, and option labels alive.
 // Changed records, an open detail, or a temporary editor use the full rendering path.
-function changeTableControls(list,fields,signature,adding=false){
+function changeTableControls(list,fields,signature,adding=false,reuseSegments=false){
   const tbody=tableWrap.querySelector(".tbody-wrap tbody");
   if(renderedModeSignature!==signature || !list.length || tbody?.rows.length!==list.length ||
      openNeedId || tableWrap.querySelector('tr.needexp,[data-quick-edit],[contenteditable=true]'))return false;
@@ -5541,9 +5542,11 @@ function changeTableControls(list,fields,signature,adding=false){
   // Release offscreen rows first so layout need not process the whole warm region.
   if(!adding)cancelRowPrep?.();
   const header=tables[0].tHead.rows[0];
-  const delTemplate=document.createElement("template");
-  delTemplate.innerHTML='<table><tbody><tr><td class="tdel"><button data-act="del" title="刪除此列">'+ICON_TRASH+'</button></td></tr></tbody></table>';
-  const del=delTemplate.content.querySelector("td");
+  const del=editMode ? document.createElement("td") : null;
+  if(del){
+    del.className="tdel";
+    del.innerHTML='<button data-act="del" title="刪除此列">'+ICON_TRASH+'</button>';
+  }
   for(const table of tables){
     table.classList.toggle("ro",!editMode);
     const group=table.querySelector("colgroup");
@@ -5553,18 +5556,20 @@ function changeTableControls(list,fields,signature,adding=false){
   if(editMode)header.append(document.createElement("th"));else header.lastElementChild.remove();
   for(let i=0;i<rows.length;i++){
     const row=rows[i],item=list[i];
-    for(let j=0;j<fields.length;j++){
-      const field=fields[j],td=row.cells[j],el=td.lastElementChild;
+    for(let j=0,td=row.firstElementChild;j<fields.length;j++,td=td.nextElementSibling){
+      const field=fields[j],el=td.lastElementChild;
       if(field==="need")continue;
-      if(el.tagName==="BUTTON"){
+      if(el.localName==="button"){
         if(editMode){el.removeAttribute("tabindex");el.setAttribute("aria-keyshortcuts","F2");}
         else{el.tabIndex=-1;el.removeAttribute("aria-keyshortcuts");}
       }else{
         if(editMode)el.tabIndex=0;else el.removeAttribute("tabindex");
         if(field==="cust"||field==="ask"){
+          // A proven unchanged preview can stay in place until this cell actually enters edit.
+          if(reuseSegments && el.classList.contains("segcell"))continue;
           el.classList.toggle("segcell",!editMode);
           if(editMode){el.contentEditable="false";el.textContent=tableDisplayValue(item[field])??"";}
-          else{el.removeAttribute("contenteditable");el.innerHTML=segCopyHTML(tableDisplayValue(item[field]));}
+          else{el.innerHTML=segCopyHTML(tableDisplayValue(item[field]));}
         }
       }
     }
@@ -5692,7 +5697,7 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
   // controls. Convert those in place only if the entire saved render matches.
   if(contentKey!==null && (modeChange || (reusable && !editMode && !window.isTableBusy()))){
     const clean=tableMarkupCache.matches(keyFor(signature,!editMode));
-    if((modeChange || clean) && changeTableControls(list,fields,signature)){
+    if((modeChange || clean) && changeTableControls(list,fields,signature,false,clean)){
       if(clean)tableMarkupCache.remember(contentKey);
       return;
     }
@@ -6044,6 +6049,10 @@ function caretEnd(el){ try{ const r=document.createRange(); r.selectNodeContents
 function caretStart(el){ try{ const r=document.createRange(); r.selectNodeContents(el); r.collapse(true); const s=window.getSelection(); s.removeAllRanges(); s.addRange(r); }catch(e){} }
 function tCellIsEditing(cell){ return !!(cell && cell.classList && cell.classList.contains("tcell") && cell.dataset.field && cell.getAttribute("contenteditable") === "true"); }
 function startTableDraft(cell){
+  if(cell.classList.contains("segcell")){
+    cell.classList.remove("segcell");
+    if(cell.firstElementChild)cell.textContent=cell.textContent;
+  }
   cell.setAttribute('contenteditable','true');
   editorSizeObserver.disconnect();
   tableWrap.addEventListener('scroll', queueTableEditorSize, {capture:true,passive:true});
@@ -19555,9 +19564,9 @@ const mountCustomerColorPalette = (() => {
     & > tbody {display:block;overflow-anchor:none;}
     & > tbody > tr.needexp, & > tbody > tr.needexp > td {display:block;}
     & > tbody > tr[data-id] {
-      display:grid;grid-template-columns:var(--row-columns);
+      /* The delete cell alone creates a trailing track. The data tracks stay fixed. */
+      display:grid;grid-template-columns:var(--row-columns);grid-auto-flow:column;grid-auto-columns:40px;
     }
-    &:not(.ro) > tbody > tr[data-id] {grid-template-columns:var(--row-columns) 40px;}
     /* Avoid recalculating adjacent row heights as new cells enter the scrollport. */
     & > tbody > tr[data-id]:not(:focus-within,.exp-open,:has([data-quick-edit])) {
       contain:strict;height:var(--row-height);
