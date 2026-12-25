@@ -4444,7 +4444,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.22D";
+const APP_VERSION = "2026.12.26A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -6019,7 +6019,7 @@ function tCommitCell(cell){                       // 回傳 true=值有變更(�
   if (field === "line") val = normalizeLineSymbols(val);
   if (!((field === "ask" || field === "line") && tCellIsEditing(cell))) setCellText(cell, val);   // 編輯中不重寫 DOM,避免 normAsk 大寫化時游標跳回開頭
   cell.title = val;   // trowHTML 初繪寫入 title;inline 編輯後須同步,懸浮提示才會即時更新
-  const changed = (field === "line" ? normalizeLineSymbols(it[field]) : it[field]) !== val;
+  const changed = (field === "line" ? normalizeLineSymbols(it[field]) : (it[field] ?? "")) !== val;
   if (changed){
     const previous = {...it};
     it[field] = val;
@@ -7310,7 +7310,6 @@ function openNeedExp(tr, doFocus){
     if(Math.abs(shift)>.5)pane.scrollTop+=shift;
   }
   syncNeedPin();
-  if (window.refreshLed) window.refreshLed();
 }
 // 把目前選取的文字加上/取消刪除線。
 // 不用 document.execCommand("strikeThrough"):它的「取消」在部分情境會沉默失效(已廢棄 API,行為不保證),
@@ -8168,7 +8167,6 @@ function closeNeedExp(){
     if(pane && y!=null)pane.scrollTop+=tr.getBoundingClientRect().top-y;
   }
   openNeedId = null;
-  if (window.refreshLed) window.refreshLed();
 }
 function toggleNeedExp(tr){
   if (!tr) return;
@@ -9033,6 +9031,7 @@ function autoFitColumn(field){
     }
   });
   const w = Math.max(hMin, Math.min(COLW_MAX, Math.ceil(maxW) + 8)); // +邊框/緩衝
+  if(colW[field]===w)return;
   colW[field] = w;
   tableWrap.querySelectorAll(`col[data-field="${field}"]`).forEach(c => c.style.width = w + "px");
   syncRowColumns();
@@ -9060,7 +9059,7 @@ tableWrap.addEventListener("pointerdown", e => {
   }
   _lastRzField = null; _lastRzTime = 0;
   const th = h.closest("th"), idx = th.cellIndex;
-  _rz = { field, id:e.pointerId, startX: e.clientX, startW: th.offsetWidth, h, hMin: colHeaderMin(idx), moved: false,
+  _rz = { field, id:e.pointerId, startX: e.clientX, originalW:colW[field], startW: th.offsetWidth, h, hMin: colHeaderMin(idx), moved: false,
     otherWidth: colSumMinWidth() - (colW[field] || DEFAULT_COLW[field]),
     columns: tableWrap.querySelectorAll(`col[data-field="${field}"]`),
     sheets: tableWrap.querySelectorAll(".ptable,.table-sheets"), frame: 0 };
@@ -9092,7 +9091,7 @@ function _rzEnd(e){
     _lastRzField=_rz.field; _lastRzTime=Date.now();
   }
   if (_rz.frame){ cancelAnimationFrame(_rz.frame); applyResizeWidth(); }
-  const moved = _rz.moved;
+  const moved = _rz.moved && colW[_rz.field]!==_rz.originalW;
   _rz.h.classList.remove("dragging");
   document.body.classList.remove("col-resizing");
   _rz = null;
@@ -10033,14 +10032,13 @@ function openCatMenu(trigger){
   const r = trigger.getBoundingClientRect();/* menu-scroll-anchor:start */catMenuAnchorBox=r;/* menu-scroll-anchor:end */
   catmenu.classList.add("show");
   document.addEventListener("scroll", dismissCatOnScroll, {capture:true,passive:true});
-  if (window.refreshLed) window.refreshLed();
   sizeTableChoice(catmenu);
   catmenu.scrollTop=0;
   focusTableChoice(catmenu);
   setTimeout(()=>document.addEventListener("click", catMenuOutside), 0);
 }
 function catMenuOutside(e){ if (eventWithin(e,catmenu) || e.target.closest(".tcat-trigger")) return; closeCatMenu(); }
-function closeCatMenu(){ endTableChoice(catmenu); document.removeEventListener("click", catMenuOutside); document.removeEventListener("scroll", dismissCatOnScroll, true); catmenu.classList.remove("show"); catTrigger = null;/* menu-scroll-anchor:start */catMenuAnchorBox=null;/* menu-scroll-anchor:end */ if (window.refreshLed) window.refreshLed(); }
+function closeCatMenu(){ endTableChoice(catmenu); document.removeEventListener("click", catMenuOutside); document.removeEventListener("scroll", dismissCatOnScroll, true); catmenu.classList.remove("show"); catTrigger = null;/* menu-scroll-anchor:start */catMenuAnchorBox=null;/* menu-scroll-anchor:end */ }
 catmenu.addEventListener("click", e=>{
   if(handleTableDraft(e))return;
   const color=e.target.closest("[data-cat-tint]");
@@ -10087,7 +10085,6 @@ function openOptMenu(trigger){
   if(!startTableChoice(toptmenu,trigger,toptField,toptKey)){toptTrigger=null;return;}
   toptmenu.classList.add("show");
   document.addEventListener("scroll", dismissOptOnScroll, {capture:true,passive:true});
-  if (window.refreshLed) window.refreshLed();
   sizeTableChoice(toptmenu);
   toptmenu.scrollTop=0;
   focusTableChoice(toptmenu);
@@ -10126,7 +10123,7 @@ document.querySelectorAll("#fltBody,#statusHideChoices,#discreetChoices,#catInkM
 function toptOutside(e){ if (eventWithin(e,toptmenu) || e.target.closest(".topt-trigger")) return; closeOptMenu(); }
 function closeOptMenu(){
   endTableChoice(toptmenu);
-  closeStatusColor(); document.removeEventListener("click", toptOutside); document.removeEventListener("scroll", dismissOptOnScroll, true); toptmenu.classList.remove("show"); toptTrigger = null;/* menu-scroll-anchor:start */optMenuAnchorBox=null;/* menu-scroll-anchor:end */ if (window.refreshLed) window.refreshLed(); }
+  closeStatusColor(); document.removeEventListener("click", toptOutside); document.removeEventListener("scroll", dismissOptOnScroll, true); toptmenu.classList.remove("show"); toptTrigger = null;/* menu-scroll-anchor:start */optMenuAnchorBox=null;/* menu-scroll-anchor:end */ }
 // 表格滾動時關閉格子下拉(fixed 選單不會跟著移);選單本身內部捲動不關
 function outsidePickerScroll(e){
   // Scrolling to the held choice in its order dialog must not discard the picker draft.
@@ -10375,7 +10372,6 @@ function openLinkPop(chip){
   lpInput.value = url;
   const r = chip.getBoundingClientRect();
   lpop.classList.add("show");
-  if (window.refreshLed) window.refreshLed();
   const w = lpop.offsetWidth;
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;   // clientWidth 不含捲軸;innerWidth 含捲軸會讓面板壓進捲軸底下,看起來跑出視窗外
   let left = Math.min(r.left, vw - w - 12); left = Math.max(12, left);
@@ -10406,7 +10402,7 @@ function commitLink(){
   if (it){ const field = CHIP_FIELD[lpChip.dataset.label]; if (field){ const v = url || null; if (it[field] !== v){ it[field] = v; it.updatedAt = Date.now(); saveItems(); onLocalChange("data"); } } }
   closeLinkPop();
 }
-function closeLinkPop(){ document.removeEventListener("click", lpOutside); lpop.classList.remove("show"); lpChip = null; lpNeed = null; if (window.refreshLed) window.refreshLed(); }
+function closeLinkPop(){ document.removeEventListener("click", lpOutside); lpop.classList.remove("show"); lpChip = null; lpNeed = null; }
 // 需求欄「連結」標籤的編輯面板:重用同一個 linkpop(貼上/清除/開啟/完成,Enter=完成、Esc=取消)
 function openLinkPopNeed(chip){
   if (lpChip || (lpNeed && lpNeed.chip !== chip)) commitLink();
@@ -10417,7 +10413,6 @@ function openLinkPopNeed(chip){
   lpInput.value = chip.getAttribute("data-url") || "";
   const r = chip.getBoundingClientRect();
   lpop.classList.add("show");
-  if (window.refreshLed) window.refreshLed();
   const w = lpop.offsetWidth;
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;   // clientWidth 不含捲軸;innerWidth 含捲軸會讓面板壓進捲軸底下,看起來跑出視窗外
   let left = Math.min(r.left, vw - w - 12); left = Math.max(12, left);
@@ -10984,6 +10979,8 @@ const discreetDialog = document.getElementById("discreetDialog");
     revealTimer=setTimeout(resetReveal,matchMedia("(prefers-reduced-motion:reduce)").matches?650:1050);
   }
   function setDiscreet(on,fields,applied=false){
+    if(applied && on===discreet.on && fields.length===discreet.fields.length &&
+        fields.every(field=>discreet.fields.includes(field)))return true;
     const redraw = on || discreet.on;
     if (redraw){
       if (lpop.classList.contains("show")) commitLink();
@@ -11039,6 +11036,8 @@ const statusHideDialog=document.getElementById("statusHideDialog");
   }
   function apply(on,values,applied=false){
     if(!commitOpenNeedEditors()||window._saveError)return false;
+    if(applied && on===hiddenStatus.on && values.size===hiddenStatus.values.size &&
+       [...values].every(value=>hiddenStatus.values.has(value)))return true;
     if(!window.visibilitySync.remember("status",on,[...values],applied))return false;
     const anchor=viewMode==="card" ? visibleCardAnchor() : null;
     exitSelectMode();
@@ -12446,8 +12445,6 @@ document.getElementById("backBtn").addEventListener("click", showCover);
     if (window.ledAction) window.ledAction();
   });
 });
-tableWrap.addEventListener("focusin", function(){ if (window.refreshLed) window.refreshLed(); });
-tableWrap.addEventListener("focusout", function(){ setTimeout(function(){ if (window.refreshLed) window.refreshLed(); }, 0); });
 
 // ---- Card density (正常 / 緊湊):不再有獨立按鈕,藏在卡片「正常」模式的長按裡 ----
 function loadDensity(){ if (storageOK){ try { return localStorage.getItem("customer_app_density_v1") || "normal"; } catch (e) {} } return "normal"; }
@@ -14397,7 +14394,6 @@ function closeDetail(){
   detailBg.classList.remove("open");
   unlockOverlay();
   applyPendingMergeIfAny();
-  if (window.refreshLed) window.refreshLed();   // 關詳情後刷新燈(避免殘留 pending 顯示)
 }
 document.getElementById("detailClose").addEventListener("click",e=>{closeDetail();guardOrderRepeat(e);});
 // 詳情頁:水平滑動(左滑或右滑)返回。只在「水平位移明顯大於垂直」時觸發,避免和內容的垂直捲動衝突
@@ -14597,6 +14593,13 @@ function saveForm(){
         for(const f of ["need","need2","need3"])if(rec.needFontSizes[f]!==formBaseRec?.needFontSizes?.[f]){fonts[f]=rec.needFontSizes[f];any=true;}
         if(any)changed.needFontSizes=fonts;
       }else if(!CustomerDataCore.equal(rec[k],formBaseRec?.[k]))changed[k]=rec[k];
+    }
+    // Field values may be normalized when opening an old record. Compare with the
+    // form baseline, not the old row, and leave remote edits and history intact.
+    if(!Object.keys(changed).length && !plan.nextCats && !plan.opts && !plan.nextColors && !window._saveError){
+      items=previousItems;
+      closeForm();
+      return;
     }
     items[i] = {...items[i], ...changed, updatedAt: Date.now()};
   } else {
@@ -15307,7 +15310,7 @@ document.addEventListener("keydown", e => {
 // 注意:applySettings 只做「純本機儲存+畫面套用」,不呼叫 onLocalChange——由呼叫端決定要不要觸發同步,避免回授迴圈。
 function collectSettings(){
   const fs = serializeColFilterState();
-  return { ...(customerMarkAppearance?{markAppearance:customerMarkAppearance}:{}), density: density, sort: currentSort, colw: colW, theme: theme, opts: customOpts, statusColors: statusColors, ...(Object.keys(optionAliases).length?{optionAliases}:{}), fltorder: filterOrder, expfocus: expFocus, optorder: optOrder, colFilter: fs.colFilter, fltB: fs.fltB };
+  return { ...(customerMarkAppearance?{markAppearance:customerMarkAppearance}:{}), density: density, sort: currentSort, colw: _rz ? {...colW,[_rz.field]:_rz.originalW} : colW, theme: theme, opts: customOpts, statusColors: statusColors, ...(Object.keys(optionAliases).length?{optionAliases}:{}), fltorder: filterOrder, expfocus: expFocus, optorder: optOrder, colFilter: fs.colFilter, fltB: fs.fltB };
 }
 function applySettings(s, redraw = true){
   if (!s || typeof s !== "object") return;
@@ -15708,7 +15711,7 @@ function applyTheme(){
   if(statusColorsReady&&previousTheme!==theme){if(statusColorDraft)updateStatusColorPanel();else paintStatusColorRows();}
 }
 document.getElementById("themePicker").addEventListener("click", e=>{
-  const b = e.target.closest("button"); if (!b) return;
+  const b = e.target.closest("button"); if (!b || b.dataset.themeVal===theme) return;
   theme = b.dataset.themeVal; saveTheme(); applyTheme();
   onLocalChange("settings");
 });
@@ -18087,7 +18090,7 @@ window.visibilitySync=(()=>{
   function checkHasError(){return needReauth||syncError||snapshotError||window._saveError||window._storageCorrupt||window._autoApplyError;}
   function checkContentMatches(){
     try{
-      if(!completedCheckState||completedCheckEmail!==syncEmail||!syncConnected||!navigator.onLine||!syncHasSucceeded||dirty||checkHasError()||displayErrorText||window._pendingMerge||window.isTableBusy({includeCategoryManager:false})||document.querySelector('.tcell[aria-invalid="true"]'))return false;
+      if(!completedCheckState||completedCheckEmail!==syncEmail||!syncConnected||!navigator.onLine||!syncHasSucceeded||dirty||checkHasError()||displayErrorText||window._pendingMerge||document.querySelector('.tcell[aria-invalid="true"]'))return false;
       const raw=localStorage.getItem(DATA_V6_KEY),viewKey=JSON.stringify(dataView());
       const stateKey=JSON.stringify([dataState,savedDataView,savedPreferenceView,savedViewState]);
       const proof=completedCheckProof;
@@ -18132,13 +18135,7 @@ window.visibilitySync=(()=>{
     const displayKind=syncDisplayKind(kind);
     return {kind:displayKind,text:displayKind==="warn"&&displayErrorText?displayErrorText:displayKind==="ok"&&kind==="busy"?"已同步":text};
   }
-  let checkFrame=0;
-  function queueSyncCheck(){
-    if(checkFrame)return;
-    checkFrame=requestAnimationFrame(()=>{checkFrame=0;updateSyncCheck()});
-  }
   function updateSyncCheck(cls){
-    if(checkFrame){cancelAnimationFrame(checkFrame);checkFrame=0;}
     if(paintingCheck)return;paintingCheck=true;
     try{
       const wasQuiet=quietCheck;
@@ -18154,17 +18151,15 @@ window.visibilitySync=(()=>{
       }catch(_){}}
     }finally{paintingCheck=false;}
   }
-  window.refreshCompletionCheck=updateSyncCheck;
-  for(const type of ["input","compositionstart","compositionend"]){document.addEventListener(type,e=>{
-    if(e.target?.closest?.("#tableWrap, #modalBg")){if(inFlight&&quietCheck)showSyncWork();else clearSyncCheck();}
-  },true);}
-  for(const type of ["click","pointerup","keydown","focusin","focusout","change"]){document.addEventListener(type,queueSyncCheck,true);}
-  if(typeof MutationObserver!=="undefined")new MutationObserver(records=>{
-    if(records.some(r=>!["listLed","coverLed","gDot"].includes(r.target.id)))queueSyncCheck();
-  }).observe(document.body,{subtree:true,attributes:true,attributeFilter:["class","open","contenteditable","aria-invalid"]});
+  window.refreshCompletionCheck=()=>{
+    if(syncConnected&&window._saveError){setStatus("本機資料尚未安全保存，請先備份處理","warn");return;}
+    updateSyncCheck();
+  };
+  // Changes are signalled by persistence, the sync session and storage events.
+  // An open editor blocks adoption but its provisional DOM is not sync data.
   window.addEventListener("storage",e=>{
     if(e.key===null||e.key==="customer_app_gauth_v1")resetSyncCheckAccount();
-    if(e.key===null||e.key?.startsWith("customer_app_"))updateSyncCheck();
+    if(e.key===null||e.key===DATA_V6_KEY||e.key==="customer_app_gauth_v1")updateSyncCheck();
   });
 
 /* completion-check:end */
@@ -18190,20 +18185,24 @@ window.visibilitySync=(()=>{
     }
     ["listLed","coverLed"].forEach(function(id){
       const el = document.getElementById(id); if (!el) return;
-      el.className = (id === "coverLed" ? "sync-led cover-led" : "sync-led") + (cls ? " " + cls : "");
+      const next=(id==="coverLed"?"sync-led cover-led":"sync-led")+(cls?" "+cls:"");
+      if(el.className!==next && !(cls==="ok" && el.className===next+" sync-complete"))el.className=next;
     });/* completion-check:start */
     updateSyncCheck(cls);/* completion-check:end */
   }
   function setStatus(text, kind){/* completion-check:start */const display=syncDisplayStatus(text,kind);text=display.text;kind=display.kind;/* completion-check:end */
     const st = document.getElementById("gStatus"), dot = document.getElementById("gDot");
-    if (st) st.textContent = text;
-    if (dot) dot.className = "sync-dot" + (kind ? " " + kind : "");
+    if(st && st.textContent!==text)st.textContent=text;
+    if(dot){
+      const next="sync-dot"+(kind?" "+kind:"");
+      if(dot.className!==next && !(kind==="ok" && dot.className===next+" sync-complete"))dot.className=next;
+    }
     setLed(kind || "");
   }
   function refreshLed(){
     let cls;
     if (inFlight) cls = "busy";
-    else if (visibilityDirty || window._pendingMerge || window.isTableBusy({includeCategoryManager:false})) cls = "pending";   // 編輯中、變更尚未落地
+    else if (visibilityDirty || window._pendingMerge) cls = "pending";
     else if (syncConnected && !navigator.onLine) cls = "offline";           // 已連結但目前沒網路:離線(灰),畫面是上次同步的資料
     else if (syncConnected && !needReauth && syncHasSucceeded && !dirty && !syncError && !snapshotError && !window._saveError && !window._storageCorrupt && !window._autoApplyError) cls = "ok";
     else if (syncConnected && !syncError && !needReauth && !window._storageCorrupt) cls = "pending";
@@ -18282,7 +18281,7 @@ window.visibilitySync=(()=>{
     const thisRun=++syncGen;/* completion-check:start */const syncCheckEmail=syncEmail,syncCheckSession=checkSession;beginSyncDisplay();/* completion-check:end */
     syncAbort=new AbortController();const runAbort=syncAbort;
     const guard=()=>{if(window._storageCorrupt||thisRun!==syncGen||runAbort.signal.aborted||!syncConnected)throw new DOMException("同步已中止","AbortError");};
-    inFlight=true;setStatus("同步中…","busy");
+    inFlight=true;if(!quietCheck||visibilityDirty)setStatus("同步中…","busy");
     const watchdog=setTimeout(()=>runAbort.abort(),SYNC_WATCHDOG_MS);
     let complete=false;
     try{
@@ -18295,7 +18294,7 @@ window.visibilitySync=(()=>{
       // Only reuse the last acknowledged checkpoint while the live view, durable
       // storage and sync session still match it. Check again across the Drive read.
       const localCheckpointCurrent=()=>quietCheck && storageOK && !applyingDataState &&
-        !needsDataPaint && !pendingLocalBackup && !autoApplyBusy && !autoApplyEditing() && checkContentMatches();
+        !needsDataPaint && !pendingLocalBackup && !autoApplyBusy && checkContentMatches();
       if(!localCheckpointCurrent() && !storeCurrentState())throw new Error("本機儲存失敗");
 
       let repair=null;
@@ -18316,7 +18315,7 @@ window.visibilitySync=(()=>{
       const sameLocal=unchanged||DataCore.equal(DataCore.autoLatest(merged),dataState);if(!sameLocal)showSyncWork();/* completion-check:end */
       // Matching settled data needs no adoption. Real changes and recovery still
       // pass through the normal merge, checkpoint and write paths.
-      const verifiedIdle=(acknowledged || catBg.classList.contains("open")) && !window.isTableBusy({includeCategoryManager:false}) &&
+      const verifiedIdle=(acknowledged || (catBg.classList.contains("open") && !window.isTableBusy({includeCategoryManager:false}))) &&
         !dirty && !window._pendingMerge && !needsDataPaint && !autoApplyBusy && !window._autoApplyError &&
         !repair && sameLocal && pulled.loaded.length>0 && (unchanged || DataCore.equal(dataState,pulled.state)) &&
         !DataCore.needsSourceCheckpoint(pulled.loaded,dataState);
@@ -18660,9 +18659,6 @@ window.visibilitySync=(()=>{
    if(!cell.closest?.('[data-quick-edit]'))return;
    queueMicrotask(()=>{
      cleanCells();
-     // Replacing the temporary text cell during blur can prevent its focusout
-     // reaching tableWrap. Let the usual pending/error and sync proof checks decide.
-     if(!cell.isConnected && cell.matches('.tcell[data-field]'))window.refreshLed?.();
    });
  },true);
  for(const node of [toptmenu,catmenu,document.getElementById('calBg')])new MutationObserver(()=>queueMicrotask(cleanCells)).observe(node,{attributes:true,attributeFilter:['class']});
