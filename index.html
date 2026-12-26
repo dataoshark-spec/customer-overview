@@ -4445,7 +4445,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.26C";
+const APP_VERSION = "2026.12.26D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -20300,7 +20300,7 @@ menu.querySelector('[data-copy]').onclick=async()=>{
  try{await navigator.clipboard.writeText(text);copied=true}catch{copied=legacyCopy(text)}
  toast(copied?'已複製文字':'未能複製文字');
 };
-// Touch sweeps change only the strips entering or leaving the anchored rectangle.
+// Both sweeps change only the strips entering or leaving the anchored rectangle.
 function extend(d,row,col){
  const old=d.range;
  if(old.row===row&&old.col===col)return;
@@ -20332,30 +20332,54 @@ function extend(d,row,col){
  d.range=next;
  if(chosen.size!==size)controls();
 }
-function sweepColumn(d,x,cells){
- // Real column bounds follow resizing, horizontal scrolling and hidden fields.
- let lo=0,hi=d.columns-1;
- while(lo<hi){
-   const mid=(lo+hi)>>>1;
-   if(cells[mid].getBoundingClientRect().right<=x)lo=mid+1;else hi=mid;
- }
- const last=d.range.col;
- if(lo===last)return lo;
- const back=lo===d.col || (lo-d.col)*(last-d.col)>0&&Math.abs(lo-d.col)<Math.abs(last-d.col);
- const b=cells[lo].getBoundingClientRect(),gap=back?5:16;
- if(lo>last)return x>=b.left+gap?lo:lo-1;
- return x<=b.right-gap?lo:lo+1;
-}
-// Both input methods use the visible data area, excluding the sticky header,
-// marker gutter and native scrollbars. Retain each axis's fractional travel.
+// The row under the pointer supplies the real rendered column widths. Keep
+// coordinates relative to content so that scrolling cannot invalidate them.
 function panBounds(d){
  const sc=d.sc,r=sc.getBoundingClientRect(),vv=window.visualViewport,scale=vv?.scale||1;
- const top=Math.max(r.top+sc.clientTop+d.head.offsetHeight,vv?.offsetTop||0);
- const bottom=Math.min(r.top+sc.clientTop+sc.clientHeight,vv?vv.offsetTop+vv.height:innerHeight);
- // The sticky marker gutter lies outside the visible data area.
- const left=Math.max(table.getBoundingClientRect().left+table.clientLeft,vv?.offsetLeft||0);
- const right=Math.min(r.left+sc.clientLeft+sc.clientWidth,vv?vv.offsetLeft+vv.width:innerWidth);
- return bottom>top&&right>left?{top,bottom,left,right,scale}:null;
+ const origin=r.left+sc.clientLeft,base=r.top+sc.clientTop;
+ const width=sc.clientWidth,height=sc.clientHeight,extent=sc.scrollWidth;
+ const top=Math.max(base+d.head.offsetHeight,vv?.offsetTop||0);
+ const bottom=Math.min(base+height,vv?vv.offsetTop+vv.height:innerHeight);
+ const right=Math.min(origin+width,vv?vv.offsetLeft+vv.width:innerWidth);
+ if(bottom<=top||width<=0)return null;
+ const td=d.first||d.td;
+ if(!d.bounds||d.width!==width||d.extent!==extent||d.height!==height){
+   const tr=td.parentElement,cells=tr.cells,cols=visibleTableFields().length;
+   if(!cols||cells.length<cols)return null;
+   const offset=origin-sc.scrollLeft;
+   d.bounds=Array.from({length:cols},(_,i)=>{
+     const b=cells[i].getBoundingClientRect();
+     return {left:b.left-offset,right:b.right-offset};
+   });
+   d.width=width;d.height=height;d.extent=extent;
+   // Start the row estimate from a visible record even for Shift ranges.
+   d.rows??=tr.parentElement.rows;
+   const start=d.first?tr.sectionRowIndex:d.anchor,box=tr.getBoundingClientRect();
+   d.rowHint={start,y:box.top-base+sc.scrollTop,h:box.height};
+ }
+ const left=Math.max(origin+d.bounds[0].left,vv?.offsetLeft||0);
+ return right>left?{top,bottom,left,right,origin,base,scale,width,height,extent}:null;
+}
+function sweepColumn(d,x){
+ let col=d.bounds.findIndex(b=>x<b.right);
+ if(col<0)col=d.bounds.length-1;
+ if(d.first||col===d.range.col)return col;
+ const last=d.range.col;
+ const back=col===d.col||(col-d.col)*(last-d.col)>0&&Math.abs(col-d.col)<Math.abs(last-d.col);
+ const b=d.bounds[col],gap=back?5:16;
+ if(col>last)return x>=b.left+gap?col:col-1;
+ return x<=b.right-gap?col:col+1;
+}
+function sweepRow(d,y,base){
+ const hint=d.rowHint,rows=d.rows;
+ const i=hint.start+Math.floor((y-base+d.sc.scrollTop-hint.y)/hint.h);
+ // Never infer a selection from uniform heights alone. Verify the one local
+ // row, and use the original search on gaps or variable-height content.
+ if(i>=0&&i<rows.length){
+   const box=rows[i].getBoundingClientRect();
+   if(box.top<=y&&y<box.bottom)return i;
+ }
+ return _tselDragIndex(d,y);
 }
 function trackPan(d,x,y){
  // Start close to an edge without drifting. Moving inward and back to that
@@ -20365,31 +20389,31 @@ function trackPan(d,x,y){
  d.x=x;d.y=y;
 }
 function panSpeed(v,min,max,near,far,pos,limit,scale){
- const band=Math.min(40/scale,(far-near)/2);
- if(v<near+band&&max-v>7&&pos>0)return -Math.min(1,(near+band-v)/band);
- if(v>far-band&&v-min>7&&pos<limit)return Math.min(1,(v-far+band)/band);
+ const band=Math.min(40/scale,(far-near)/4);
+ if(v<near+band&&max-v>7/scale&&pos>0)return -Math.min(1,(near+band-v)/band);
+ if(v>far-band&&v-min>7/scale&&pos<limit)return Math.min(1,(v-far+band)/band);
  return 0;
 }
 function panStep(axis,ratio,speed,dt){
  const dir=Math.sign(ratio);
  if(axis.dir!==dir){axis.dir=dir;axis.age=axis.rest=0}
  if(!dir)return 0;
- axis.age+=dt;
- axis.rest+=ratio*speed*Math.min(1,axis.age/100)*dt/1000;
+ axis.age=Math.min(100,axis.age+dt);
+ axis.rest+=ratio*speed*(axis.age/100)*dt/1000;
  const px=Math.trunc(axis.rest);
  axis.rest-=px;
  return px;
 }
 function panTable(d,b,time,tick){
  const sc=d.sc,x=sc.scrollLeft,y=sc.scrollTop;
- const vx=panSpeed(d.x,d.minX,d.maxX,b.left,b.right,x,sc.scrollWidth-sc.clientWidth,b.scale);
- const vy=panSpeed(d.y,d.minY,d.maxY,b.top,b.bottom,y,sc.scrollHeight-sc.clientHeight,b.scale);
+ const vx=panSpeed(d.x,d.minX,d.maxX,b.left,b.right,x,b.extent-b.width,b.scale);
+ const vy=panSpeed(d.y,d.minY,d.maxY,b.top,b.bottom,y,sc.scrollHeight-b.height,b.scale);
  if(!vx&&!vy){d.pan=null;return false}
- if(!d.pan)d.pan={x:{},y:{},time};
+ if(!d.pan)d.pan={x:{},y:{},time:time-16};
  const p=d.pan,dt=Math.max(0,Math.min(32,time-p.time));
  p.time=time;
  const dx=panStep(p.x,vx,300/b.scale,dt),dy=panStep(p.y,vy,240/b.scale,dt);
- if(dx||dy)sc.scrollTo(x+dx,y+dy);
+ if(dx||dy)sc.scrollBy({left:dx,top:dy,behavior:'instant'});
  // A slow frame may not yet have accumulated a full scroll pixel.
  d.raf=requestAnimationFrame(tick);
  return true;
@@ -20401,9 +20425,13 @@ function sweep(time,finish=false){
  const b=panBounds(d);
  if(!b){stop();return}
  if(!finish)panTable(d,b,time,sweep);
- const row=_tselDragIndex(d,Math.max(b.top+.5,Math.min(b.bottom-.5,d.y)));
- const col=sweepColumn(d,Math.max(b.left+.5,Math.min(b.right-.5,d.x)),d.rows[row].cells);
+ const [row,col]=panCell(d,b);
  extend(d,row,col);
+}
+function panCell(d,b){
+ const x=Math.max(b.left+.5,Math.min(b.right-.5,d.x))-b.origin+d.sc.scrollLeft;
+ const y=Math.max(b.top+.5,Math.min(b.bottom-.5,d.y));
+ return [sweepRow(d,y,b.base),sweepColumn(d,x)];
 }
 function start(d){
  if(press!==d||!active||!ready()||document.hidden||!d.td.isConnected||d.edit!==editMode||
@@ -20411,7 +20439,6 @@ function start(d){
  d.rows=Array.from(d.sc.querySelectorAll('.body-table tr[data-id]'));
  d.anchor=d.rows.indexOf(d.td.parentElement);d.head=d.sc.querySelector('.thead-wrap');
  if(d.anchor<0||!d.head)return stop();
- d.columns=visibleTableFields().length;
  d.range={row:d.anchor,col:d.col,top:d.anchor,bottom:d.anchor,left:d.col,right:d.col};
  d.started=true;d.added=new Set();
  if(!chosen.has(d.td)){d.added.add(d.td);mark(d.td,true);controls()}
@@ -20510,7 +20537,7 @@ function mouseCell(node){
 }
 function mouseStart(e,td){
  const sc=td.closest('.tbody-wrap');
- return {id:e.pointerId,first:td,last:td,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,
+ return {id:e.pointerId,trusted:e.isTrusted,first:td,last:td,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,
          sc,head:sc.querySelector('.thead-wrap'),edit:editMode,raf:0};
 }
 function endMouseFrame(){
@@ -20568,26 +20595,18 @@ function dragMouse(time,finish=false){
  if(d.pending&&window.isTableBusy({includeCellPress:false}))return;
  const b=panBounds(d);if(!b)return interruptMouse();
  const panning=!finish&&panTable(d,b,time,dragMouse);
- // Hit-test the newly visible cell even when the pointer stays still, crosses
- // a scrollbar, or moves past the sticky header or the delete column.
- const x=Math.max(b.left+.5,Math.min(b.right-.5,d.x));
- const y=Math.max(b.top+.5,Math.min(b.bottom-.5,d.y));
- let td=cell(document.elementFromPoint(x,y));
- if(!td){
-   const rows=d.first.parentElement.parentElement.rows;
-   const row=rows[_tselDragIndex({rows,anchor:d.first.parentElement.sectionRowIndex},y)];
-   if(!row?.hasAttribute('data-id'))return;
-   let i=0,last=row.cells.length-1;
-   if(row.cells[last].classList.contains('tdel'))last--;
-   while(i<last){const mid=(i+last)>>>1;if(row.cells[mid].getBoundingClientRect().right<=x)i=mid+1;else last=mid}
-   td=row.cells[i];
- }
+ const [i,j]=panCell(d,b),row=d.rows[i];
+ if(!row?.hasAttribute('data-id'))return;
+ const td=row.cells[j];
  if(td===d.last&&(!panning||!d.pending))return;
  if(d.pending){
    d.pending=false;d.start=anchor=d.first;d.base=new Set();lastSingle=null;
    focusTable();getSelection()?.removeAllRanges();
  }
- d.dragging=true;d.last=td;rectangle(d,td);
+ if(!d.dragging&&!finish&&d.trusted)table.setPointerCapture(d.id);
+ d.dragging=true;d.last=td;
+ if(d.range)extend(d,i,j);
+ else rectangle(d,td);
 }
 window.addEventListener('pointermove',e=>{
  if(mouse?.id!==e.pointerId)return;
