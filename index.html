@@ -520,7 +520,7 @@
   .search-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:none;
     width:28px;height:28px;border:0;border-radius:50%;background:transparent;color:var(--text-faint);
     font-size:.95rem;line-height:1;cursor:pointer;align-items:center;justify-content:center;}
-  .search-clear.show{display:inline-flex;}
+  .search-clear.show{display:inline-flex;padding:0;}
   .search-clear:active{background:var(--surface-2);color:var(--ink-soft);}
   @media (hover:hover){ .search-clear:hover{background:var(--surface-1);color:var(--ink-soft);} }
   /* 隱藏瀏覽器原生的搜尋清除鈕,避免出現兩個 X */
@@ -1865,7 +1865,35 @@
     #needHover .nh-seg{flex:0 1 auto;}
     #needHover .nh-bd{flex:0 1 auto;max-height:min(28vh,220px);}
   }
-  @media (hover:none){ #needHover{display:none !important;} }  #toptmenu .opt-add{margin:0 -5px;padding:9px 12px 13px;border-radius:0 0 11px 11px;}
+  @media (hover:none){ #needHover{display:none !important;} }
+mark.need-hit{background:#ffe08a;color:#302600;border-radius:2px;font:inherit;letter-spacing:inherit;pointer-events:none}
+[data-theme="dark"] mark.need-hit{background:#efc75b;color:#261c00}
+.need-hit-title{min-width:0;pointer-events:none}
+/* Keep the preview outside the table flow. A short viewport can share a row
+   between title and text, without capturing the mouse or clipping the panel. */
+#needHover.show {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:minmax(0,1fr);
+  box-sizing:border-box; min-height:min(156px,var(--peek-room)); overflow:hidden;
+  pointer-events:none; overflow-wrap:anywhere;
+}
+#needHover.show .nh-seg {min-height:0; min-width:0;}
+#needHover.show .nh-tt {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:none;}
+#needHover.show .nh-tt .nh-excerpt {display:block; width:max-content;}
+#needHover.show .nh-bd {min-width:0; min-height:0; max-height:none; flex:1 1 auto;}
+#needHover.show.stacked {grid-template-columns:minmax(0,1fr);}
+#needHover.show.peek-inline {padding:8px 12px; gap:6px;}
+#needHover.show.peek-inline .nh-seg {
+  display:grid; grid-template-columns:minmax(0,min(25%,7rem)) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr); gap:6px;
+}
+#needHover.show.peek-inline .nh-tt {margin:0; align-self:center;}
+#needHover.show.peek-inline .nh-bd {padding:5px 9px; border-radius:9px;}
+#needHover.show.peek-one {grid-template-columns:minmax(0,1fr); min-height:0;}
+#needHover.show.peek-one .nh-seg:not(.peek-primary) {display:none;}
+#needHover.show.peek-tight {padding:4px 8px; gap:5px;}
+#needHover.show.peek-tight .nh-tt {margin-bottom:2px; padding:0;}
+#needHover.show.peek-tight .nh-bd {padding:3px 6px; border-radius:7px;}
+  #toptmenu .opt-add{margin:0 -5px;padding:9px 12px 13px;border-radius:0 0 11px 11px;}
   .cselect-opt.topt-empty{justify-content:center;color:var(--text-faint);font-weight:600;}
   .catmenu-opt{display:flex;align-items:center;gap:9px;width:100%;font-family:inherit;font-size:.9rem;font-weight:500;
     color:var(--ink);background:none;border:none;border-radius:7px;padding:9px 10px;cursor:pointer;text-align:left;transition:background .12s;}
@@ -2962,6 +2990,7 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
  #filterRange .range-actions{margin-top:6px}
  #filterRange .range-actions button{min-height:44px}
 }
+  .flt-query button,#modalBg [data-card-picker] [data-card-clear],:is(#toptmenu,#catmenu) .choice-search [data-clear-search]{padding:0;place-items:center;color:var(--text-faint);font-family:inherit;font-size:.95rem;font-weight:400;line-height:1;}
 #fltDone:disabled{opacity:.55;cursor:default}
 @media (pointer:coarse){.flt-query input{font-size:16px;height:44px}.flt-query button{width:44px}}
 
@@ -4546,7 +4575,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.27C";
+const APP_VERSION = "2026.12.27D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -7427,6 +7456,7 @@ function openNeedExp(tr, doFocus){
     ed.innerHTML = v ? (editMode ? needToEditHTML(v) : needToViewHTML(v)) : (editMode ? "<div><br></div>" : '<div class="tneed-ph">（無內容）</div>');
     rememberNeedEditorBaseline(ed);
   });
+  const hits=editMode?[]:markCustomerNotes(exp,it);
   exp.querySelectorAll('.nseg-t[contenteditable="true"]').forEach(rememberNeedTitleBaseline);
   if (editMode){
     exp.querySelectorAll("button.nseg-tbtn, button.nseg-sbtn").forEach(button => {
@@ -7451,6 +7481,7 @@ function openNeedExp(tr, doFocus){
     if(Math.abs(shift)>.5)pane.scrollTop+=shift;
   }
   syncNeedPin();
+  if(doFocus && hits.length)revealCustomerHit(pane,hits[0],tr);
 }
 // 把目前選取的文字加上/取消刪除線。
 // 不用 document.execCommand("strikeThrough"):它的「取消」在部分情境會沉默失效(已廢棄 API,行為不保證),
@@ -9431,6 +9462,216 @@ tableWrap.addEventListener("click", e=>{
 // ---- 客戶需求:滑鼠懸浮直接預覽三段(僅有滑鼠的裝置;手機仍點擊展開) ----
 const needHover = document.getElementById("needHover");
 let needHoverCell = null;
+// Paint only the read-only projection of one record. Never modify a field or editor.
+function markNeedMatches(root,terms){
+  const hits=[];
+  if(!root||root.nodeType!==1||root.isContentEditable||root.closest('.needexp.editing,.need-editor,textarea,input,[contenteditable="true"],[contenteditable="plaintext-only"]'))return hits;
+  const prior=root.querySelectorAll("mark.need-hit,.need-hit-title");
+  if(prior.length){
+    for(const element of prior)element.replaceWith(...element.childNodes);
+    root.normalize();
+  }
+  if(!terms?.length)return hits;
+  const fold=s=>s.normalize("NFKC").toLowerCase().replace(/\u200B/g,"");
+  const words=[...new Set(terms.map(t=>fold(String(t).trim())).filter(Boolean))];
+  if(!words.length)return hits;
+  const skip='a,[role="link"],[data-url],.need-link,.need-link-chip,.nh-empty,.tneed-ph,button,svg,script,style,textarea,input,select,[hidden],[aria-hidden="true"],[contenteditable="true"],[contenteditable="plaintext-only"]';
+  if(root.matches(skip))return hits;
+  const doc=root.ownerDocument;
+  // Keep contiguous inline text together even when bold and strikethrough split the match.
+  let line="",pieces=[],urlPrefix="";
+  function paint(){
+    const prefix=urlPrefix;
+    urlPrefix="";
+    if(!line)return;
+    const text=line,parts=pieces;
+    line="";pieces=[];
+    let visible=text;
+    if(prefix||/https?:\/\//i.test(text)){
+      const omit=url=>"\x00".repeat(url.length);
+      if(typeof SEARCH_URL_RE!=="undefined")visible=(prefix+text).replace(new RegExp(SEARCH_URL_RE.source,"gi"),omit).slice(prefix.length);
+      else if(typeof needTokens==="function")visible=needTokens(text).map(t=>t.t==="url"?omit(t.v):t.v).join("");
+      else visible=text.replace(/https?:\/\/[^\s]+/gi,omit);
+    }
+    let key=fold(visible),from,to;
+    // Map compatibility characters and invisible separators back to UTF-16 text offsets.
+    if(key.length!==visible.length||visible.includes("\u200B")){
+      key="";from=[];to=[];
+      let offset=0;
+      for(const ch of visible){
+        const f=fold(ch);
+        key+=f;
+        for(let i=0;i<f.length;i++){from.push(offset);to.push(offset+ch.length);}
+        offset+=ch.length;
+      }
+    }
+    let used;
+    for(const word of words){
+      let at=key.indexOf(word),last=0;
+      while(at>=0){
+        if(!used)used=new Uint8Array(text.length);
+        const end=at+word.length;
+        used.fill(1,Math.max(last,from?from[at]:at),to?to[end-1]:end);
+        last=to?to[end-1]:end;
+        at=key.indexOf(word,at+1);
+      }
+    }
+    if(!used)return;
+    for(const {node,start} of parts){
+      const s=node.data;
+      let fragment=null,tail=0;
+      for(let i=0;i<s.length;){
+        if(!used[start+i]){i++;continue;}
+        if(!fragment)fragment=doc.createDocumentFragment();
+        if(i>tail)fragment.append(s.slice(tail,i));
+        const begin=i;
+        while(i<s.length&&used[start+i])i++;
+        const mark=doc.createElement("mark");
+        mark.className="need-hit";
+        mark.textContent=s.slice(begin,i);
+        fragment.append(mark);hits.push(mark);tail=i;
+      }
+      if(!fragment)continue;
+      if(tail<s.length)fragment.append(s.slice(tail));
+      // The detail heading is flex with a gap between the icon and its text.
+      if(node.parentElement.classList.contains("dtl-h")){
+        const label=doc.createElement("span");
+        label.className="need-hit-title";label.append(fragment);node.replaceWith(label);
+      }else node.replaceWith(fragment);
+    }
+  }
+  function walk(element){
+    for(const child of Array.from(element.childNodes)){
+      if(child.nodeType===3){
+        if(child.length){pieces.push({node:child,start:line.length});line+=child.data;}
+      }else if(child.nodeType===1){
+        if(child.matches(skip)||child.tagName==="BR"){
+          paint();
+          // The customer renderer can leave a non-ASCII URL path beside its link chip.
+          // Apply the same boundary as keyword search, without marking the chip or its path.
+          if(typeof SEARCH_URL_RE!=="undefined"&&child.dataset.url)urlPrefix=child.dataset.url;
+          continue;
+        }
+        const block=/^(DIV|P|LI|H[1-6])$/.test(child.tagName);
+        if(block)paint();
+        walk(child);
+        if(block)paint();
+      }
+    }
+  }
+  walk(root);paint();
+  return hits;
+}
+function markNeedPanel(root,item,terms,titleTerms=terms){
+  const hits=[];
+  if(!root||!item||root.matches(".needexp.editing"))return hits;
+  const order=needOrder(item);
+  root.querySelectorAll(".nh-seg,.nseg,.dtl-sec[data-need-font-seg]").forEach((part,i)=>{
+    const title=part.querySelector(".nh-tt,.nseg-t,.dtl-h"),body=part.querySelector(".nh-bd,.needexp-view");
+    const sg=Number(part.dataset.needHoverSeg||part.dataset.needFontSeg||title?.dataset.seg||order[i]);
+    const value=item["t"+sg];
+    const custom=value&&value===needTitle(item,sg)&&value!==needDefTitle(sg);
+    for(const el of markNeedMatches(title,custom?titleTerms:[]))hits.push(el);
+    for(const el of markNeedMatches(body,String(needSeg(item,sg)||"").trim()?terms:[]))hits.push(el);
+  });
+  return hits;
+}
+// Measure once per newly hovered row. Never scroll the table or the preview.
+function placeNeedPreview(panel, cell) {
+  const row = cell.closest("tr"), table = cell.closest("#tableWrap");
+  if (!row || !table || !cell.isConnected) return false;
+  const rect = row.getBoundingClientRect(), box = table.getBoundingClientRect();
+  const vp = window.visualViewport;
+  const vx = vp?.offsetLeft || 0, vy = vp?.offsetTop || 0;
+  const vw = vp?.width || document.documentElement.clientWidth, vh = vp?.height || innerHeight;
+  let ceiling = Math.max(vy + 8, box.top);
+  for (const bar of table.querySelectorAll(".thead-wrap,.cl-district-pinned,.cl-community-pinned")) {
+    const b = bar.getBoundingClientRect();
+    if (b.top <= ceiling + 2) ceiling = Math.max(ceiling, b.bottom);
+  }
+  const floor = vy + vh - 8;
+  if (!rect.height || !box.width || rect.bottom <= ceiling || rect.top >= Math.min(box.bottom, floor)) return false;
+  const above = Math.floor(rect.top - ceiling - 4), below = Math.floor(floor - rect.bottom);
+  const width = Math.floor(Math.min(box.width, vw - 16));
+  const stacked = width < 860 || vw <= 860;
+  // Keep long previews readable without covering the rest of a tall table.
+  const room = Math.min(Math.max(above, below), stacked ? 450 : 320);
+  if (room < 48 || width < 140) return false;
+  const single = room < (stacked ? 136 : 88);
+  if (single) {
+    const choice = panel.querySelector("mark.need-hit") || panel.querySelector(".nh-bd div") || panel.firstElementChild;
+    choice?.closest(".nh-seg")?.classList.add("peek-primary");
+  }
+  // Translate only the matching excerpt. Setting scrollTop would trigger the
+  // existing capture-phase scroll handler, immediately closing the preview.
+  const fields = [...panel.querySelectorAll(".nh-tt,.nh-bd")].map(el => {
+    const hit = el.querySelector("mark.need-hit");
+    if (hit) {
+      const inner = document.createElement(el.classList.contains("nh-tt") ? "span" : "div");
+      inner.className = "nh-excerpt";
+      while (el.firstChild) inner.append(el.firstChild);
+      el.append(inner);
+    }
+    return {el,hit};
+  });
+  panel.classList.remove("above");
+  panel.classList.toggle("stacked", stacked);
+  panel.classList.toggle("peek-inline", single || (stacked && room < 390));
+  panel.classList.toggle("peek-one", single);
+  panel.classList.toggle("peek-tight", room < 174);
+  panel.style.width = width + "px";
+  panel.style.left = Math.max(vx + 8, Math.min(box.left, vx + vw - width - 8)) + "px";
+  panel.style.maxHeight = room + "px";
+  panel.style.setProperty("--peek-room", room + "px");
+  panel.classList.add("show");
+  const height = panel.getBoundingClientRect().height;
+  const up = height > below;
+  // Complete geometry reads before changing transforms or the final position.
+  for (const f of fields) {
+    const {el, hit} = f;
+    const title = el.classList.contains("nh-tt");
+    if (!hit && title) continue;
+    const size = title ? el.clientWidth : el.clientHeight;
+    const extra = (title ? el.scrollWidth : el.scrollHeight) - size;
+    if (extra <= 1 || !size) continue;
+    let offset = 0;
+    const m = hit?.getClientRects()[0];
+    if (m) {
+      const bounds = el.getBoundingClientRect();
+      const center = title ? m.left - bounds.left + Math.min(m.width, size)/2 : m.top - bounds.top + m.height/2;
+      offset = Math.min(extra, Math.max(0, Math.round(center - size/2)));
+    }
+    f.shift = offset ? (title ? "translateX(-" : "translateY(-") + offset + "px)" : "";
+    f.fade = "linear-gradient(to " + (title ? "right" : "bottom") + "," +
+      (offset ? "transparent,#000 10px" : "#000") + "," +
+      (offset < extra ? "#000 calc(100% - 12px),transparent" : "#000") + ")";
+  }
+  for (const {el, shift, fade} of fields) {
+    if (fade) el.style.maskImage = fade;
+    if (shift) el.firstElementChild.style.transform = shift;
+  }
+  panel.classList.toggle("above", up);
+  panel.style.top = (up ? rect.top - height : rect.bottom) + "px";
+  panel.style.visibility = "";
+  return true;
+}
+function markCustomerNotes(root,item){
+  const titleTerms=searchEl.value.split(/[\/／]/).map(t=>t.trim()).filter(Boolean);
+  const noteTerm=filterKeywords.need.trim();
+  if(!titleTerms.length&&!noteTerm)return [];
+  return markNeedPanel(root,item,noteTerm?[...titleTerms,noteTerm]:titleTerms,titleTerms);
+}
+// Scroll only the active read-only pane on explicit open, never a surrounding page.
+function revealCustomerHit(pane,hit,row){
+  if(!pane||!hit)return;
+  requestAnimationFrame(()=>{
+    if(!hit.isConnected||!pane.contains(hit)||!hit.getClientRects().length)return;
+    const r=pane.getBoundingClientRect(),m=hit.getClientRects()[0];
+    const top=row?pane.querySelector(".thead-wrap").getBoundingClientRect().bottom+row.offsetHeight:r.top;
+    const bottom=Math.min(r.bottom,innerHeight);
+    if(m.top<top||m.bottom>bottom)pane.scrollTop+=m.top-top-(bottom-top-m.height)/2;
+  });
+}
 function showNeedHover(cell, it){
   if (!needHover) return;
   const seg = (sg, def) => {
@@ -9440,24 +9681,8 @@ function showNeedHover(cell, it){
     return `<div class="nh-seg" data-need-hover-seg="${sg}" style="--need-font-scale:${needFontPercent(it, sg) / 100}"><div class="nh-tt">${esc(title)}</div><div class="nh-bd">${bd}</div></div>`;
   };
   needHover.innerHTML = needOrder(it).map(sg=>seg(sg,needDefTitle(sg))).join("");
-  needHover.style.visibility = "hidden";
-  needHover.classList.add("show");
-  // 位置:永遠貼該列正下方(跟展開一致)。內容再高也不翻到列上方,避免遮住觸發列／表頭
-  const tr = cell.closest("tr");
-  const rowR = (tr || cell).getBoundingClientRect();
-  const twR = tableWrap.getBoundingClientRect();
-  needHover.style.width = Math.max(320, twR.width) + "px";
-  needHover.style.maxHeight = "";
-  needHover.style.overflow = "";
-  // 與展開相同邏輯:視窗≤860 或表格可視寬不足時改上中下(避免側欄預覽 vw 大、表格卻很窄仍左中右)
-  const narrow = (window.matchMedia && window.matchMedia("(max-width:860px)").matches) || twR.width < 860;
-  needHover.classList.toggle("stacked", narrow);
-  let left = Math.max(8, twR.left);
-  let top = rowR.bottom;                       // 緊貼該列底線,不留縫
-  needHover.classList.remove("above");         // 內容再高也不翻上,避免遮住觸發列／表頭
-  needHover.style.left = left + "px";
-  needHover.style.top = top + "px";
-  needHover.style.visibility = "";
+  markCustomerNotes(needHover,it);
+  if (!placeNeedPreview(needHover, cell)) return;
   needHoverCell = cell;
 }
 function hideNeedHover(){
@@ -9902,7 +10127,7 @@ function drawTableChoice(it){
     '<div class="choice-new" hidden><button type="button" data-use-new></button><p role="status"></p></div>'+
     rows.join("")+'<div class="opt-add"><div class="opt-add-actions"><button type="button" data-close-options>關閉</button><button type="button" data-save-choice>儲存</button></div></div>';
   panel.querySelector(".status-menu-head").insertAdjacentHTML("beforeend",
-    `<div class="choice-search"><input autocomplete="off" spellcheck="false" placeholder="輸入或搜尋${label}" aria-label="輸入或搜尋${label}" data-choice-search><button type="button" data-clear-search aria-label="清空輸入" hidden><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m2 2 12 12m0-12L2 14"/></svg></button></div>`);
+    `<div class="choice-search"><input autocomplete="off" spellcheck="false" placeholder="輸入或搜尋${label}" aria-label="輸入或搜尋${label}" data-choice-search><button type="button" data-clear-search aria-label="清空輸入" hidden>✕</button></div>`);
   d.input=panel.querySelector("[data-choice-search]");
   d.input.value=inputValue;
   d.save=panel.querySelector("[data-save-choice]");
@@ -9929,8 +10154,6 @@ function drawTableChoice(it){
     register(btn,v);
   };
   for(const v of d.added)if(!d.rows.has(v))d.addRow(v);
-  d.input.addEventListener("compositionstart",()=>{d.composing=true;d.save.disabled=true;});
-  d.input.addEventListener("compositionend",()=>{d.composing=false;search();});
   function search(){
     if(tableChoice!==d)return;
     d.cleared=false;
@@ -9938,10 +10161,8 @@ function drawTableChoice(it){
     refreshTableChoice(d);
     panel.scrollTop=0;
   }
-  d.input.addEventListener("input",search);
-  const clear=panel.querySelector("[data-clear-search]");
-  clear.addEventListener("pointerdown",e=>e.preventDefault());
-  clear.addEventListener("click",()=>{d.input.value="";search();d.input.focus({preventScroll:true});});
+  const input=d.input;
+  watchQuery(input,panel.querySelector("[data-clear-search]"),()=>tableChoice===d && d.input===input,ime=>{d.composing=ime;search();});
   d.save.addEventListener("click",()=>saveTableChoice(d));
   d.newBox.querySelector("button").addEventListener("click",()=>{
     if(d.composing||!d.query||tableChoice!==d)return;
@@ -11274,6 +11495,13 @@ document.getElementById("fltClearAll").addEventListener("click", () => {
 // Text picks keep their exact values across searches. With no checked rows,
 // the keyword itself filters the table. Notes combine a keyword and a presence filter.
 const filterKeywords = {cust:"",tel:"",ask:"",need:""};
+// Preview is local to rendering, never part of the saved or syncable filters.
+let queryPreview=null, previewTimer=0;
+function discardQueryPreview(){
+  clearTimeout(previewTimer);previewTimer=0;
+  const hadPreview=!!queryPreview;queryPreview=null;
+  return hadPreview;
+}
 // A range implies "有時間". Remember an explicit check separately so clearing
 // the calendar removes only the automatic check, including after reopening.
 const filterDates = {lo:"",hi:"",manual:false,blank:false};
@@ -11524,11 +11752,63 @@ function paintColumnHits(node,label,text,{term,fold}){
   node.replaceChildren(...nodes);
 }
 
+// Local search controls. Use the actual field value, never the IME event's
+// partial string. No option is selected and no preference is committed here.
+function watchQuery(input, clear, active, update, refocus=true){
+  let composing=false, selection=null, cleared=false, frame=0, resetting=false;
+  const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0;};
+  function change(){
+    stop();
+    if(!resetting && input.isConnected && active())update(composing);
+  }
+  input.addEventListener("keydown",e=>{
+    if(e.isComposing || composing || e.keyCode===229)e.stopPropagation();
+  });
+  input.addEventListener("compositionstart",()=>{
+    composing=true;cleared=false;
+    const {value,selectionStart:start,selectionEnd:end}=input;
+    selection=start<end?{value,start,end}:null;
+    change();
+  });
+  input.addEventListener("compositionupdate",()=>{
+    if(!frame && !cleared)frame=requestAnimationFrame(change);
+  });
+  input.addEventListener("compositionend",e=>{
+    composing=false;
+    const old=selection;selection=null;
+    if(cleared)input.value="";
+    else if(e.data===""&&old&&input.value===old.value.slice(0,old.start)+old.value.slice(old.end)){
+      input.value=old.value;
+      input.setSelectionRange(old.start,old.end);
+    }
+    change();
+  });
+  input.addEventListener("input",e=>{
+    if(cleared && (e.isComposing || e.inputType==="insertCompositionText" ||
+       e.inputType==="insertFromComposition" || (!e.inputType&&e.data)))input.value="";
+    else{
+      cleared=false;
+      if(e.isComposing)composing=true;
+    }
+    change();
+  });
+  clear.addEventListener("pointerdown",e=>e.preventDefault());
+  clear.addEventListener("click",e=>{
+    e.stopPropagation();
+    if(!active())return;
+    resetting=true;cleared=true;selection=null;
+    if(composing)input.blur();
+    composing=false;input.value="";resetting=false;
+    change();
+    if(refocus && active())input.focus({preventScroll:true});
+  });
+}
+
 function addFilterSearch(field,body,container,options=null){
   const notes=field==="need";
   // All option lists share counts and selection. Only the search input is conditional.
   const searchable=!options||optionFilterSession.search;
-  container.innerHTML=(searchable?'<div class="flt-query"><input id="fltQuery" data-filter-query maxlength="2000" autocomplete="off"><button type="button" aria-label="清除關鍵字">×</button></div>':"")+
+  container.innerHTML=(searchable?'<div class="flt-query"><input id="fltQuery" data-filter-query maxlength="2000" autocomplete="off"><button type="button" aria-label="清除關鍵字">✕</button></div>':"")+
     '<div class="flt-stats"><span data-filter-summary role="status"></span>'+(notes?'':'<button type="button" data-filter-matches>全選符合</button>')+'</div>';
   const input=container.querySelector("input"),clear=container.querySelector(".flt-query button");
   const summary=container.querySelector("[data-filter-summary]"), matches=container.querySelector("[data-filter-matches]");
@@ -11652,28 +11932,34 @@ function addFilterSearch(field,body,container,options=null){
     updateSummary();applyCheckedFilter();
   });
   if(!input){draw();return;}
-  // During composition only the local list and counts follow the input.
-  function update(){
-    if(!active())return;
+  watchQuery(input,clear,active,ime=>{
+    composing=ime;
     draw();
-    // A list query only narrows the picker. The checkboxes own the actual filter.
-    if(options){if(!composing)optionFilterSession.query=input.value;return;}
-    if(composing || input.value===filterKeywords[field])return;
-    filterKeywords[field]=input.value;
-    commitColFilterState();applyFilter();
-  }
-  input.addEventListener("compositionstart",()=>{composing=true;if(matches)matches.disabled=true;});
-  input.addEventListener("compositionupdate",()=>{
-    requestAnimationFrame(()=>{if(active() && composing)draw();});
+    // Search in an option list never changes the checkbox selection.
+    if(options){if(!ime)optionFilterSession.query=input.value;return;}
+    const value=input.value;
+    if(ime){
+      clearTimeout(previewTimer);
+      previewTimer=setTimeout(()=>{
+        previewTimer=0;
+        if(!active()||!composing||input.value!==value||
+           (queryPreview?.value??filterKeywords[field])===value)return;
+        queryPreview=value===filterKeywords[field]?null:{field,value};
+        applyFilter({reuseView:true,queryChange:true});
+      },150);
+      return;
+    }
+    const restore=discardQueryPreview();
+    if(value!==filterKeywords[field]){
+      filterKeywords[field]=value;
+      commitColFilterState();
+      applyFilter();
+    }else if(restore)applyFilter({reuseView:true,queryChange:true});
   });
-  input.addEventListener("compositionend",()=>{composing=false;update();});
-  input.addEventListener("input",e=>{if(e.isComposing){if(active())draw();return;}update();});
   input.addEventListener("keydown",e=>{
     if(composing||e.isComposing||e.keyCode===229){e.stopPropagation();return;}
-    if(e.key==="Enter"){e.preventDefault();e.stopPropagation();update();closeColFlt();}
+    if(e.key==="Enter"){e.preventDefault();e.stopPropagation();closeColFlt();}
   });
-  clear.addEventListener("pointerdown",e=>e.preventDefault());
-  clear.addEventListener("click",()=>{composing=false;input.value="";update();input.focus({preventScroll:true});});
   draw();
 }
 
@@ -11827,7 +12113,7 @@ function clearBlockingCustomerFilters(row){
   }
   return previous;
 }
-function applyColFilters(list,skipField,onlyField){
+function applyColFilters(list,skipField,onlyField,keywords=filterKeywords){
   const include=field=>field!==skipField && (!onlyField || field===onlyField);
   if(include("date") && colFilterOn("date")){
     const dated=includesDated(filterDates);
@@ -11836,7 +12122,7 @@ function applyColFilters(list,skipField,onlyField){
       return key==="blank"?filterDates.blank:key==="dated"&&dated;
     });
   }
-  for(const [field,raw] of Object.entries(filterKeywords)){
+  for(const [field,raw] of Object.entries(keywords)){
     const term=raw.trim().toLowerCase();
     if(!term || !include(field) || (isTextFilter(field)&&colFilter[field]?.size))continue;
     if(field==="need")list=list.filter(d=>filterNoteParts(d).some(v=>filterMatch(v,term)));
@@ -11913,7 +12199,7 @@ function openColFlt(f, byPointer=false){
 }
 function closeColFlt(){
   if(!fltBg.classList.contains("open"))return;
-  flushFilterPaint();
+  if(discardQueryPreview())applyFilter();else flushFilterPaint();
   const field=fltField, byPointer=filterOpenedByPointer;
   filterOpenedByPointer=false;
   dateFilterEditor?.dispose();dateFilterEditor=null;
@@ -11929,6 +12215,7 @@ function focusFilterHeader(field,byPointer){
   trigger?.focus({preventScroll:true});
 }
 function renderFltBody(){
+  if(discardQueryPreview())applyFilter();
   dateFilterEditor?.dispose();dateFilterEditor=null;
   const body = document.getElementById("fltBody"), search=document.getElementById("fltSearch");
   document.getElementById("fltDone").disabled=false;
@@ -12289,6 +12576,7 @@ function customersMatchingSearch(){
   return list;
 }
 function applyFilter(options){
+  if(needHoverCell)hideNeedHover();
   if(!options?.shortcut)forgetShortcuts();
   // Every refresh reads the current keyword. Do not rerun a stale timer after clear or a mode change.
   cancelKeywordFilter();
@@ -12298,7 +12586,8 @@ function applyFilter(options){
   appliedKeyword=searchEl.value;
   showKeywordClear();
   tableWrap.classList.toggle("search-hint", !!searchEl.value || document.activeElement === searchEl);
-  let list = applyColFilters(customersMatchingSearch());
+  const keywords=queryPreview ? {...filterKeywords,[queryPreview.field]:queryPreview.value} : filterKeywords;
+  let list = applyColFilters(customersMatchingSearch(),null,null,keywords);
   list = sortList(list);
   listCounter.refresh(list,reuseView);
   titleEl.textContent = currentCat ? optionDisplayName("cat",currentCat) + "需求" : "全部需求";
@@ -13210,7 +13499,7 @@ function drawCardChoice(d){
   const text=d.input?.value??"";
   const list=key==="cat"?cats.map(c=>c.key):optList(key);
   menu.innerHTML='<div class="card-search"><input type="text" data-card-query autocomplete="off" spellcheck="false" placeholder="輸入或搜尋'+label+'" aria-label="輸入或搜尋'+label+'">'+
-    '<button type="button" data-card-clear aria-label="清空輸入" hidden><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m2 2 12 12m0-12L2 14"/></svg></button></div>'+
+    '<button type="button" data-card-clear aria-label="清空輸入" hidden>✕</button></div>'+
     '<button type="button" class="cselect-opt topt-empty" '+(key==="cat"?'data-key="" role="option"':'data-v=""')+' data-card-value="" aria-label="清空'+label+'">—</button>'+
     '<div class="choice-new" hidden><button type="button" data-use-new></button><p role="status" data-card-hint></p></div>'+
     list.map(v=>cardOptionRow(d,v)).join("")+
@@ -13220,6 +13509,11 @@ function drawCardChoice(d){
   d.empty=menu.querySelector(".topt-empty");
   d.save=menu.querySelector("[data-card-save]");
   d.clear=menu.querySelector("[data-card-clear]");
+  const input=d.input;
+  watchQuery(input,d.clear,()=>cardChoice===d && d.input===input,ime=>{
+    d.composing=ime;d.cleared=false;d.query=choiceText(d,input.value);
+    refreshCardChoice(d);menu.scrollTop=0;
+  });
   d.novel=menu.querySelector(".choice-new");
   d.rows=new Map();
   d.measureOptions=true;
@@ -13542,19 +13836,7 @@ function bindCardChoice(sel,btn,menu,key,multi,get,set,paint){
       d.input.setSelectionRange(end,end);
     }
   });
-  function search(d){
-    d.cleared=false;d.query=choiceText(d,d.input.value);
-    refreshCardChoice(d);menu.scrollTop=0;
-  }
-  menu.addEventListener("compositionstart",e=>{
-    if(cardChoice?.input===e.target){cardChoice.composing=true;cardChoice.save.disabled=true;}
-  });
-  menu.addEventListener("compositionend",e=>{
-    if(cardChoice?.input===e.target){cardChoice.composing=false;search(cardChoice);}
-  });
-  menu.addEventListener("input",e=>{if(cardChoice?.input===e.target){e.stopPropagation();search(cardChoice);}});
-  menu.addEventListener("change",e=>{if(e.target.matches("[data-card-query]"))e.stopPropagation();});
-  menu.addEventListener("pointerdown",e=>{if(e.target.closest("[data-card-clear]"))e.preventDefault();});
+  for(const type of ["input","change"])menu.addEventListener(type,e=>{if(e.target.matches("[data-card-query]"))e.stopPropagation();});
   menu.addEventListener("click",e=>{
     const d=cardChoice;
     if(d?.menu!==menu)return;
@@ -13568,9 +13850,6 @@ function bindCardChoice(sel,btn,menu,key,multi,get,set,paint){
     if(rename){
       e.stopPropagation();closeCardChoice();
       openOptionRenameDialog(key,rename.dataset.renameOption,()=>btn.focus({preventScroll:true}),d.label);return;
-    }
-    if(target.closest("[data-card-clear]")){
-      e.stopPropagation();d.input.value="";search(d);d.input.focus({preventScroll:true});return;
     }
     if(target.closest("[data-card-save]")){e.stopPropagation();applyCardChoice(d);return;}
     if(target.closest("[data-use-new]")){e.stopPropagation();chooseNewCardValue(d);return;}
@@ -14578,9 +14857,12 @@ function openDetail(id){
   document.getElementById("detailBody").innerHTML = contact + buy + '<div class="dtl-notes">'+segHTML+'</div>';
   initNeedFontControls(document.getElementById("detailBody"), () => items.find(x => x.id === id), (sg, size) => commitNeedFontSize(id, sg, size));
   initNeedOrderControls(document.querySelector("#detailBody .dtl-notes"),()=>items.find(x=>x.id===id),order=>commitNeedOrder(id,order));
+  const pane=document.getElementById("detailBody");
+  const hits=markCustomerNotes(pane,d);
   detailBg.classList.add("open");
   alignDetailDashes();
   lockOverlay();
+  if(hits.length)revealCustomerHit(pane,hits[0]);
 }
 function closeDetail(){
   closeNeedOrderUI();
@@ -16066,7 +16348,7 @@ catListEl.addEventListener("keydown",e=>{
   if(anchor&&["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();openCatInkMenu(anchor);}
 });
 bindChoiceHints(catListEl.parentElement);
-function openCatManager(){ renderCatList(); catNewEl.value = ""; catBg.classList.add("open"); sizeCatManager(); lockOverlay(document.getElementById("catManage")); catListEl.parentElement.scrollTop=0; document.getElementById("catCloseX").focus({preventScroll:true}); }
+function openCatManager(){ renderCatList(); catNewEl.value = "";syncNewCategoryClear(); catBg.classList.add("open"); sizeCatManager(); lockOverlay(document.getElementById("catManage")); catListEl.parentElement.scrollTop=0; document.getElementById("catCloseX").focus({preventScroll:true}); }
 function closeCatManager(){ cancelCatDrag?.(); draftCatOrder=null; if(cpick.classList.contains("show") && catBg.contains(cpAnchor))cpClose(false); closeCatInkMenu(); catBg.classList.remove("open"); unlockOverlay(); applyPendingMergeIfAny(); }
 document.getElementById("catManage").addEventListener("click", openCatManager);
 document.getElementById("catCloseX").addEventListener("click", closeCatManager);
@@ -16090,15 +16372,14 @@ function addCategory(){
   if(name.length>100 || cats.length>=200){toast(name.length>100?"類型名稱最多 100 字":"類型數量已達 200 個");return;}
   if(!refreshCategories([...cats,{key:name,label:"",color:"#ffffff",colorUnset:true}]))return;
   renderCatList();
-  catNewEl.value = "";
+  catNewEl.value = "";syncNewCategoryClear();
   toast("已新增類型");
 }
 document.getElementById("catAdd").addEventListener("click", addCategory);
 catNewEl.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing && e.keyCode!==229) addCategory(); });
-document.getElementById("catNewClear").addEventListener("click",()=>{
-  catNewEl.value="";
-  catNewEl.focus({preventScroll:true});
-});
+const catNewClear=document.getElementById("catNewClear");
+function syncNewCategoryClear(){catNewClear.classList.toggle("show",!!catNewEl.value);}
+watchQuery(catNewEl,catNewClear,()=>catBg.classList.contains("open"),syncNewCategoryClear);
 
 // ---- 自訂調色盤(HSV):取代原生 input[type=color] ----
 function hsvToRgb(h, s2, v){ h = ((h % 360) + 360) % 360;
