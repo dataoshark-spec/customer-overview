@@ -4546,7 +4546,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.27B";
+const APP_VERSION = "2026.12.27C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5084,7 +5084,8 @@ const tableWrap = document.getElementById("tableWrap");
 const countEl  = document.getElementById("listCount");
 const titleEl  = document.getElementById("listTitle");
 const searchEl = document.getElementById("search");
-let _searchDeb = null;
+const keywordClear = document.getElementById("searchClear");
+let _searchDeb=null, pendingKeyword=null, appliedKeyword="", keywordFrame=0;
 
 // list-count:start — local view preference; display preference only; customer counts follow the filtered list.
 let headerCountRows=[];
@@ -12290,11 +12291,12 @@ function customersMatchingSearch(){
 function applyFilter(options){
   if(!options?.shortcut)forgetShortcuts();
   // Every refresh reads the current keyword. Do not rerun a stale timer after clear or a mode change.
-  clearTimeout(_searchDeb); _searchDeb=null;
+  cancelKeywordFilter();
   cancelFilterPaint();
   const reuseView = options?.reuseView === true;
   syncToggleUI();
-  { const sc = document.getElementById("searchClear"); if (sc) sc.classList.toggle("show", !!searchEl.value); }
+  appliedKeyword=searchEl.value;
+  showKeywordClear();
   tableWrap.classList.toggle("search-hint", !!searchEl.value || document.activeElement === searchEl);
   let list = applyColFilters(customersMatchingSearch());
   list = sortList(list);
@@ -12503,24 +12505,69 @@ categoryStrip.parentElement.addEventListener("click", e => {
   const btn = e.target.closest(".tab");
   if (btn) { exitSelectMode(); currentCat = btn.dataset.cat; applyFilter({reuseView:true,queryChange:true,shortcut:true}); }
 });
-// 搜尋防抖:原本每敲一鍵就整表重繪,幾百筆無感,上千筆會卡;150ms 內連續輸入只重繪最後一次
-let searchComposing=false;
-function scheduleKeywordFilter(){
-  clearTimeout(_searchDeb);
-  _searchDeb=setTimeout(()=>applyFilter({reuseView:true,queryChange:true}),150);
+// Read the actual input, including uncommitted IME text. Only the list waits 150 ms.
+let searchComposing=false, keywordSelection=null, keywordCleared=false;
+function showKeywordClear(){
+  keywordClear.classList.toggle("show",!!searchEl.value);
 }
+function cancelKeywordFilter(){
+  if(keywordFrame){cancelAnimationFrame(keywordFrame); keywordFrame=0;}
+  clearTimeout(_searchDeb); _searchDeb=null; pendingKeyword=null;
+}
+function scheduleKeywordFilter(){
+  if(keywordFrame){cancelAnimationFrame(keywordFrame); keywordFrame=0;}
+  showKeywordClear();
+  const value=searchEl.value;
+  if(value===pendingKeyword)return;
+  cancelKeywordFilter();
+  if(value===appliedKeyword)return;
+  pendingKeyword=value;
+  _searchDeb=setTimeout(()=>{
+    pendingKeyword=null; _searchDeb=null;
+    if(searchEl.value!==appliedKeyword)applyFilter({reuseView:true,queryChange:true});
+  },150);
+}
+searchEl.addEventListener("focus",()=>{keywordCleared=false;});
 searchEl.addEventListener("compositionstart",()=>{
-  searchComposing=true;
-  clearTimeout(_searchDeb); _searchDeb=null;
+  searchComposing=true;keywordCleared=false;
+  const {value,selectionStart:start,selectionEnd:end}=searchEl;
+  keywordSelection=start<end ? {value,start,end} : null;
 });
-searchEl.addEventListener("compositionend",()=>{
+// Some keyboards update the value after compositionupdate without sending input.
+searchEl.addEventListener("compositionupdate",()=>{
+  if(!keywordFrame && !keywordCleared)keywordFrame=requestAnimationFrame(()=>{
+    keywordFrame=0;
+    scheduleKeywordFilter();
+  });
+});
+searchEl.addEventListener("compositionend",e=>{
   searchComposing=false;
+  const sel=keywordSelection;
+  keywordSelection=null;
+  if(keywordCleared)searchEl.value="";
+  // Some IMEs cancel a replacement by removing the selected segment as well.
+  else if(e.data==="" && sel && searchEl.value===sel.value.slice(0,sel.start)+sel.value.slice(sel.end)){
+    searchEl.value=sel.value;
+    searchEl.setSelectionRange(sel.start,sel.end);
+  }
   scheduleKeywordFilter();
 });
 searchEl.addEventListener("input",e=>{
-  if(!searchComposing && !e.isComposing)scheduleKeywordFilter();
+  // A trailing composition input can arrive without inputType after the button took focus.
+  if(keywordCleared && (e.isComposing || e.inputType==="insertCompositionText" || e.inputType==="insertFromComposition" ||
+      (e.data && !e.inputType && document.activeElement!==searchEl)))searchEl.value="";
+  else keywordCleared=false;
+  scheduleKeywordFilter();
 });
-document.getElementById("searchClear").addEventListener("click", () => { searchEl.value = ""; applyFilter({reuseView:true,queryChange:true}); });
+keywordClear.addEventListener("click",()=>{
+  // End native composition before clearing. A late IME event must not undo the click.
+  if(searchComposing)searchEl.blur();
+  keywordCleared=true; searchComposing=false; keywordSelection=null;
+  cancelKeywordFilter();
+  searchEl.value=""; showKeywordClear();
+  if(appliedKeyword!=="")applyFilter({reuseView:true,queryChange:true});
+  else syncSearchHint();
+});
 /* search-help:start */
 const searchHelpBtn = document.getElementById("searchHelpBtn");
 const searchHelpPop = document.getElementById("searchHelpPop");
@@ -15422,7 +15469,7 @@ document.addEventListener("keydown", e => {
 }, true);
 document.addEventListener("keydown", e => {
   if (statusHideDialog.open || discreetDialog.open || e.target.closest?.("#columnTextDialog,#mark-color-dialog,#optionDeleteDialog")) return;
-  if (e.isComposing || e.keyCode === 229) return;
+  if (e.isComposing || e.keyCode === 229 || (e.target===searchEl && searchComposing)) return;
   if (e.key === "Tab") return;   // Tab 已由 capture 階段 trapFocusKey 處理
   if (e.key !== "Escape") return;
   if(catInkAnchor){e.preventDefault();closeCatInkMenu(true);return;}
@@ -20980,7 +21027,7 @@ for(const type of ['contextmenu','selectstart','mousedown'])table.addEventListen
  if(active&&cell(e.target))halt(e);
 },true);
 window.addEventListener('keydown',e=>{
- if(!active||e.key!=='Escape'||e.isComposing||document.querySelector('dialog[open]'))return;
+ if(!active||e.key!=='Escape'||e.isComposing||(e.target===searchEl&&(searchComposing||e.keyCode===229))||document.querySelector('dialog[open]'))return;
  halt(e);if(!menu.hidden){hideMenu();count.focus({preventScroll:true})}else switchMode(false);
 },true);
 })();
