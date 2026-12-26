@@ -1980,6 +1980,23 @@ mark.need-hit{background:#ffe08a;color:#302600;border-radius:2px;font:inherit;le
 .need-order-handle:active{cursor:grabbing}
 .need-order-handle,.need-order-mini .mini-grip{-webkit-tap-highlight-color:transparent;touch-action:none;}
 .need-order-handle:not(:focus-visible),.need-order-mini .mini-grip:not(:focus-visible){outline:none;box-shadow:none;background:transparent;}
+/* A fully visible stack keeps its dimensions throughout the gesture. */
+.order-original .order-lifted{opacity:0}
+.order-original.order-dragging>.order-shift{outline:1px solid var(--note-frame);outline-offset:2px;border-radius:12px}
+@media(prefers-reduced-motion:no-preference){
+ :is(.f-need3,.dtl-notes).order-original .order-shift{transition:transform .14s ease-out}
+}
+#detailBody .dtl-notes.order-original .dtl-need-head,
+#modalBg .f-need3.order-original .fneed-head{position:relative;top:auto}
+.need-order-float.order-original{
+ display:block;border:0;padding:0;overflow:visible;border-radius:12px;
+ box-shadow:0 8px 20px #162f4f29,0 0 0 2px var(--card),0 0 0 3px var(--line);
+}
+.need-order-float.order-original .nseg-head{margin:0}
+.need-order-float.order-original :is(.needexp-ed,.fneed-ed){
+ position:absolute;left:0;box-sizing:border-box;width:100%;min-height:0;border:1px solid var(--line);background:var(--surface-1);
+}
+.need-order-float.order-original.order-mouse{padding:0}
 /* In the expanded table only, leave a quiet slot and lift the whole section. */
 .nseg-grid .need-order-handle{position:relative;outline:none;box-shadow:none;color:var(--ink-soft);-webkit-tap-highlight-color:transparent;}
 .nseg-grid .need-order-handle::after{content:"";position:absolute;inset:-5px -2px;}
@@ -4575,7 +4592,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.27D";
+const APP_VERSION = "2026.12.27E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -6584,7 +6601,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   if(keyboard)btn.focus({preventScroll:true});
  }
  let drag=null,dialog=null,events=null,blocked=false,cancelMiniLift=null;
- function stop(){
+ function stop(keepPan=false){
   if(!events)return;
   events.abort();events=null;cancelMiniLift=null;
   const active=drag;drag=null;
@@ -6593,8 +6610,9 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    active.btn.classList.remove("order-pressed");
    if(active.btn.hasPointerCapture(active.id))active.btn.releasePointerCapture(active.id);
    if(active.layer){
+    const restore=keepPan===true ? pane.scrollTop : active.scroll;
     active.layer.remove();
-    scope.classList.remove("order-dragging","order-compact","order-mouse");
+    scope.classList.remove("order-dragging","order-compact","order-original","order-mouse");
     for(const el of segments){
      el.classList.remove("order-lifted","order-shift");
      el.style.removeProperty("transform");
@@ -6608,7 +6626,8 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
       ed.style.removeProperty("--order-rows");
       if(active.keyboardWidth)ed.style.removeProperty("--order-ime-line");
      }
-     pane.scrollLeft=active.scrollX;pane.scrollTop=active.scroll;
+     if(pane.scrollLeft!==active.scrollX)pane.scrollLeft=active.scrollX;
+     if(pane.scrollTop!==restore)pane.scrollTop=restore;
      pane.style.overflowAnchor=active.anchor;
     }
    }
@@ -6819,7 +6838,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   releaseNoteEditor(d);
   if(drag!==d)return;
   d.order=sequence();d.box=new Map();
-  d.vertical=!!cardMenu || matchMedia("(max-width:860px)").matches;
+  // Orientation is fixed when the handle is pressed.
   d.desktop=d.mouse && matchMedia("(width>860px)").matches;
   d.reserved=cardMenu?0:parseFloat(getComputedStyle(src.querySelector(".nseg-head")).top)||0;
   if(d.vertical){
@@ -6827,6 +6846,13 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    d.scroll=pane.scrollTop;d.scrollX=pane.scrollLeft;d.anchor=pane.style.overflowAnchor;
    // Keep the surrounding records and the dialog at their original height.
    pane.style.overflowAnchor="none";
+   const panel=rect(pane);
+   d.compact=start.top<panel.top+d.reserved-.5 || start.bottom>panel.top+pane.clientHeight+.5;
+   d.editors=[];
+   if(!d.compact){
+    scope.classList.add("order-original");
+    d.total=start.height;
+   }else{
    scope.style.setProperty("--order-height",start.height+"px");
    scope.classList.add("order-compact");
    // Measure the current compact line heights once per lift, including blank and unsaved fields.
@@ -6841,13 +6867,12 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     if(d.keyboardWidth)el.style.setProperty("--order-ime-line",lineHeights[i]+"px");
    });
    scope.style.setProperty("--order-lines",d.lines);
-   const p=rect(pane),first=rect(scope.firstElementChild),top=p.top+d.reserved+1,bottom=p.top+pane.clientHeight;
+   const first=rect(scope.firstElementChild);
    d.total=rect(scope.lastElementChild).bottom-first.top;
-   const anchor=source.top-(rect(d.btn).top-first.top);
-   const desired=clamp(anchor,top,bottom-d.total);
-   const offset=clamp(desired-first.top,0,start.height-d.total);
+   // Anchor to the original grip, without moving the scroll container.
+   const offset=clamp(source.top-rect(d.btn).top,0,Math.max(0,start.height-d.total));
    scope.style.setProperty("--order-offset",offset+"px");
-   pane.scrollTop+=rect(scope.firstElementChild).top-desired;
+   }
   }
   const r=rect(scope);
   if(d.vertical){
@@ -6859,13 +6884,19 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   }
   const a=d.box.get(d.order[0]),b=d.box.get(d.order[1]),own=d.box.get(d.sg);
   d.gap=d.vertical?b.y-a.y-a.h:b.x-a.x-a.w;
-  // The two remaining sections determine the three possible insertion positions.
-  // Compute their midpoints before any neighbour starts to move.
-  const [first,second]=d.order.filter(key=>key!==d.sg).map(key=>{
-   const box=d.box.get(key);
-   return (d.vertical?box.h:box.w)+d.gap;
-  });
-  d.thresholds=[first/2,first+second/2];
+  if(d.vertical){
+   // Fix the three destinations at lift. The heights of the two OTHER
+   // sections are not the distances between the original grips.
+   const centers=d.order.map(key=>{
+    const grip=rect(handles.get(key));
+    return grip.top+grip.height/2;
+   });
+   d.origin=centers[d.order.indexOf(d.sg)];
+   d.thresholds=[(centers[0]+centers[1])/2,(centers[1]+centers[2])/2];
+  }else{
+   const [first,second]=d.order.filter(key=>key!==d.sg).map(key=>d.box.get(key).w+d.gap);
+   d.thresholds=[first/2,first+second/2];
+  }
   d.grabX=d.x0-r.left-own.x;
   // Read the source before adding the preview to the page.
   const cs=getComputedStyle(src.querySelector(editor));
@@ -6882,8 +6913,14 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   Object.assign(d.ghost.querySelector(editor).style,textStyle);
   if(d.desktop)d.ghost.classList.add("order-mouse");
   if(d.vertical){
-   d.ghost.classList.add("order-compact");
-   d.ghost.style.setProperty("--order-lines",d.lines);
+   if(d.compact){
+    d.ghost.classList.add("order-compact");
+    d.ghost.style.setProperty("--order-lines",d.lines);
+   }else{
+    d.ghost.classList.add("order-original");
+    const body=rect(src.querySelector(editor));
+    Object.assign(d.ghost.querySelector(editor).style,{top:body.top-rect(src).top+"px",height:body.height+"px",padding:cs.padding});
+   }
    if(src.classList.contains("fneed-seg"))d.ghost.classList.add("f-need3");
    d.ghost.style.height=own.h+"px";
   }
@@ -6902,7 +6939,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     }
    }
   }
-  if(d.vertical)maskClippedLinks(d,editor);
+  if(d.compact)maskClippedLinks(d,editor);
   if(d.desktop)scope.classList.add("order-mouse");
   scope.classList.add("order-dragging");
   d.slot.hidden=d.ghost.hidden=true;
@@ -6928,17 +6965,10 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
        d.x>=Math.max(p.left,r.left-12)&&d.x<=Math.min(p.right,r.right+12)&&d.y>=top&&d.y<=bottom;
   if(d.vertical){r.y+=d.inset;r.height=d.total;}
   let scrolled=false;
-  if(scroll&&inside&&d.vertical){
-   const v=edgeVelocity(d.y,top,bottom);
-   // A pinned grip starts in the top edge band. Pulling it down must not scroll up.
-   if(v && v*(d.y-d.y0)>0){
-    const delta=clamp(v,Math.min(0,r.top-top-6),Math.max(0,r.bottom-bottom+6));
-    const before=pane.scrollTop;
-    if(delta)pane.scrollTop=before+delta;
-    scrolled=pane.scrollTop!==before;
-    if(scrolled)d.geometry=null;
-    r.y-=pane.scrollTop-before;
-   }
+  if(scroll&&inside&&d.vertical&&d.compact){
+   const delta=panStack(d,r,top,bottom);
+   scrolled=delta!==0;
+   if(delta){d.geometry=null;r.y-=delta;}
   }
   const valid=inside && (d.vertical || !!bounds || (d.y>=r.top-12 && d.y<=r.bottom+12));
   // On exit, return every section immediately. Keep capture and the compact layout
@@ -6950,11 +6980,11 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     if(!valid)el.style.removeProperty("transform");
    }
   }
-  if(!valid){d.target=-1;return false;}
+  if(!valid){d.pan=null;d.target=-1;return false;}
   const own=d.box.get(d.sg);
   // Test the same clamped leading edge used to draw the held section.
   const leading=d.vertical?clamp(d.y-d.grabY,top+1,bottom-d.titleBottom-1):clamp(d.x-d.grabX,r.left-2,r.right-own.w+2);
-  const position=leading-(d.vertical?r.top:r.left);
+  const position=d.vertical ? d.origin+(verticalIntent(d)?d.y-d.y0+pane.scrollTop-d.scroll:0) : leading-r.left;
   const target=position<d.thresholds[0]?0:position<d.thresholds[1]?1:2;
   if(d.target!==target){
    d.target=target;d.next=move(d.order,d.sg,target);
@@ -6984,9 +7014,50 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   d.layer.style.clipPath="inset("+top+"px 0 "+Math.max(0,innerHeight-bottom)+"px 0)";
   return scrolled;
  }
- function edgeVelocity(y,top,bottom){
-  const edge=Math.min(48,(bottom-top)/3);
-  return .27*(Math.min(0,y-top-edge)+Math.max(0,y-bottom+edge));
+ // Only a deliberate vertical gesture can change a vertical slot. The
+ // original slot is the reference even when a long note has been folded.
+ function verticalIntent(d){
+  const dy=d.y-d.y0;
+  return Math.abs(dy)>=8 && Math.abs(dy)>1.2*Math.abs(d.x-d.x0) ? Math.sign(dy) : 0;
+ }
+ function panDirection(d,top,bottom){
+  const band=Math.min(48,(bottom-top)/3);
+  const depth=(Math.max(0,d.y-bottom+band)-Math.max(0,top+band-d.y))/band;
+  return verticalIntent(d)*depth>0 && d.panIntent*depth>0 ? depth : 0;
+ }
+ function panStack(d,r,top,bottom){
+  const v=panDirection(d,top,bottom);
+  const hidden=v>0 ? r.bottom-bottom : top-r.top;
+  if(!v || hidden<.5){d.pan=null;return 0;}
+  const now=performance.now();
+  if(!d.pan || v*d.pan.sign<=0)d.pan={sign:Math.sign(v),time:now-16,age:0,rest:0};
+  const a=d.pan,dt=clamp(now-a.time,0,32);
+  a.time=now;a.age=Math.min(100,a.age+dt);
+  const target=a.rest+v*dt*.30*(a.age/100);
+  const step=Math.sign(v)*Math.min(Math.trunc(Math.abs(target)),Math.ceil(hidden));
+  if(!step){a.rest=target;return null;}
+  const before=pane.scrollTop;
+  pane.scrollTop=before+step;
+  const delta=pane.scrollTop-before;
+  if(!delta){d.pan=null;return 0;}
+  a.rest=target-delta;
+  return delta;
+ }
+ // Do not align the restored section to the pointer. Expose only the
+ // missing part of the heading and first line, respecting pinned rows.
+ function revealDrop(d){
+  const edge=rect(pane),top=edge.top+d.reserved,bottom=edge.top+pane.clientHeight;
+  const row=section.get(d.sg),editor=row.querySelector(".needexp-ed,.fneed-ed");
+  const css=getComputedStyle(editor),y=rect(row).top;
+  const lineStart=rect(editor).top+editor.clientTop+parseFloat(css.paddingTop);
+  const lineEnd=lineStart+parseFloat(css.lineHeight);
+  const handle=rect(d.btn);
+  const header=rect(row.querySelector(".nseg-head,.dtl-need-head"));
+  if(handle.top>=top-.5 && handle.bottom<=bottom+.5 &&
+     lineStart>=Math.max(top,header.bottom)-.5 && lineEnd<=bottom+.5)return;
+  const room=bottom-top;
+  if(y<top || lineEnd-y>room)pane.scrollTop+=Math.floor(y-top);
+  else if(lineEnd>bottom)pane.scrollTop+=Math.ceil(lineEnd-bottom);
  }
  function redraw(){
   if(!drag?.layer)return;
@@ -7015,7 +7086,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    blocked=!!cardMenu && btn.getAttribute("aria-expanded")==="true";
    begin(btn);
    if(cardMenu||matchMedia("(max-width:860px)").matches)btn.classList.add("order-pressed");
-   drag={id:e.pointerId,btn,sg,x0:e.clientX,y0:e.clientY,frame:0,touch:e.pointerType==="touch",mouse:e.pointerType==="mouse"};
+   drag={id:e.pointerId,btn,sg,x0:e.clientX,y0:e.clientY,frame:0,vertical:!!cardMenu || matchMedia("(max-width:860px)").matches,touch:e.pointerType==="touch",mouse:e.pointerType==="mouse"};
    btn.setPointerCapture(e.pointerId);
    pane.addEventListener("scroll",()=>{if(drag)drag.geometry=null;schedule();},{passive:true,signal:events.signal});
    btn.addEventListener("touchmove",ev=>{
@@ -7025,34 +7096,32 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   };
   btn.onpointermove=e=>{
    if(drag?.id!==e.pointerId)return;
+   const prev=drag.y;
    drag.x=e.clientX;drag.y=e.clientY;
    if(!drag.layer){
     if(Math.hypot(drag.x0-drag.x,drag.y0-drag.y)<5)return;
+    blocked=true;
+    if(drag.vertical&&!verticalIntent(drag))return;
     liftSection(drag);
+    if(!drag)return;
    }
    e.preventDefault();
-   if(drag?.desktop){
-    draw(drag,false);
-    if(drag?.vertical && drag.geometry && edgeVelocity(drag.y,drag.geometry.top,drag.geometry.bottom))schedule();
-   }else schedule();
+   if(drag.vertical){
+    if(Math.abs(drag.y-prev)>.5)drag.panIntent=Math.sign(drag.y-prev);
+    if(!verticalIntent(drag))drag.pan=null;
+    schedule();
+   }else if(drag.desktop)draw(drag,false);
+   else schedule();
   };
   btn.onpointerup=e=>{
    if(drag?.id!==e.pointerId)return;
-   const d=drag;blocked=blocked||!!d.layer;
+   const d=drag;blocked=blocked||!!d.layer||d.vertical&&Math.hypot(e.clientX-d.x0,e.clientY-d.y0)>=5;
    if(d.layer){d.geometry=null;d.x=e.clientX;d.y=e.clientY;draw(d,false);if(drag!==d)return;}
-   stop();
-   if(d.layer&&d.target>=0){
+   const changed=d.layer&&d.target>=0&&d.next.join()!==d.order.join();
+   stop(changed);
+   if(changed){
     apply(d.next,btn,false);
-    // Restore the full notes before positioning the moved section. No scroll on cancel.
-    if(d.vertical && scope.isConnected && sequence().join()!==d.order.join()){
-     const p=rect(pane),top=p.top+d.reserved+6;
-     const row=section.get(sg),y=rect(row).top,editor=row.querySelector(".needexp-ed,.fneed-ed");
-     const css=getComputedStyle(editor);
-     const firstLine=editor.clientTop+parseFloat(css.paddingTop)+parseFloat(css.lineHeight);
-     const room=Math.max(92,rect(editor).top-y+Math.max(52,Math.ceil(firstLine+8)));
-     const dest=clamp(d.y-d.grabY,top,p.top+pane.clientHeight-room);
-     pane.scrollTop+=y-dest;pane.scrollLeft=d.scrollX;
-    }
+    if(d.compact && scope.isConnected && sequence().join()===d.next.join())revealDrop(d);
    }
   };
   btn.onpointercancel=btn.onlostpointercapture=e=>{if(drag?.id===e.pointerId){blocked=true;stop();}};
