@@ -4445,7 +4445,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.26E";
+const APP_VERSION = "2026.12.27A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -17861,10 +17861,9 @@ window.visibilitySync=(()=>{
   }
 
   // ---- Drive REST helpers ----
-  function tfetch(url, opts, ms){
+  function tfetch(url, opts, ms, parent=syncAbort){
     ms = ms || FETCH_MS;
     const ac = new AbortController();
-    const parent = syncAbort;
     if (parent){
       if (parent.signal.aborted) ac.abort();
       else parent.signal.addEventListener("abort", function(){ ac.abort(); }, { once: true });
@@ -18162,6 +18161,28 @@ window.visibilitySync=(()=>{
       return true;
     }catch(_){resetSyncCheck();return false;}
   }
+  // A clean reopen may avoid rewriting its own verified checkpoint. Keep
+  // this witness local to one run, never persisted or shared across accounts.
+  function openingWitness(prior){
+    if(!syncConnected || !syncEmail || !navigator.onLine || !storageOK || !window._bootState ||
+       dataState!==window._bootState || dirty || visibilityDirty || checkHasError() || displayErrorText ||
+       window._pendingMerge || needsDataPaint || pendingLocalBackup || autoApplyBusy || applyingDataState ||
+       autoApplyEditing() || document.querySelector('.tcell[aria-invalid="true"]') ||
+       localStorage.getItem("customer_app_repair_v6")!==null)return null;
+    const auth=loadAuth();
+    if(!auth.connected || auth.email!==syncEmail)return null;
+    const raw=localStorage.getItem(DATA_V6_KEY);
+    if(!raw || (prior && (prior.raw!==raw || prior.state!==dataState || prior.view!==savedDataView ||
+       prior.prefs!==savedPreferenceView || prior.viewState!==savedViewState ||
+       prior.email!==syncEmail || prior.session!==checkSession)))return null;
+    const live=dataView(),viewKey=JSON.stringify(live);
+    if((prior && prior.viewKey!==viewKey) || viewKey!==JSON.stringify(savedDataView) ||
+       JSON.stringify({cats:live.cats,settings:live.settings})!==JSON.stringify(savedPreferenceView) ||
+       raw!==JSON.stringify(dataState) || raw!==JSON.stringify(savedViewState) ||
+       raw!==localStorage.getItem(DATA_V6_KEY))return null;
+    return {raw,viewKey,email:syncEmail,session:checkSession,state:dataState,view:savedDataView,
+      prefs:savedPreferenceView,viewState:savedViewState};
+  }
   function beginSyncDisplay(){
     // Called only after the original early returns. Once real work appears this run cannot become quiet again.
     quietCheck=checkContentMatches();
@@ -18184,6 +18205,7 @@ window.visibilitySync=(()=>{
     return cls;
   }
   function syncDisplayStatus(text,kind){
+    if(snapshotError && kind!=="warn" && !syncError && !window._saveError && !window._storageCorrupt && !window._autoApplyError)text=dailyWarning;
     if(kind==="warn"||snapshotError){displayErrorText=text;resetSyncCheck();}
     else if((kind==="ok"||kind==="pending")&&!checkHasError())displayErrorText=null;
     const displayKind=syncDisplayKind(kind);
@@ -18320,7 +18342,7 @@ window.visibilitySync=(()=>{
       return;
     }
     bootSyncPending = false;
-    syncNow().then(function(){ if (syncConnected && !needReauth) startPolling(); });
+    syncNow(false,false,true).then(function(){ if (syncConnected && !needReauth) startPolling(); });
   }
   function waitSyncIdle(ms){
     const deadline = Date.now() + (ms || 45000);
@@ -18332,8 +18354,88 @@ window.visibilitySync=(()=>{
       })();
     });
   }
+  // Daily snapshots use the verified immutable result, not live editor data.
+  // A separate signal, token and retry timer keep this work out of syncNow.
+  const dailyWarning="資料已同步，每日備份未完成，稍後重試";
+  let dailyJob=null,dailyVerified="",dailyRetry=0,dailyWait=5000;
+  function localDay(){
+    const d=new Date();
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  }
+  function resetDaily(){
+    clearTimeout(dailyRetry);dailyRetry=0;dailyWait=5000;
+    if(dailyJob){dailyJob.abort.abort();clearTimeout(dailyJob.start);dailyJob=null;}
+    dailyVerified="";snapshotError=false;
+    if(displayErrorText===dailyWarning)displayErrorText=null;
+  }
+  function scheduleDaily(state){
+    const day=localDay();
+    if(dailyVerified===day || dailyJob || !syncConnected || !syncEmail)return;
+    clearTimeout(dailyRetry);dailyRetry=0;
+    const job=dailyJob={abort:new AbortController(),email:syncEmail,generation:linkGeneration,source:drive};
+    const current=()=>dailyJob===job && job.generation===linkGeneration && syncConnected &&
+      job.email===syncEmail && drive===job.source && !linking;
+    const valid=()=>{
+      const auth=loadAuth();
+      if(!current() || !auth.connected || auth.email!==job.email || job.abort.signal.aborted ||
+         window._storageCorrupt || !navigator.onLine || needReauth)
+        throw new DOMException("備份已中止","AbortError");
+    };
+    job.start=setTimeout(async()=>{
+      if(!current())return;
+      const watchdog=setTimeout(()=>job.abort.abort(),SYNC_WATCHDOG_MS);
+      try{
+        // Only syncNow renews credentials. An expired grant is retried through
+        // the normal identity check, never through a second concurrent popup.
+        const transport=CustomerDrive.create(async(url,opts)=>{
+          valid();
+          const token=accessToken;
+          if(!token || Date.now()>=tokenExpiry)throw new Error("授權已過期");
+          const headers={...opts?.headers,Authorization:"Bearer "+token};
+          const response=await tfetch(url,{...opts,headers},FETCH_MS,job.abort);
+          valid();
+          if(response.status===401 && token===accessToken){accessToken=null;clearGToken();}
+          return response;
+        },DataCore,()=>DataCore.newId());
+        valid();
+        await transport.daily(state,day);
+        valid();
+        dailyVerified=day;dailyWait=5000;
+        if(snapshotError){
+          snapshotError=false;
+          if(displayErrorText===dailyWarning)displayErrorText=null;
+          // Failure invalidated the completion proof. Only a fresh foreground
+          // check can restore it, never the outcome of a snapshot alone.
+          if(!inFlight && !syncError && !needReauth && !window._saveError){
+            setStatus("等待核對同步結果","pending");scheduleDailyCheck(0);
+          }
+        }
+      }catch(e){
+        if(!current())return;
+        snapshotError=true;resetSyncCheck();
+        if(!syncError&&!needReauth&&!window._saveError&&!window._storageCorrupt&&!window._autoApplyError){
+          setStatus(dailyWarning,"warn");
+        }
+        scheduleDailyCheck(dailyWait);dailyWait=Math.min(60000,dailyWait*2);
+      }finally{
+        clearTimeout(watchdog);
+        if(dailyJob===job){
+          dailyJob=null;
+          if(dailyVerified===day && day!==localDay())scheduleDailyCheck(0);
+        }
+      }
+    },60);
+  }
+  function scheduleDailyCheck(ms){
+    clearTimeout(dailyRetry);
+    dailyRetry=setTimeout(()=>{
+      dailyRetry=0;
+      if(syncConnected && navigator.onLine && !needReauth && !inFlight && !linking)syncNow();
+    },ms);
+  }
+
   // ---- core two-way sync ----
-  async function syncNow(force,manual=false){
+  async function syncNow(force,manual=false,boot=false){
     if(!syncConnected)return {ok:false,reason:"not_connected"};
     if (onlyStatusWriteFailed && !window._storageCorrupt && !inFlight && navigator.onLine && !window.isTableBusy() && !detailBg.classList.contains("open")) verifyAbandonedStatus();
     if(window._storageCorrupt||window._saveError){setStatus("本機資料尚未安全保存，請先備份處理","warn");syncError=true;return {ok:false,reason:"local_storage"};}
@@ -18366,7 +18468,8 @@ window.visibilitySync=(()=>{
       // storage and sync session still match it. Check again across the Drive read.
       const localCheckpointCurrent=()=>quietCheck && storageOK && !applyingDataState &&
         !needsDataPaint && !pendingLocalBackup && !autoApplyBusy && checkContentMatches();
-      if(!localCheckpointCurrent() && !storeCurrentState())throw new Error("本機儲存失敗");
+      const opening=boot && !syncHasSucceeded ? openingWitness() : null;
+      if(!opening && !localCheckpointCurrent() && !storeCurrentState())throw new Error("本機儲存失敗");
 
       let repair=null;
       try{const p=JSON.parse(localStorage.getItem("customer_app_repair_v6")||"null");if(p&&p.email===syncEmail&&DataCore.equal(p.epoch,dataState.epoch))repair=p;}catch(e){}
@@ -18376,12 +18479,17 @@ window.visibilitySync=(()=>{
         guard();
         if(quietCheck)showSyncWork();
       });guard();
-      const acknowledged=localCheckpointCurrent();
+      // Validate a single immutable source on every cold start. Retain one
+      // real merge for legacy source clocks and require conflict-free output.
+      const identical=opening && !repair && pulled.loaded.length===1 &&
+        JSON.stringify(pulled.state)===opening.raw && openingWitness(opening) &&
+        JSON.stringify(DataCore.autoLatest(DataCore.merge(dataState,pulled.state)))===opening.raw &&
+        localStorage.getItem(DATA_V6_KEY)===opening.raw;
+      const acknowledged=identical || localCheckpointCurrent();
       if(!acknowledged && !storeCurrentState())throw new Error("本機儲存失敗");
-      // Only an already acknowledged, byte-identical single immutable checkpoint
-      // can skip merging it with itself. All edits and recovery still take the full path.
-      const unchanged=acknowledged && !repair && pulled.loaded.length===1 &&
-        JSON.stringify(pulled.state)===JSON.stringify(dataState);
+      // All mismatches still follow the adoption and recovery path.
+      const unchanged=identical || (acknowledged && !repair && pulled.loaded.length===1 &&
+        JSON.stringify(pulled.state)===JSON.stringify(dataState));
       let merged=unchanged?pulled.state:pulled.state?DataCore.merge(dataState,pulled.state):DataCore.clone(dataState);
       const sameLocal=unchanged||DataCore.equal(DataCore.autoLatest(merged),dataState);if(!sameLocal)showSyncWork();/* completion-check:end */
       // Matching settled data needs no adoption. Real changes and recovery still
@@ -18427,19 +18535,26 @@ window.visibilitySync=(()=>{
       guard();
       const visibilityRaw=await window.visibilitySync.exchange(drive,pulled.visibilityFiles,guard);
       guard();
-      snapshotError=false;
-      try{
-        const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-        await drive.daily(merged,day);
-      }catch(e){snapshotError=true;}
-      guard();
       complete=true;syncError=false;syncHasSucceeded=true;needReauth=false;resetSyncSuccess();
       visibilityDirty=!window.visibilitySync.current(visibilityRaw);
-      const stillCurrent=reuse && localCheckpointCurrent();
-      dirty=dirty||(!stillCurrent&&!DataCore.equal(DataCore.autoLatest(DataCore.merge(dataState,merged)),merged));
-      setStatus(dirty||visibilityDirty?"仍有變更等待同步":snapshotError?"資料已同步，每日備份未完成，稍後重試":"已同步",dirty||visibilityDirty||snapshotError?"pending":"ok");
-      localStorage.setItem("customer_app_lastsync_v1",String(Date.now()));window.renderLastSync();/* completion-check:start */if(!stillCurrent)confirmSyncCheck(merged,syncCheckEmail,syncCheckSession);/* completion-check:end */
-      if(dirty||snapshotError)scheduleSyncRetry();
+      const reopened=reuse && identical;
+      const stillCurrent=reuse && !reopened && localCheckpointCurrent();
+      // Recheck after exchanging visibility settings. A new tab write, editor,
+      // repair or change to any capture input invalidates the opening witness.
+      if(reopened){
+        if(!openingWitness(opening))dirty=true;
+      }
+      else if(!stillCurrent && !dirty)dirty=!DataCore.equal(DataCore.autoLatest(DataCore.merge(dataState,merged)),merged);
+      setStatus(dirty||visibilityDirty?"仍有變更等待同步":snapshotError?dailyWarning:"已同步",dirty||visibilityDirty||snapshotError?"pending":"ok");
+      localStorage.setItem("customer_app_lastsync_v1",String(Date.now()));window.renderLastSync();/* completion-check:start */if(!stillCurrent){
+        confirmSyncCheck(merged,syncCheckEmail,syncCheckSession);
+        if(reopened && completedCheckState && !dirty && !visibilityDirty){
+          completedCheckProof={...opening,checkState:completedCheckState,
+            stateKey:JSON.stringify([dataState,savedDataView,savedPreferenceView,savedViewState])};
+        }
+      }/* completion-check:end */
+      scheduleDaily(merged);
+      if(dirty)scheduleSyncRetry();
       else if(visibilityDirty)window.scheduleVisibilitySync();
     }catch(e){
       if(thisRun!==syncGen)return {ok:false,reason:"cancelled"};
@@ -18467,6 +18582,7 @@ window.visibilitySync=(()=>{
     if(linking||inFlight)return;
     const generation=linkGeneration;
     linking=true;
+    resetDaily();
     resetFileAccess();
     try {
       setStatus("連結中…", "busy");
@@ -18488,6 +18604,7 @@ window.visibilitySync=(()=>{
   }
   // Unlinking stops this browser's sync. Leave the account grant and Drive files alone.
   function stopLocalLink(persist){
+    resetDaily();
     ++linkGeneration;
     ++syncGen;
     linking=false;
