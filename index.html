@@ -4445,7 +4445,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.26D";
+const APP_VERSION = "2026.12.26E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -20229,9 +20229,24 @@ function preventScroll(e){
  if(e.touches.length!==1){stop();return}
  if(press.started && e.cancelable)e.preventDefault();
 }
+// Touch browsers may restore the previous page highlight after the tap.
+// Scope the guard to table text; leave editor selections and the clipboard alone.
+function clearTableTextSelection(){
+ if(!active)return;
+ const sel=window.getSelection();
+ if(!sel?.rangeCount)return;
+ const inEditor=node=>(node?.nodeType===Node.TEXT_NODE?node.parentElement:node)
+   ?.closest?.('input,textarea,[contenteditable=true],.needexp');
+ if(inEditor(sel.anchorNode)||inEditor(sel.focusNode))return;
+ if(sel.getRangeAt(0).intersectsNode(table))sel.removeAllRanges();
+}
 function switchMode(on){
  stop();hideMenu();endMouseFrame();anchor=lastSingle=null;
  if(!on){
+   if(active){
+     document.removeEventListener('selectionchange',clearTableTextSelection);
+     clearTableTextSelection();
+   }
    for(const td of chosen)td.classList.remove('bulk-cell');
    chosen.clear();
    table.removeEventListener('touchmove',preventScroll,true);
@@ -20244,6 +20259,10 @@ function switchMode(on){
    table.addEventListener('touchend',endTouch,{passive:false,capture:true});
  }
  active=on;table.classList.toggle('bulk-on',on);table.classList.toggle('bulk-touch-selecting',on);
+ if(on){
+   clearTableTextSelection();
+   document.addEventListener('selectionchange',clearTableTextSelection);
+ }
  toggle.setAttribute('aria-pressed',String(on));
  toggle.setAttribute('aria-label',on?'結束多選':'多選');
  controls();
