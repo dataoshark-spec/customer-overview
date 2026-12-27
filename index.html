@@ -589,6 +589,7 @@
     background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer;
     white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;line-height:1;
     transition:background .15s ease,color .15s ease,border-color .15s ease;}
+  .tabs-row .tab{transition:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
   .tab:hover{border-color:var(--border-2);}
   .tab.active{background:var(--ink);color:#fff;border-color:var(--ink);}
 
@@ -4597,7 +4598,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.27H";
+const APP_VERSION = "2026.12.27I";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5026,7 +5027,7 @@ function updateActiveCategoryTab(){
   for(const tab of categoryStrip.parentElement.querySelectorAll(".tab")){
     const selected=tab.dataset.cat===currentCat;
     tab.classList.toggle("active",selected);
-    tab.setAttribute("aria-pressed",String(selected));
+    if(tab.getAttribute("aria-pressed")!==String(selected))tab.setAttribute("aria-pressed",String(selected));
   }
 }
 function renderTabs(){
@@ -5769,9 +5770,9 @@ function reconcileVisibleRows(host,rows,list,html,parked=null){
   for(const row of rows)if(!remaining.has(row.dataset.id)){
     row.remove();
     if(parked){
-      row.classList.remove("table-row-hover");
-      row.removeAttribute("data-row-ready");
-      row.removeAttribute("data-switch-layout");
+      if(row.classList.contains("table-row-hover"))row.classList.remove("table-row-hover");
+      if(row.hasAttribute("data-row-ready"))row.removeAttribute("data-row-ready");
+      if(row.hasAttribute("data-switch-layout"))row.removeAttribute("data-switch-layout");
       if(!row.querySelector('[data-discreet-revealed],.bulk-cell,.bulk-contact') &&
          !row.hasAttribute("data-discreet-revealed"))parked.set(row.dataset.id,row);
     }
@@ -5801,14 +5802,19 @@ function reconcileVisibleRows(host,rows,list,html,parked=null){
   flush();
   while(before){const next=before.nextElementSibling;before.remove();before=next;}
 }
+function emptyTableRow(fields){return `<tr><td colspan="${fields.length+(editMode ? 1 : 0)}" class="tempty">${items.length ? "找不到符合的需求" : "還沒有需求，點「＋ 新增客戶」開始建立。"}</td></tr>`;}
 function updateVisibleTable(list,fields,head,cols,adding,shortcut){
   const edited=adding && tableMarkupCache.added();
-  if(!list.length || !renderedModeSignature || openNeedId || tselMode || (!edited && !tableMarkupCache.intact()))return false;
+  if((!list.length && !shortcut) || !renderedModeSignature || openNeedId || tselMode || (!edited && !tableMarkupCache.intact()))return false;
   const scroll=tableWrap.querySelector(".tbody-wrap"), body=scroll?.querySelector("tbody");
   if(!body || scroll.querySelector('tr.needexp,[data-quick-edit],[contenteditable=true]'))return false;
   const header=scroll.querySelector("thead tr");
   const oldFields=Array.from(header.querySelectorAll("th[data-field]"),th=>th.dataset.field);
-  const rows=Array.from(body.rows), prior=recordsForRows(rows);
+  // A shortcut with no matches keeps the verified header and the detached row pool.
+  // Only the normal empty placeholder may stand in for an empty prior list.
+  const table=body.closest("table"),empty=shortcut && table.classList.contains("empty-rows");
+  if(empty && (body.rows.length!==1 || body.rows[0].hasAttribute("data-id") || !body.rows[0].querySelector("td.tempty")))return false;
+  const rows=empty ? [] : Array.from(body.rows), prior=recordsForRows(rows);
   // A second Add may follow a name edit. Recheck the original render inputs
   // and replace that entire row from committed data, never a live editor.
   const replaceRow=edited && edited.cell.closest("tr");
@@ -5817,7 +5823,7 @@ function updateVisibleTable(list,fields,head,cols,adding,shortcut){
     if(index<0 || prior[index]?.id!==edited.original.id || edited.cell.hasAttribute("aria-invalid"))return false;
     prior[index]=edited.original;
   }
-  if(!rows.length || prior.some(d=>!d) || renderedModeSignature!==tableModeSignature(prior,oldFields))return false;
+  if((!empty && !rows.length) || prior.some(d=>!d) || renderedModeSignature!==tableModeSignature(prior,oldFields))return false;
   const sameColumns=fields.join()===oldFields.join();
   if(body.closest("table").classList.contains("ro")===editMode){
     if(!adding || edited || !sameColumns || !editMode || !changeTableControls(prior,fields,renderedModeSignature,true))return false;
@@ -5826,8 +5832,14 @@ function updateVisibleTable(list,fields,head,cols,adding,shortcut){
   tableMarkupCache.remember(null);
   if(sameColumns){
     if(replaceRow)replaceRow.remove();
+    if(empty)body.replaceChildren();
+    if(empty || !list.length){
+      table.classList.toggle("empty-rows",!list.length);
+      syncRowColumns();
+    }
     reconcileVisibleRows(body,rows,list,d=>trowHTML(d,fields),shortcut && !edited ?
       shortcutRows(body,JSON.stringify([editMode,cols,head,[...historyHighlightIds]])+tableModeSignature(items,fields)):null);
+    if(!list.length)body.innerHTML=emptyTableRow(fields);
     if(editMode)for(const btn of body.querySelectorAll('button[data-act="del"]'))
       btn.addEventListener("touchmove",preventHeldDeleteScroll,{passive:false});
   }else{
@@ -5918,7 +5930,7 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
     return;
   }
   const rows = list.length ? list.map(d=>trowHTML(d,fields)).join("")
-    : `<tr><td colspan="${fields.length+(editMode ? 1 : 0)}" class="tempty">${items.length ? "找不到符合的需求" : "還沒有需求，點「＋ 新增客戶」開始建立。"}</td></tr>`;
+    : emptyTableRow(fields);
   const oldScroll = tableWrap.querySelector(".tbody-wrap");
   const sTop = oldScroll ? oldScroll.scrollTop : 0, sLeft = oldScroll ? oldScroll.scrollLeft : 0;
   const mw = colSumMinWidth(fields);
@@ -12726,11 +12738,16 @@ function applyFilter(options){
     const cardKey=cardSignature(list);
     const subset=options?.queryChange && !selectMode && !window._saveError && !window._pendingMerge &&
       !cardMarkupCache.matches(cardKey);
-    if((options?.visibilityChange || subset) && cardKey!==null && list.length && cardMarkupCache.intact()){
-      const rows=Array.from(cardsEl.children),prior=recordsForRows(rows);
-      if(rows.length && prior.every(Boolean) && cardMarkupCache.matches(cardSignature(prior))){
+    const emptyCardList=()=>`<p class="empty">${items.length ? "找不到符合的需求" : "還沒有需求，點「＋ 新增客戶」開始建立。"}</p>`;
+    const switching=options?.shortcut && subset;
+    if((options?.visibilityChange || subset) && cardKey!==null && (list.length || switching) && cardMarkupCache.intact()){
+      const empty=switching && cardsEl.childElementCount===1 && cardsEl.firstElementChild.matches("p.empty");
+      const rows=empty ? [] : Array.from(cardsEl.children),prior=recordsForRows(rows);
+      if((rows.length || empty) && prior.every(Boolean) && cardMarkupCache.matches(cardSignature(prior))){
         clearDensityEdge?.();
+        if(empty)cardsEl.replaceChildren();
         reconcileVisibleRows(cardsEl,rows,list,cardHTML,options?.shortcut ? shortcutRows(cardsEl,cardSignature(items)) : null);
+        if(!list.length)cardsEl.innerHTML=emptyCardList();
         cardMarkupCache.remember(cardKey);
         syncTableMode();
         return;
@@ -12739,7 +12756,7 @@ function applyFilter(options){
     if (!reuseView || cardKey===null || !cardMarkupCache.matches(cardKey)){
       const markup = list.length
         ? list.map(cardHTML).join("")
-        : `<p class="empty">${items.length ? "找不到符合的需求" : "還沒有需求，點「＋ 新增客戶」開始建立。"}</p>`;
+        : emptyCardList();
       clearDensityEdge?.();
       cardsEl.innerHTML=markup;cardMarkupCache.remember(cardKey);
     }
