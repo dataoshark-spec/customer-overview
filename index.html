@@ -4592,7 +4592,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.27E";
+const APP_VERSION = "2026.12.27F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -17871,7 +17871,9 @@ async function runAutoLatest(){
   if(window._storageCorrupt)return false;
   // Defer the full merge before it can block a hold or range drag. Recheck
   // current state on retry, including a press released without a selection.
-  if(cancelCatDrag || pendingCellPress() || tableWrap.classList.contains("bulk-on")){
+  // A held note cannot adopt new data. Leave the original checkpoint queued
+  // instead of merging it twice on every retry before the busy check.
+  if(needOrderBusy || cancelCatDrag || pendingCellPress() || tableWrap.classList.contains("bulk-on")){
     scheduleAutoLatest();return false;
   }
   const candidate=window._pendingMerge?DataCore.merge(dataState,window._pendingMerge):dataState;
@@ -18974,7 +18976,7 @@ window.visibilitySync=(()=>{
   }
 
   // ---- core two-way sync ----
-  async function syncNow(force,manual=false,boot=false){
+  async function syncNow(force,manual=false,boot=false,periodic=false){
     if(!syncConnected)return {ok:false,reason:"not_connected"};
     if (onlyStatusWriteFailed && !window._storageCorrupt && !inFlight && navigator.onLine && !window.isTableBusy() && !detailBg.classList.contains("open")) verifyAbandonedStatus();
     if(window._storageCorrupt||window._saveError){setStatus(window._storageCorrupt&&identityProblem?"本機識別碼異常，已暫停同步":"本機資料尚未安全保存，請先備份處理","warn");syncError=true;return {ok:false,reason:"local_storage"};}
@@ -18986,7 +18988,16 @@ window.visibilitySync=(()=>{
     // A background read would serialize the full checkpoint while the user
     // drags. Skip that poll; a committed reorder schedules its own upload.
     const ordering=catBg.classList.contains('open');
-    if(ordering && !dirty && !visibilityDirty && !manual && !force && !window._pendingMerge &&
+    // Only skip a clean periodic check while moving notes. The normal poll remains
+    // active, and pending edits, recovery and explicit sync retain their retry path.
+    // The regular interval will run again. Do not convert a checked, idle
+    // card into a two-second retry loop. A busy manual retry is not a poll.
+    const idleNotePanel=periodic && (detailBg.classList.contains("open") || modalBg.classList.contains("open")) &&
+       !pendingLocalBackup && !autoApplyBusy && !applyingDataState && completedCheckProof?.state===dataState &&
+       completedCheckProof?.session===checkSession;
+    const verifiedNoteHold=(needOrderBusy || idleNotePanel) && completedCheckState && completedCheckEmail===syncEmail &&
+       !awaitingCheck && !displayErrorText && !needsDataPaint && !boot;
+    if((ordering || verifiedNoteHold) && !dirty && !visibilityDirty && !manual && !force && !window._pendingMerge &&
        syncHasSucceeded && !checkHasError())return {ok:false,reason:"editing"};
     if(window.isTableBusy()||detailBg.classList.contains("open")){clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(),2000);return {ok:false,reason:"editing"};}
     if(manual){startManualLamp();setLed("busy");}
@@ -19014,10 +19025,20 @@ window.visibilitySync=(()=>{
       try{const p=JSON.parse(localStorage.getItem("customer_app_repair_v6")||"null");if(p&&p.email===syncEmail&&DataCore.equal(p.epoch,dataState.epoch))repair=p;}catch(e){}
       if(repair){await drive.checkPendingRepair(repair.files);guard();}
       // A metadata check can stay green. An uncached file needs a real read.
+      let fetchedState=false;
       const pulled=await drive.pull(repair?repair.files.map(f=>f.id):[],()=>{
-        guard();
+        guard();fetchedState=true;
         if(quietCheck)showSyncWork();
       });guard();
+      // An earlier upload check can return after another note drag has begun.
+      // Retry the known, immutable source from a fresh listing. Never bypass
+      // newly fetched data, recovery, an explicit check or a multi-file merge.
+      if(needOrderBusy && dirty && syncHasSucceeded && !fetchedState && pulled.loaded.length===1 &&
+         !repair && !boot && !manual && !force && !visibilityDirty && !window._pendingMerge &&
+         !needsDataPaint && !pendingLocalBackup && !checkHasError() && !displayErrorText){
+        clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(),2000);
+        return {ok:false,reason:"editing"};
+      }
       // Validate a single immutable source on every cold start. Retain one
       // real merge for legacy source clocks and require conflict-free output.
       const identical=opening && !repair && pulled.loaded.length===1 &&
@@ -19129,7 +19150,7 @@ window.visibilitySync=(()=>{
 
 
   function startPolling(){
-    stopPolling();pollTimer=setInterval(()=>{if(syncConnected&&!document.hidden&&!inFlight&&!needReauth)syncNow();},POLL_MS);
+    stopPolling();pollTimer=setInterval(()=>{if(syncConnected&&!document.hidden&&!inFlight&&!needReauth)syncNow(false,false,false,true);},POLL_MS);
   }
 
   function stopPolling(){ if (pollTimer){ clearInterval(pollTimer); pollTimer = null; } }
@@ -20810,8 +20831,15 @@ function layout(){
  }
   if(openNeedId)syncNeedPin();
 }
+function notePreviewStyle(m){
+ // During a preview only the sibling transform moves. Recheck geometry
+ // for real edits, class changes, resizing and any reorder on drop.
+ if(m.attributeName!=="style" || !m.target.matches(".nseg-grid.order-dragging > .nseg.order-shift[data-need-font-seg]"))return false;
+ const withoutTransform=s=>(s||"").replace(/(^|;)\s*transform\s*:[^;]*;?/,"$1").trim();
+ return withoutTransform(m.oldValue)===withoutTransform(m.target.getAttribute("style"));
+}
 const observe=new MutationObserver(changes=>{
- if(changes.every(change=>gutter.contains(change.target) || rowHoverOnly(change) || bulkClassesOnly(change) ||
+ if(changes.every(change=>gutter.contains(change.target) || rowHoverOnly(change) || bulkClassesOnly(change) || notePreviewStyle(change) ||
     (change.type==="attributes" && change.attributeName==="class" && change.target.tagName==="TD" &&
      table.classList.contains("bulk-on"))))return;
  if(changes.some(m=>m.type==='childList'&&(m.target===rowBody||!rowBody?.isConnected))){if(rowBody)resize.unobserve(rowBody);rowBody=null;}
