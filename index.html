@@ -2899,6 +2899,11 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 #fieldOrder[open]{display:flex;flex-direction:column;overscroll-behavior-x:contain}
 #fieldOrder,#fieldOrderList{touch-action:pan-y pinch-zoom}
 #fieldOrder::backdrop{background:#16222a59}
+#orderStage{display:contents}
+#orderStage:has(>#fieldOrder[open]:not(:modal)){
+  display:block;position:fixed;inset:0;z-index:2147483646;background:#16222a59;
+  overflow:hidden;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;
+}
 #fieldOrder header,#fieldOrder footer{padding:10px 14px;display:flex;gap:8px;align-items:center;flex:none}
 #fieldOrder header{justify-content:space-between;border-bottom:1px solid var(--line);font-size:1.02rem;font-weight:700}
 #fieldOrder footer{border-top:1px solid var(--line)}
@@ -4592,7 +4597,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.27G";
+const APP_VERSION = "2026.12.27H";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -12335,7 +12340,41 @@ orderDialog.id="fieldOrder";
 orderDialog.setAttribute("aria-labelledby","fieldOrderTitle");
 orderDialog.innerHTML='<header><div id="fieldOrderTitle" data-order-title></div><button type="button" data-order-close aria-label="關閉排序">×</button></header>'+
  '<div class="choices-frame"><div id="fieldOrderList"></div></div><div role="alert"></div><footer><button type="button" data-order-cancel>取消</button><button type="button" data-order-done>完成</button></footer>';
-document.body.append(orderDialog);
+// This nested picker already has an outer editor. Avoid invalidating the
+// whole customer grid's inert state if the UA supports native close requests
+// for non-modal dialogs. Keep the native modal for older/stacked dialogs.
+const orderStage=document.createElement("div");
+orderStage.id="orderStage";
+orderStage.append(orderDialog);
+document.body.append(orderStage);
+orderDialog.setAttribute("aria-modal","true");
+function showFieldOrder(){
+  if(!("closedBy" in orderDialog) || !window.CloseWatcher ||
+     !CSS.supports("selector(:has(>dialog:not(:modal)))") || document.querySelector("dialog[open]")){
+    orderDialog.showModal();return;
+  }
+  orderDialog.closedBy="closerequest";
+  orderDialog.show();
+}
+orderStage.addEventListener("mousedown",e=>{if(e.target===orderStage)e.preventDefault();});
+orderStage.addEventListener("click",e=>e.stopPropagation());
+orderStage.addEventListener("contextmenu",e=>{if(e.target===orderStage)e.preventDefault();});
+orderStage.addEventListener("wheel",e=>{if(e.target===orderStage)e.preventDefault();},{passive:false});
+function guardFieldOrderFocus(e){
+  if(!orderEditor || !orderDialog.open || (e.target instanceof Node && orderDialog.contains(e.target)) ||
+     document.querySelector("dialog[open]:not(#fieldOrder)"))return;
+  if(e.type==="keydown"){
+    e.stopImmediatePropagation();
+    if(e.key==="Escape"){e.preventDefault();finishFieldOrder(false);return;}
+    if(e.key==="Tab"){trapFocusKey(e,orderDialog);return;}
+  }
+  orderDialog.querySelector("[data-order-close]").focus({preventScroll:true});
+}
+window.addEventListener("focusin",guardFieldOrderFocus,true);
+window.addEventListener("keydown",guardFieldOrderFocus,true);
+orderDialog.addEventListener("close",()=>{
+  if(!orderDialog.open && orderEditor)finishFieldOrder(false);
+});
 const orderList=orderDialog.querySelector("#fieldOrderList");
 bindChoiceHints(orderList);
 // Cancel native panning only after a row takes the drag. Quick scrolling remains native.
@@ -12376,12 +12415,13 @@ function commitFieldOrder(d){
  }else{
   // Do not overwrite an order received in another window while this editor was open.
   try{
-   const current=readOptionRenameState(key);
+   const current=readOptionRenameState(key,true);
    if(!DataCore.equal(current.settings.optorder,optOrder)||!DataCore.equal(current.names,d.original))return false;
+   const next={...optOrder,[key]:values};
+   // A completed order changes one setting only. The picker and form are still drafts.
+   if(!persistListPreference("optorder",DataCore.clone(next),current.orderProof))return false;
+   optOrder=next;saveOptOrder();
   }catch(_){return false;}
-  const next={...optOrder,[key]:values};
-  if(!storeCurrentState(null,{optorder:next}))return false;
-  optOrder=next;saveOptOrder();
  }
  window.touchSettings();window.scheduleOptionSync();return true;
 }
@@ -12427,7 +12467,7 @@ function openFieldOrder(source,block="nearest"){
  fieldTitle(orderDialog.querySelector("[data-order-title]"),FLT_NAME[field],"排序");
  orderDialog.querySelector('[role=alert]').textContent="";
  drawOrderList();
- orderDialog.showModal();orderList.scrollTop=0;
+ showFieldOrder();orderList.scrollTop=0;
  const btn=orderList.children[original.indexOf(v)]?.firstElementChild;
  btn?.focus({preventScroll:true});btn?.scrollIntoView({block});
 }
@@ -12503,6 +12543,7 @@ orderDialog.addEventListener("click",e=>{
 orderDialog.addEventListener("cancel",e=>{e.preventDefault();finishFieldOrder(false);});
 orderDialog.addEventListener("keydown",e=>{
  e.stopPropagation();
+ if(e.key==="Tab"){trapFocusKey(e,orderDialog);return;}
  const d=orderEditor;
  if(e.key==="Escape"){e.preventDefault();finishFieldOrder(false);return;}
  const row=e.target.closest("[data-order-value]");
@@ -16808,7 +16849,7 @@ catListEl.addEventListener("keydown",e=>{
       track = false;
       finger = null;
       const target = e.target;
-      if (e.touches.length !== 1 || !picker.contains(target)) return;
+      if (e.touches.length !== 1 || (!picker.contains(target) && !(picker===orderDialog && target===orderStage))) return;
       // A short query can be swiped like the list. Leave selection, composition
       // and horizontally scrollable text to the native input.
       if (target === cardChoice?.input && (cardChoice.composing ||
@@ -17357,25 +17398,30 @@ function persistCategories(nextCats){
   }
 }
 // Single list settings. A filter snapshot contains fresh arrays from serializeColFilterState.
-function persistListPreference(name,value){
+function persistListPreference(name,value,orderProof){
   const key="setting:"+name;
   const mergeAndSave=()=>storeCurrentState(null,{[name]:value});
   try{
     // A stale snapshot, restore, or pending merge needs the normal preference transaction.
     const raw=localStorage.getItem(DATA_V6_KEY);
+    // Refuse a race after validating the option names. Non-canonical data
+    // still needs the complete legacy/conflict and recovery transaction.
+    if(orderProof && orderProof.raw!==raw)return false;
     if(!storageOK || window._storageCorrupt || window._saveError || window._pendingMerge ||
        needsDataPaint || autoApplyBusy || DataCore.epochCmp(dataState.epoch,savedViewState.epoch)!==0 ||
+       (orderProof && (!orderProof.clean || applyingDataState || window._autoApplyError || pendingLocalBackup ||
+          raw!==JSON.stringify(savedViewState) || !DataCore.equal(savedPreferenceView.settings.optorder,optOrder))) ||
        raw!==JSON.stringify(dataState)){
       return mergeAndSave();
     }
-    if(name==="colFilter")DataCore.settings({colFilter:value},true);
+    if(name==="colFilter" || name==="optorder")DataCore.settings({[name]:value},true);
     const next=DataCore.capturePreference(dataState,key,value,editActor);
     // capturePreference changes only prefs. Reuse the bytes we just checked for
     // the untouched records instead of serializing them twice on a toolbar tap.
     const tail=JSON.stringify(dataState.prefs)+"}";
     const encoded=next.records===dataState.records && Object.keys(dataState).at(-1)==="prefs" &&
       raw.endsWith(',"prefs":'+tail) ? raw.slice(0,-tail.length)+JSON.stringify(next.prefs)+"}" : JSON.stringify(next);
-    if(localStorage.getItem(DATA_V6_KEY)!==raw)return mergeAndSave();
+    if(localStorage.getItem(DATA_V6_KEY)!==raw)return orderProof ? false : mergeAndSave();
     localStorage.setItem(DATA_V6_KEY,encoded);
     dataState=next;
     savedViewState={...savedViewState,prefs:{...savedViewState.prefs,[key]:next.prefs[key]}};
@@ -17389,7 +17435,7 @@ function persistListPreference(name,value){
 window._persistData = storeCurrentState;
 // A rename is one local v6 write. Build it from confirmed records and options;
 // keep input values that are still in a form out of the saved transaction.
-function readOptionRenameState(key){
+function readOptionRenameState(key,forOrder=false){
   if(!Object.hasOwn(RENAME_FIELDS,key))throw new Error("此欄位無法重新命名");
   if(!storageOK||window._storageCorrupt||window._saveError)throw new Error("請先確認本機資料已安全儲存");
   let state=dataState,resolved=null;
@@ -17417,6 +17463,11 @@ function readOptionRenameState(key){
   const view=DataCore.project(resolved||DataCore.autoLatest(state));
   const settings={...defaultPreferenceView().settings,...view.settings,opts:normOpts(view.settings.opts)};
   const names=key==="cat"?(state.prefs.cats?view.cats:DEFAULT_CATS).map(c=>c.key):optList(key,settings.opts,view.items,settings.optorder);
+  if(forOrder){
+    const clean=!!resolved && Object.values(state.prefs).every(c=>c.choices.length===1) &&
+       DataCore.equal(state.prefs,dataState.prefs);
+    return {settings,names,orderProof:{raw,clean}};
+  }
   return {state,view,settings,names};
 }
 const RENAME_FIELDS={status:"狀態",area:"區域",cat:"類型",rooms:"房數",ptype:"車類",pnum:"車數",source:"來源",shared:"共有",line:"訊息"};
