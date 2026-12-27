@@ -4233,13 +4233,13 @@ function create(fetcher,core,uuid){
       throw e;
     }
   }
-  async function put(name,obj){
+  async function put(name,obj,beforeWrite){
     const body=JSON.stringify(obj);
     if(new Blob([body]).size>20*1024*1024)throw new Error("同步資料超過 20 MB，請先匯出備份並聯絡支援");
     const boundary="customer_"+uuid();
     const payload="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name,parents:["appDataFolder"],mimeType:"application/json"})+"\r\n--"+boundary+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n--"+boundary+"--";
     const data=await(await checked(UPLOAD+"?uploadType=multipart&fields=id,name",{
-      method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:payload
+      method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:payload,beforeWrite
     })).json();
     if(!data.id)throw new Error("Google 雲端未回傳檔案識別碼");
     const verified=await read(data.id);
@@ -4320,17 +4320,17 @@ function create(fetcher,core,uuid){
   async function removeDamaged(ids){
     for(const id of ids){try{await checked(API+"/"+encodeURIComponent(id),{method:"DELETE"});}catch(e){if(e.status!==404)throw e;}}
   }
-  async function publish(state){
+  async function publish(state,beforeWrite){
     core.validateState(state);
-    const f=await put(PREFIX+uuid()+".json",state);memo.set(f.id,core.clone(state));return f;
+    const f=await put(PREFIX+uuid()+".json",state,beforeWrite);memo.set(f.id,core.clone(state));return f;
   }
-  async function compact(loaded,published,state){
+  async function compact(loaded,published,state,beforeWrite){
     // Retire only strictly older content. Another device may be keeping any
     // identical checkpoint, even if our two Drive listings arrived in different orders.
     for(const {file,state:old} of loaded){
       if(file.id===published.id||core.epochCmp(old.epoch,state.epoch)!==0||core.equal(old,state))continue;
       if(!core.equal(core.merge(old,state),state))continue;
-      try{await checked(API+"/"+encodeURIComponent(file.id),{method:"DELETE"});memo.delete(file.id);}catch(e){/* Extra immutable copies are safe; retry on a later successful publication. */}
+      try{await checked(API+"/"+encodeURIComponent(file.id),{method:"DELETE",beforeWrite});memo.delete(file.id);}catch(e){/* Extra immutable copies are safe; retry on a later successful publication. */}
     }
   }
   async function snapshots(){
@@ -4592,7 +4592,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.27F";
+const APP_VERSION = "2026.12.27G";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5040,7 +5040,7 @@ function refreshCategories(nextCats=cats,colorOnly=false){
   renderTabs();
   if(!colorOnly)renderCatOptions();
   applyFilter();
-  if (typeof scheduleSync === "function") scheduleSync();
+  if (typeof scheduleSync === "function") window.scheduleOptionSync();
   return true;
 }
 renderCover();
@@ -6148,21 +6148,21 @@ function isNeedExpEditing(){
 // 注意:唯讀詳情(detailBg)不算忙碌——雲端合併已走 _pendingMerge,關詳情再套用;
 // 若把 detail 算 busy,瀏覽卡片時燈會一直橘黃閃(pending)、同步也被卡住。
 let _rz=null, pendingCellPress=()=>false;
-window.isTableBusy = function({includeCategoryManager=true,includeCellPress=true}={}){
+window.isTableBusy = function({includeCategoryManager=true,includeCellPress=true,includeOptionPanels=true}={}){
   // Do not replace the live header or the first cell before the range is visible.
   if(_rz || (includeCellPress && pendingCellPress()))return true;
   if(needOrderBusy || tableWrap.classList.contains("bulk-on"))return true;
   if(document.querySelector("dialog.data-dialog[open],#optionDeleteDialog[open],#mark-color-dialog[open]"))return true;
-  if (modalBg.classList.contains("open")) return true;   // 編輯/新增表單才算忙碌
+  if (includeOptionPanels && modalBg.classList.contains("open")) return true;   // 編輯/新增表單才算忙碌
   if (tselMode) return true;             // 批次刪除選取中:暫停同步重繪,選取狀態不被洗掉
   const a = document.activeElement;
   if (a && a.classList && a.classList.contains("tcell") && a.getAttribute("contenteditable") === "true") return true;
   if (isNeedExpEditing()) return true;   // 需求展開且正在編輯:延後同步
   const lp = document.getElementById("linkpop"); if (lp && lp.classList.contains("show")) return true;
-  const cm = document.getElementById("catmenu"); if (cm && cm.classList.contains("show")) return true;
-  const tm = document.getElementById("toptmenu"); if (tm && tm.classList.contains("show")) return true;
+  const cm = document.getElementById("catmenu"); if (includeOptionPanels && cm && cm.classList.contains("show")) return true;
+  const tm = document.getElementById("toptmenu"); if (includeOptionPanels && tm && tm.classList.contains("show")) return true;
   const cb = document.getElementById("calBg"); if (cb && cb.classList.contains("open")) return true;
-  const fb = document.getElementById("fltBg"); if (fb && fb.classList.contains("open")) return true;
+  const fb = document.getElementById("fltBg"); if (includeOptionPanels && fb && fb.classList.contains("open")) return true;
   const cbg = document.getElementById("catBg"); if (includeCategoryManager && cbg && cbg.classList.contains("open")) return true;
   const cf = document.getElementById("confirmBg"); if (cf && cf.classList.contains("open")) return true;
   return false;
@@ -12127,7 +12127,7 @@ function commitColFilterState(checkbox=false){
   }
   saveColFilterState();
   window.touchSettings();
-  window.scheduleSync();
+  window.scheduleOptionSync();
   return true;
 }
 function loadColFilterState(){
@@ -12383,7 +12383,7 @@ function commitFieldOrder(d){
   if(!storeCurrentState(null,{optorder:next}))return false;
   optOrder=next;saveOptOrder();
  }
- window.touchSettings();window.scheduleSync();return true;
+ window.touchSettings();window.scheduleOptionSync();return true;
 }
 function orderSource(el){
  if(!el?.closest||orderEditor)return;
@@ -14352,7 +14352,7 @@ function openStatusColor(name,anchor){
   statusColorPanel.classList.toggle("card-tint",!!card);
   statusColorPanel.classList.toggle("table-tint",!!card||!!anchor.closest("#toptmenu"));
   const prior=staged?cardChoice.tints.get(name):statusColorFor(name,false);
-  statusColorDraft={name,staged,value:{...(prior||{hex:"#7c3aed",alpha:15})}};
+  statusColorDraft={name,staged,prior,chosen:false,value:{...(prior||{hex:"#7c3aed",alpha:15})}};
   const value=statusColorDraft.value;
   statusColorPanel.innerHTML='<h3><span id="tint-panel-title"></span><button type="button" data-close-tint aria-label="關閉狀態顏色">×</button></h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><div class="tint-custom-row"><label for="tint-hex">自訂顏色</label><button type="button" class="tint-swatch" aria-label="自訂狀態底色" aria-haspopup="dialog" aria-expanded="false"></button><input id="tint-hex" class="tint-hex" aria-label="狀態底色 HEX 色號" maxlength="7" spellcheck="false" autocomplete="off"></div><label class="tint-label" for="tint-range">底色濃度 <span class="tint-percent"></span></label><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" aria-label="底色濃度"><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-text-row"><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="status-ink-help"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div></div><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" data-tint-cancel>取消</button><button type="button" class="tint-done">套用顏色</button></div>';
   setOptionTintTitle(statusColorPanel.querySelector("#tint-panel-title"),"status",name);
@@ -14374,6 +14374,7 @@ function setStatusDraftHex(hex){
 }
 // A nested choice edits only the status draft. Only its outer confirmation persists.
 function chooseStatusTint(hex){
+  statusColorDraft.chosen=true;
   const {value}=statusColorDraft;
   if(hex===null){
     value.alpha=0;
@@ -14440,6 +14441,13 @@ function closeStatusColor(restoreFocus=false){
 }
 function commitStatusColor(){
   if(!statusColorDraft||!statusColorPanel.querySelector(".tint-hex").reportValidity())return;
+  const {prior,chosen,value}=statusColorDraft;
+  // Compare the effective tint (including text-only styles). The HEX editor
+  // uppercases input even when the original value was never changed.
+  const sameTint=prior ? prior.alpha===value.alpha &&
+    (!value.alpha || prior.hex.toUpperCase()===value.hex.toUpperCase()) &&
+    (prior.textMode||"auto")===(value.textMode||"auto") : !hasStatusColorStyle(value);
+  if(!chosen || sameTint){closeStatusColor(true);return;}
   const previous=statusColors, next={...statusColors};
   next[statusColorKey(statusColorDraft.name)]={...statusColorDraft.value};
   if(next[statusColorKey(statusColorDraft.name)].textMode==="auto")delete next[statusColorKey(statusColorDraft.name)].textMode;
@@ -14454,7 +14462,7 @@ function commitStatusColor(){
     statusColors=normalizeStatusColors(next);
     if(!storeCurrentState(undefined,{statusColors})){statusColors=previous;toast("顏色設定尚未儲存，請稍後再試");return;}
     try{localStorage.setItem(STATUS_COLORS_KEY,JSON.stringify(statusColors));}catch(e){}
-    window.touchSettings();window.scheduleSync();
+    window.touchSettings();window.scheduleOptionSync();
   }
   closeStatusColor(true);
 }
@@ -14469,8 +14477,8 @@ statusColorPanel.addEventListener("click",e=>{
   if(e.target.closest("[data-close-tint],[data-tint-cancel]")){if(statusColorPanel.matches(".card-tint"))guardOrderRepeat(e);closeStatusColor(true);return;}
   if(e.target.closest(".tint-swatch")){openStatusPalette();return;}
   if(pure){chooseStatusTint(pure.dataset.pure);return;}
-  else if(level)statusColorDraft.value.alpha=Number(level.dataset.level);
-  else if(textMode)statusColorDraft.value.textMode=textMode.dataset.textMode;
+  else if(level){statusColorDraft.chosen=true;statusColorDraft.value.alpha=Number(level.dataset.level);}
+  else if(textMode){statusColorDraft.chosen=true;statusColorDraft.value.textMode=textMode.dataset.textMode;}
   else if(e.target.closest("[data-tint-clear],.tint-done")){
     if(e.target.closest("[data-tint-clear]"))chooseStatusTint(null);
     commitStatusColor();
@@ -14481,7 +14489,7 @@ statusColorPanel.addEventListener("click",e=>{
 });
 statusColorPanel.addEventListener("input",e=>{
   if(!statusColorDraft)return;
-  if(e.target.matches(".tint-range"))statusColorDraft.value.alpha=Number(e.target.value);
+  if(e.target.matches(".tint-range")){statusColorDraft.chosen=true;statusColorDraft.value.alpha=Number(e.target.value);}
   else if(e.target.matches(".tint-hex")){
     const hex=e.target.value.trim().replace(/^#/,"");
     const valid=/^[a-f0-9]{6}$/i.test(hex);
@@ -14489,7 +14497,7 @@ statusColorPanel.addEventListener("input",e=>{
     e.target.setAttribute("aria-invalid",String(!valid));
     if(!valid)return;
     if(!statusColorDraft.value.alpha)statusColorDraft.value.alpha=15;
-    statusColorDraft.value.hex="#"+hex.toUpperCase();
+    statusColorDraft.chosen=true;statusColorDraft.value.hex="#"+hex.toUpperCase();
   }
   updateStatusColorPanel();
 });
@@ -17593,7 +17601,7 @@ function openOptionDelete(key,from,anchor,label=RENAME_FIELDS[key],opening){
       paintDataState(next,true);
       syncDeletedOptionDraft(key,from,target);
       if(catBg.classList.contains("open"))renderCatList();
-      window.scheduleSync?.();dialog.close();showPickerResult("已刪除選項",used);
+      window.scheduleOptionSync();dialog.close();showPickerResult("已刪除選項",used);
     }catch(error){
       dialog.querySelector('[role="alert"]').textContent=error.message||"未能儲存，請再試一次";
     }finally{saving=false;ok.disabled=false;}
@@ -17774,7 +17782,7 @@ function commitOptionRename(snapshot,key,oldName,newName,plan){
     renderTabs();renderCatOptions();
     if(catBg.classList.contains("open"))renderCatList();
   }
-  renderCover();applyFilter();window.touchSettings();window.scheduleSync();
+  renderCover();applyFilter();window.touchSettings();window.scheduleOptionSync();
   return {ok:true};
 }
 // Persist even an empty first-install envelope so fallback mirrors cannot become legacy edits on reload.
@@ -18221,7 +18229,7 @@ window.visibilitySync=(()=>{
     showStored();
     if(syncConnected)window.scheduleVisibilitySync();
   });
-  async function exchange(drive,files,guard){
+  async function exchange(drive,files,guard,verifyOnly=false){
     let cloud={};const sources=[];
     for(const f of files){
       guard();
@@ -18236,6 +18244,8 @@ window.visibilitySync=(()=>{
     }
     guard();
     const local=readLocal(),parts=merge(cloud,local.parts);
+    // A matching companion needs no write, compaction or repaint behind a picker.
+    if(verifyOnly)return DataCore.equal(local.parts,cloud) && sources.length<=1 ? local.raw : undefined;
     if(!Object.keys(parts).length)return local.raw;
     if(blocked())return undefined;
     const saved=saveLocal(local.raw,parts);
@@ -18281,7 +18291,13 @@ window.visibilitySync=(()=>{
   };
   let dirty = false;      // 本機有尚未成功推上雲端的變更(記憶體旗標即可:每次開啟 App 都會先做一次完整同步)
   let retryMs = 5000;     // 失敗重試的退避間隔;成功後歸位,每次失敗加倍,上限 60 秒
-  window.scheduleSync = function(){ dirty = true;/* completion-check:start */ resetSyncCheck();refreshLed();/* completion-check:end */ if (!syncConnected) return; clearTimeout(pushTimer); pushTimer = setTimeout(function(){ syncNow(); }, 1500); };
+  let optionCommit=null;
+  window.scheduleOptionSync=function(){
+    const eligible=syncConnected && syncHasSucceeded && !linking && (!dirty || optionCommit);
+    window.scheduleSync();
+    if(eligible)optionCommit={state:dataState,email:syncEmail,session:checkSession};
+  };
+  window.scheduleSync = function(){ optionCommit=null;dirty = true;/* completion-check:start */ resetSyncCheck();refreshLed();/* completion-check:end */ if (!syncConnected) return; clearTimeout(pushTimer); pushTimer = setTimeout(function(){ syncNow(); }, 1500); };
 
   // ---- GIS token flow ----
   function gisReady(){ return !!(window.google && google.accounts && google.accounts.oauth2); }
@@ -18402,6 +18418,7 @@ window.visibilitySync=(()=>{
     checkLink(generation);
     opts = opts || {}; opts.headers = Object.assign({}, opts.headers, { Authorization: "Bearer " + token });
 /* completion-check:start */if(inFlight&&/^(POST|PATCH|PUT|DELETE)$/i.test(opts.method||"GET"))showSyncWork();/* completion-check:end */    checkWriteSource(opts);
+    opts.beforeWrite?.();
     let res = await tfetch(url, opts);
     checkLink(generation);
     if (res.status === 401){
@@ -18410,6 +18427,7 @@ window.visibilitySync=(()=>{
       checkLink(generation);
       opts.headers.Authorization = "Bearer " + t2;
       checkWriteSource(opts);
+      opts.beforeWrite?.();
       res = await tfetch(url, opts);
       checkLink(generation);
     }
@@ -18679,7 +18697,7 @@ window.visibilitySync=(()=>{
     for(const id of ["listLed","coverLed","gDot"]){try{document.getElementById(id)?.classList.remove("sync-complete");}catch(_){}}
   }
   function resetSyncCheck(){quietCheck=false;completedCheckState=null;completedCheckEmail=null;completedCheckProof=null;clearSyncCheck();}
-  function resetSyncCheckAccount(){clearFailedSource();awaitingCheck=false;visibilityDirty=false;stopManualLamp();checkSession++;displayErrorText=null;resetSyncCheck();}
+  function resetSyncCheckAccount(){optionCommit=null;clearFailedSource();awaitingCheck=false;visibilityDirty=false;stopManualLamp();checkSession++;displayErrorText=null;resetSyncCheck();}
   function checkHasError(){return needReauth||syncError||snapshotError||window._saveError||window._storageCorrupt||window._autoApplyError;}
   function checkContentMatches(){
     try{
@@ -18976,6 +18994,33 @@ window.visibilitySync=(()=>{
   }
 
   // ---- core two-way sync ----
+  // Grant only an upload of an already committed local envelope. This does not
+  // change the edit guard for storage events, merging, visibility, or rendering.
+  function optionPanelOpen(){
+    return modalBg.classList.contains("open") || catBg.classList.contains("open") ||
+      fltBg.classList.contains("open") || tableChoice?.panel.classList.contains("show");
+  }
+  function optionReady(ticket){
+    if(!ticket || ticket!==optionCommit || !dirty || ticket.state!==dataState ||
+       ticket.email!==syncEmail || ticket.session!==checkSession || !syncConnected || !syncHasSucceeded ||
+       !storageOK || !navigator.onLine || linking || visibilityDirty || needReauth || failedSource ||
+       window._storageCorrupt || window._saveError || window._autoApplyError || window._pendingMerge ||
+       applyingDataState || autoApplyBusy || needsDataPaint || pendingLocalBackup ||
+       orderEditor || cancelCatDrag || needOrderBusy || selectMode || searchComposing ||
+       tableChoice?.composing || cardChoice?.composing || statusColorDraft || detailBg.classList.contains("open") ||
+       document.querySelector('dialog[open],.tcell[aria-invalid="true"]') ||
+       window.isTableBusy({includeCategoryManager:false,includeOptionPanels:false}))return false;
+    const auth=loadAuth();
+    return auth.connected && auth.email===ticket.email && !localStorage.getItem("customer_app_repair_v6");
+  }
+  function optionWitness(){
+    const t=optionCommit;
+    if(!optionPanelOpen() || !optionReady(t))return null;
+    const raw=localStorage.getItem(DATA_V6_KEY);
+    if(!raw || raw!==JSON.stringify(t.state) || !DataCore.equal(savedViewState,t.state) ||
+       !DataCore.equal(savedDataView,dataView()) || DataCore.conflicts(t.state).length)return null;
+    return {ticket:t,raw};
+  }
   async function syncNow(force,manual=false,boot=false,periodic=false){
     if(!syncConnected)return {ok:false,reason:"not_connected"};
     if (onlyStatusWriteFailed && !window._storageCorrupt && !inFlight && navigator.onLine && !window.isTableBusy() && !detailBg.classList.contains("open")) verifyAbandonedStatus();
@@ -18991,15 +19036,28 @@ window.visibilitySync=(()=>{
     // Only skip a clean periodic check while moving notes. The normal poll remains
     // active, and pending edits, recovery and explicit sync retain their retry path.
     // The regular interval will run again. Do not convert a checked, idle
-    // card into a two-second retry loop. A busy manual retry is not a poll.
-    const idleNotePanel=periodic && (detailBg.classList.contains("open") || modalBg.classList.contains("open")) &&
+    // card or a verified picker (including a foreground return) into a retry loop.
+    const idleNotePanel=((periodic && detailBg.classList.contains("open")) || optionPanelOpen()) &&
        !pendingLocalBackup && !autoApplyBusy && !applyingDataState && completedCheckProof?.state===dataState &&
        completedCheckProof?.session===checkSession;
     const verifiedNoteHold=(needOrderBusy || idleNotePanel) && completedCheckState && completedCheckEmail===syncEmail &&
        !awaitingCheck && !displayErrorText && !needsDataPaint && !boot;
     if((ordering || verifiedNoteHold) && !dirty && !visibilityDirty && !manual && !force && !window._pendingMerge &&
        syncHasSucceeded && !checkHasError())return {ok:false,reason:"editing"};
-    if(window.isTableBusy()||detailBg.classList.contains("open")){clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(),2000);return {ok:false,reason:"editing"};}
+    const blocked=window.isTableBusy()||detailBg.classList.contains("open");
+    let option=null;
+    if(blocked && dirty && !boot && !force){
+      try{option=optionWitness();}catch(_){/* No storage proof: keep the normal editor guard. */}
+    }
+    const deferOption=()=>{
+      clearTimeout(pushTimer);pushTimer=setTimeout(()=>syncNow(),2000);
+      return {ok:false,reason:"editing"};
+    };
+    if(blocked && !option)return deferOption();
+    const optionStale={};
+    const verifyOption=()=>{
+      if(option && (!optionReady(option.ticket) || option.raw!==localStorage.getItem(DATA_V6_KEY)))throw optionStale;
+    };
     if(manual){startManualLamp();setLed("busy");}
     const thisRun=++syncGen;/* completion-check:start */const syncCheckEmail=syncEmail,syncCheckSession=checkSession;beginSyncDisplay();/* completion-check:end */
     syncAbort=new AbortController();const runAbort=syncAbort;
@@ -19019,10 +19077,11 @@ window.visibilitySync=(()=>{
       const localCheckpointCurrent=()=>quietCheck && storageOK && !applyingDataState &&
         !needsDataPaint && !pendingLocalBackup && !autoApplyBusy && checkContentMatches();
       const opening=boot && !syncHasSucceeded ? openingWitness() : null;
-      if(!opening && !localCheckpointCurrent() && !storeCurrentState())throw new Error("本機儲存失敗");
+      if(!option && !opening && !localCheckpointCurrent() && !storeCurrentState())throw new Error("本機儲存失敗");
 
       let repair=null;
       try{const p=JSON.parse(localStorage.getItem("customer_app_repair_v6")||"null");if(p&&p.email===syncEmail&&DataCore.equal(p.epoch,dataState.epoch))repair=p;}catch(e){}
+      verifyOption();
       if(repair){await drive.checkPendingRepair(repair.files);guard();}
       // A metadata check can stay green. An uncached file needs a real read.
       let fetchedState=false;
@@ -19030,6 +19089,9 @@ window.visibilitySync=(()=>{
         guard();fetchedState=true;
         if(quietCheck)showSyncWork();
       });guard();
+      verifyOption();
+      // Do not let an earlier poll capture an editor or queue our own new order.
+      if(!option && optionCommit && dirty && autoApplyEditing())return deferOption();
       // An earlier upload check can return after another note drag has begun.
       // Retry the known, immutable source from a fresh listing. Never bypass
       // newly fetched data, recovery, an explicit check or a multi-file merge.
@@ -19046,7 +19108,7 @@ window.visibilitySync=(()=>{
         JSON.stringify(DataCore.autoLatest(DataCore.merge(dataState,pulled.state)))===opening.raw &&
         localStorage.getItem(DATA_V6_KEY)===opening.raw;
       const acknowledged=identical || localCheckpointCurrent();
-      if(!acknowledged && !storeCurrentState())throw new Error("本機儲存失敗");
+      if(!option && !acknowledged && !storeCurrentState())throw new Error("本機儲存失敗");
       // All mismatches still follow the adoption and recovery path.
       const unchanged=identical || (acknowledged && !repair && pulled.loaded.length===1 &&
         JSON.stringify(pulled.state)===JSON.stringify(dataState));
@@ -19058,7 +19120,15 @@ window.visibilitySync=(()=>{
         !dirty && !window._pendingMerge && !needsDataPaint && !autoApplyBusy && !window._autoApplyError &&
         !repair && sameLocal && pulled.loaded.length>0 && (unchanged || DataCore.equal(dataState,pulled.state)) &&
         !DataCore.needsSourceCheckpoint(pulled.loaded,dataState);
-      if(!verifiedIdle && !await acceptMergedState(merged,guard)){scheduleSyncRetry();return {ok:false,reason:"local_change"};}
+      if(option){
+        // An unseen edit, a restore, or an ambiguous source must wait for the
+        // regular merge with recovery copies. Never auto-resolve it in a picker.
+        if(repair || !pulled.loaded.length || !sameLocal || !DataCore.equal(merged,dataState) ||
+           DataCore.needsSourceCheckpoint(pulled.loaded,dataState)){
+          if(pulled.state && !DataCore.equal(merged,dataState)){queueMergedState(pulled.state);scheduleAutoLatest();}
+          optionCommit=null;return deferOption();
+        }
+      }else if(!verifiedIdle && !await acceptMergedState(merged,guard)){scheduleSyncRetry();return {ok:false,reason:"local_change"};}
       guard();
       const reuse=verifiedIdle && unchanged;
       if(!reuse)merged=DataCore.clone(dataState);
@@ -19071,14 +19141,15 @@ window.visibilitySync=(()=>{
           const sourceId=sourceRecovery?"drive-source:"+syncCheckEmail+":"+source.file.id:undefined;
           await CustomerRecovery.put("同步取代前：雲端來源",stateBackup(source.state),sourceId);guard();
         }
-        if(autoApplyEditing()||!DataCore.equal(dataState,captureLocalState())){scheduleSyncRetry();return {ok:false,reason:"editing"};}
+        verifyOption();
+        if((!option && autoApplyEditing())||!DataCore.equal(dataState,captureLocalState())){scheduleSyncRetry();return {ok:false,reason:"editing"};}
         // The cloud may already contain this verified result after a lost readback
         // or interrupted compaction. Keep that immutable copy instead of uploading it again.
         const existing=sourceRecovery&&!repair && pulled.loaded.find(s=>DataCore.equal(s.state,merged));
-        published=existing ? existing.file : await drive.publish(merged);guard();
+        published=existing ? existing.file : await drive.publish(merged,option?verifyOption:undefined);guard();verifyOption();
       }
       // A verified upload contains exactly this checkpoint. New local changes remain dirty.
-      if(!reuse){
+      if(!reuse && !option){
         const latest=DataCore.autoLatest(DataCore.merge(dataState,merged));
         if(!DataCore.equal(latest,dataState)){
           queueMergedState(latest);scheduleAutoLatest();
@@ -19086,15 +19157,20 @@ window.visibilitySync=(()=>{
         dirty=!DataCore.equal(latest,merged)||!!window._pendingMerge;
       }
 
-      if(published){await drive.compact(pulled.loaded,published,merged);guard();}
+      if(published){await drive.compact(pulled.loaded,published,merged,option?verifyOption:undefined);guard();verifyOption();}
       if(repair&&published){
         await drive.removeDamaged(repair.files.filter(f=>f.name.startsWith("customer-state-v6-")).map(f=>f.id));
         guard();
         localStorage.removeItem("customer_app_repair_v6");
       }
       guard();
-      const visibilityRaw=await window.visibilitySync.exchange(drive,pulled.visibilityFiles,guard);
-      guard();
+      const visibilityRaw=await window.visibilitySync.exchange(drive,pulled.visibilityFiles,guard,!!option);
+      guard();verifyOption();
+      if(option){
+        if(!DataCore.equal(dataState,merged)||!DataCore.equal(savedDataView,dataView()))return deferOption();
+        dirty=false;optionCommit=null;
+      }
+      if(!dirty)optionCommit=null;
       clearFailedSource();complete=true;syncError=false;syncHasSucceeded=true;needReauth=false;resetSyncSuccess();
       visibilityDirty=!window.visibilitySync.current(visibilityRaw);
       const reopened=reuse && identical;
@@ -19118,6 +19194,7 @@ window.visibilitySync=(()=>{
       else if(visibilityDirty)window.scheduleVisibilitySync();
     }catch(e){
       if(thisRun!==syncGen)return {ok:false,reason:"cancelled"};
+      if(e===optionStale)return deferOption();
       syncError=true;
       if(e.code==="customer_identity"&&e.originalCustomerData){
         resetDaily();clearFailedSource();
