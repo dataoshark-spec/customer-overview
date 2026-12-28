@@ -4601,7 +4601,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.28K";
+const APP_VERSION = "2026.12.28L";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -16120,9 +16120,17 @@ async function applyValidatedBackup(parsed,mode,verifyRecovery){
     repairRaw=JSON.stringify({email:syncEmail,epoch:next.epoch,files:repair.damaged.map(f=>({id:f.id,name:f.name}))});
   }
   const restored=DataCore.autoLatest(next);
-  const prepared=mode==="replace"&&!verifyRecovery&&!repair?.damaged.length&&
+  // An import merge has already normalized the records and resolved each
+  // field. A legacy source menu can still change on a self-merge. Only
+  // reuse the durable checkpoint if those preferences are stable as well.
+  const mergeReady=()=>{
+    const prefsOnly={...restored,records:{}};
+    return DataCore.equal(prefsOnly,DataCore.merge(prefsOnly,prefsOnly));
+  };
+  const prepared=!verifyRecovery&&!repair?.damaged.length&&
     !autoApplyBusy&&!window._pendingMerge&&!needsDataPaint&&!pendingLocalBackup&&
-    prepareRestoredSources(restored);
+    (mode==="replace"?prepareRestoredSources(restored):
+      mode==="merge"&&!window._autoApplyError&&mergeReady());
   if(verifyRecovery){
     DataCore.validateState(restored);
     checkRecoveryCount(restored,normalized);
