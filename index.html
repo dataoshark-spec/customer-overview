@@ -4600,7 +4600,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.28F";
+const APP_VERSION = "2026.12.28G";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -17917,10 +17917,21 @@ function paintDataState(next,alreadyStored=false){
 // The native scrollbar owns its pointer until release. Replacing the pane
 // during a wheel sequence can also discard an already delivered delta.
 // Only defer background adoption, never local writes or explicit imports.
+const desktopHover=matchMedia("(any-hover: hover)");
+let desktopMotionEpoch=0;
+// A long merge can outlast the idle grace while wheel events are still
+// queued. Give input and compositor scroll a turn before background work.
+function desktopInputTurn(){
+  return new Promise(resolve=>{
+    let frame;
+    const timeout=setTimeout(()=>{cancelAnimationFrame(frame);resolve();},120);
+    frame=requestAnimationFrame(()=>{clearTimeout(timeout);setTimeout(resolve,0);});
+  });
+}
 const desktopTableMoving=(()=>{
-  const hover=matchMedia("(any-hover: hover)");
+  const hover=desktopHover;
   let pointer=null, last=-Infinity;
-  function moved(){last=performance.now()}
+  function moved(){last=performance.now();desktopMotionEpoch++}
   function checkButtons(e){if(!(e.buttons&1))release(e)}
   function release(e){
     if(pointer===null || (e?.pointerId!=null&&pointer!==e.pointerId))return;
@@ -17969,8 +17980,9 @@ const autoApplyEditing=()=>(searchComposing && document.activeElement===searchEl
 function queueMergedState(incoming){
   window._pendingMerge=window._pendingMerge?DataCore.merge(window._pendingMerge,incoming):DataCore.clone(incoming);
 }
-function scheduleAutoLatest(){
-  clearTimeout(autoApplyTimer);autoApplyTimer=setTimeout(()=>runAutoLatest(),2000);
+function scheduleAutoLatest(afterScroll=false){
+  clearTimeout(autoApplyTimer);
+  autoApplyTimer=setTimeout(()=>runAutoLatest(),afterScroll===true?400:2000);
 }
 function stateBackup(state){return {version:6,app:"customer",exportedAt:new Date().toISOString(),deviceId,...DataCore.project(state),syncState:DataCore.clone(state)};}
 function columnPrefSubset(prefs,styles){
@@ -18005,33 +18017,79 @@ function adoptColumnTextOnly(incoming){
   if(raw!==encoded)localStorage.setItem(DATA_V6_KEY,encoded);
   useColumnState(next);return true;
 }
-async function acceptMergedState(incoming,guard=()=>{}){
+// A queued merge already includes the local checkpoint. Reuse it only if
+// the rendered view, the edit baseline and the durable bytes still match.
+// Recheck after the recovery writes, including any unsaved field or option.
+function settledCheckpoint(){
+  // If storage is unavailable, fall back to the existing guarded save.
+  let disk;
+  try{disk=localStorage.getItem(DATA_V6_KEY);}catch(e){return null;}
+  if(!storageOK||applyingDataState||window._storageCorrupt||window._saveError||window._autoApplyError)return null;
+  const live=dataView(),view=JSON.stringify(live);
+  if(view!==JSON.stringify(savedDataView)||
+     JSON.stringify({cats:live.cats,settings:live.settings})!==JSON.stringify(savedPreferenceView))return null;
+  const raw=JSON.stringify(dataState);
+  if(raw!==JSON.stringify(savedViewState)||raw!==disk)return null;
+  return {raw,view,queued:window._pendingMerge,backup:pendingLocalBackup,paint:needsDataPaint};
+}
+function sameSettledCheckpoint(start){
+  const end=settledCheckpoint();
+  return end&&end.raw===start.raw&&end.view===start.view&&end.queued===start.queued&&
+    end.backup===start.backup&&end.paint===start.paint;
+}
+async function acceptMergedState(incoming,guard=()=>{},settled=null){
   if(window._storageCorrupt)return false;
   if(!autoApplyBusy && adoptColumnTextOnly(incoming))return true;
   if(autoApplyBusy||autoApplyEditing()){queueMergedState(incoming);scheduleAutoLatest();return false;}
   autoApplyBusy=true;
+  // Time spent in recovery storage is not evidence that the user stopped.
+  const motion=desktopMotionEpoch,source=dataState;
+  const deferPaint=()=>{
+    // The timer's input is already in the queue. Don't merge it into
+    // itself on the main thread while the user is scrolling.
+    if(!settled||window._pendingMerge!==settled.queued||dataState!==source)queueMergedState(incoming);
+    scheduleAutoLatest(true);
+    return false;
+  };
   try{
     const adoptingRestore=DataCore.epochCmp(incoming.epoch,savedViewState.epoch)>0;
-    if(!adoptingRestore&&!storeCurrentState())throw new Error("本機修改尚未安全保存");
-    const visibleBefore=DataCore.clone(dataView());
+    if(!adoptingRestore&&!settled&&!storeCurrentState())throw new Error("本機修改尚未安全保存");
+    const visibleBefore=adoptingRestore?DataCore.clone(dataView()):null;
     const baseline=DataCore.clone(dataState),before=adoptingRestore?captureViewState():baseline,stored=localStorage.getItem(DATA_V6_KEY);
-    const next=DataCore.autoLatest(DataCore.merge(before,incoming));
-    if(!DataCore.equal(next,before)||needsDataPaint){
+    const next=DataCore.autoLatest(settled?incoming:DataCore.merge(before,incoming));
+    if(needsDataPaint||!DataCore.equal(next,before)){
       // Only adoption can replace the scrollport. A matching in-flight
       // upload can finish normally without being queued as an incoming edit.
-      if(desktopTableMoving()){queueMergedState(incoming);scheduleAutoLatest();return false;}
+      if(desktopTableMoving())return deferPaint();
       await CustomerRecovery.put("自動採用較新修改前：本機資料",stateBackup(before));
       if(pendingLocalBackup&&!DataCore.equal(pendingLocalBackup,before))await CustomerRecovery.put("自動採用較新修改前：原本畫面資料",stateBackup(pendingLocalBackup));
       if(!DataCore.equal(before,incoming))await CustomerRecovery.put("自動採用較新修改前：收到的資料",stateBackup(incoming));
+      if(desktopHover.matches&&!document.hidden&&viewMode==="table")await desktopInputTurn();
       guard();
       if(window._storageCorrupt)return false;
-      if(autoApplyEditing()||desktopTableMoving()||stored!==localStorage.getItem(DATA_V6_KEY)||!DataCore.equal(baseline,dataState)||(adoptingRestore?!DataCore.equal(visibleBefore,dataView()):!DataCore.equal(before,captureLocalState()))){
+      if(motion!==desktopMotionEpoch||desktopTableMoving())return deferPaint();
+      const stillCurrent=()=>settled ? sameSettledCheckpoint(settled) :
+        DataCore.equal(baseline,dataState) && (adoptingRestore ?
+          DataCore.equal(visibleBefore,dataView()) : DataCore.equal(before,captureLocalState()));
+      if(autoApplyEditing()||stored!==localStorage.getItem(DATA_V6_KEY)||!stillCurrent()||
+         stored!==localStorage.getItem(DATA_V6_KEY)){
         queueMergedState(incoming);scheduleAutoLatest();return false;
       }
       paintDataState(next);
-      window.onLocalChange?.("data");
+      // paintDataState has just validated and stored this exact envelope.
+      // Keep the normal sync signal, but never write the same data twice.
+      if(settled&&settledCheckpoint()?.raw===JSON.stringify(next))window.scheduleSync();
+      else window.onLocalChange?.("data");
     }
-    if(window._pendingMerge&&DataCore.equal(DataCore.autoLatest(DataCore.merge(dataState,window._pendingMerge)),dataState))window._pendingMerge=null;
+    // queueMergedState replaces the object on every arrival. Consume only
+    // the snapshot used above. A newer arrival still needs reconciliation.
+    // A restored legacy checkpoint may have scheduled a final projection
+    // while storing its normalized preferences. Equality on disk alone
+    // must not consume that job before the visible baseline catches up.
+    if(!needsDataPaint&&window._pendingMerge){
+      if((settled&&window._pendingMerge===settled.queued)||
+         DataCore.equal(DataCore.autoLatest(DataCore.merge(dataState,window._pendingMerge)),dataState))window._pendingMerge=null;
+    }
     window._autoApplyError=false;updateDataNotice();return true;
   }catch(e){queueMergedState(incoming);window._autoApplyError=true;updateDataNotice();throw e;}
   finally{autoApplyBusy=false;}
@@ -18043,12 +18101,24 @@ async function runAutoLatest(){
   // current state on retry, including a press released without a selection.
   // A held note cannot adopt new data. Leave the original checkpoint queued
   // instead of merging it twice on every retry before the busy check.
-  if(needOrderBusy || cancelCatDrag || pendingCellPress() || tableWrap.classList.contains("bulk-on") || desktopTableMoving()){
-    scheduleAutoLatest();return false;
+  const inUse=()=>needOrderBusy||cancelCatDrag||pendingCellPress()||tableWrap.classList.contains("bulk-on")||
+    autoApplyBusy||(window._pendingMerge&&autoApplyEditing());
+  if(inUse()){scheduleAutoLatest();return false;}
+  if(desktopTableMoving()){scheduleAutoLatest(true);return false;}
+  if(window._pendingMerge&&desktopHover.matches&&!document.hidden&&viewMode==="table"){
+    const motion=desktopMotionEpoch;
+    await desktopInputTurn();
+    if(window._storageCorrupt)return false;
+    if(inUse()){scheduleAutoLatest();return false;}
+    if(motion!==desktopMotionEpoch||desktopTableMoving()){scheduleAutoLatest(true);return false;}
   }
-  const candidate=window._pendingMerge?DataCore.merge(dataState,window._pendingMerge):dataState;
-  if(!window._pendingMerge&&DataCore.equal(DataCore.autoLatest(candidate),dataState))return true;
-  try{return await acceptMergedState(candidate);}
+  const queued=window._pendingMerge;
+  const candidate=queued?DataCore.merge(dataState,queued):dataState;
+  if(!queued&&DataCore.equal(DataCore.autoLatest(candidate),dataState))return true;
+  try{
+    const settled=queued&&DataCore.epochCmp(queued.epoch,dataState.epoch)===0?settledCheckpoint():null;
+    return await acceptMergedState(candidate,undefined,settled);
+  }
   catch(e){toast("自動整理未完成，原資料已保留，可稍後重試");return false;}
 }
 setTimeout(()=>runAutoLatest(),0);
