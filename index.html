@@ -4598,7 +4598,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.28B";
+const APP_VERSION = "2026.12.28C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -21240,7 +21240,7 @@ function panBounds(d){
      const b=cells[i].getBoundingClientRect();
      return {left:b.left-offset,right:b.right-offset};
    });
-   d.width=width;d.height=height;d.extent=extent;
+   d.width=width;d.height=height;d.extent=extent;d.touchRow=null;
    // Start the row estimate from a visible record even for Shift ranges.
    d.rows??=tr.parentElement.rows;
    const start=d.first?tr.sectionRowIndex:d.anchor,box=tr.getBoundingClientRect();
@@ -21259,14 +21259,23 @@ function sweepColumn(d,x){
  if(col>last)return x>=b.left+gap?col:col-1;
  return x<=b.right-gap?col:col+1;
 }
-function sweepRow(d,y,base){
+function sweepRow(d,y,base,offset,extent){
+ // Reuse only the last measured row, in content coordinates. Recheck
+ // geometry on resize, expanded notes, row-boundary crossings and lift.
+ const at=y-base+offset,hit=d.touchRow;
+ const stable=extent!==undefined&&!openNeedId;
+ if(stable&&hit&&hit.extent===extent&&at>=hit.top&&at<hit.bottom)return hit.i;
+ d.touchRow=null;
  const hint=d.rowHint,rows=d.rows;
- const i=hint.start+Math.floor((y-base+d.sc.scrollTop-hint.y)/hint.h);
+ const i=hint.start+Math.floor((at-hint.y)/hint.h);
  // Never infer a selection from uniform heights alone. Verify the one local
  // row, and use the original search on gaps or variable-height content.
  if(i>=0&&i<rows.length){
    const box=rows[i].getBoundingClientRect();
-   if(box.top<=y&&y<box.bottom)return i;
+   if(box.top<=y&&y<box.bottom){
+     if(stable)d.touchRow={extent,i,top:box.top-base+offset,bottom:box.bottom-base+offset};
+     return i;
+   }
  }
  return _tselDragIndex(d,y);
 }
@@ -21283,26 +21292,56 @@ function panSpeed(v,min,max,near,far,pos,limit,scale){
  if(v>far-band&&v-min>7/scale&&pos<limit)return Math.min(1,(v-far+band)/band);
  return 0;
 }
-function panStep(axis,ratio,speed,dt){
+function panStep(axis,ratio,speed,dt,touch,pos,limit){
+ // At a rounded boundary the other axis may still be scrolling.
+ if(touch&&axis.blocked){
+   const end=axis.blocked;
+   if(end.pos===pos&&end.limit===limit&&end.dir===Math.sign(ratio))return 0;
+   axis.blocked=null;
+ }
  const dir=Math.sign(ratio);
  if(axis.dir!==dir){axis.dir=dir;axis.age=axis.rest=0}
  if(!dir)return 0;
  axis.age=Math.min(100,axis.age+dt);
  axis.rest+=ratio*speed*(axis.age/100)*dt/1000;
+ // On touch keep the subpixel target until the scroller reports its
+ // actual movement. A rounded-up step is paid back without moving back.
+ if(touch)return dir*axis.rest>0?axis.rest:0;
  const px=Math.trunc(axis.rest);
  axis.rest-=px;
  return px;
 }
+function reconcileTouch(axis,request,from,pos,limit){
+ if(!request)return;
+ const actual=pos-from;
+ axis.rest=Math.max(-1,Math.min(1,axis.rest-actual));
+ // The CSSOM scroll extent can differ slightly from the maximum offset.
+ // Keep accumulating tiny steps, but stop at a genuine hard limit.
+ if(!actual&&Math.abs(request)>=1){
+   axis.blocked={pos,limit,dir:axis.dir};
+   axis.rest=0;axis.dir=0;
+ }
+}
 function panTable(d,b,time,tick){
  const sc=d.sc,x=sc.scrollLeft,y=sc.scrollTop;
  const vx=panSpeed(d.x,d.minX,d.maxX,b.left,b.right,x,b.extent-b.width,b.scale);
- const vy=panSpeed(d.y,d.minY,d.maxY,b.top,b.bottom,y,sc.scrollHeight-b.height,b.scale);
+ const height=sc.scrollHeight;
+ const vy=panSpeed(d.y,d.minY,d.maxY,b.top,b.bottom,y,height-b.height,b.scale);
+ if(!d.first)b.total=height;
  if(!vx&&!vy){d.pan=null;return false}
  if(!d.pan)d.pan={x:{},y:{},time:time-16};
  const p=d.pan,dt=Math.max(0,Math.min(32,time-p.time));
  p.time=time;
- const dx=panStep(p.x,vx,300/b.scale,dt),dy=panStep(p.y,vy,240/b.scale,dt);
+ const touch=!d.first;
+ const dx=panStep(p.x,vx,300/b.scale,dt,touch,x,b.extent-b.width);
+ const dy=panStep(p.y,vy,240/b.scale,dt,touch,y,height-b.height);
  if(dx||dy)sc.scrollBy({left:dx,top:dy,behavior:'instant'});
+ if(touch){
+   b.scrollX=dx?sc.scrollLeft:x;b.scrollY=dy?sc.scrollTop:y;
+   reconcileTouch(p.x,dx,x,b.scrollX,b.extent-b.width);
+   reconcileTouch(p.y,dy,y,b.scrollY,height-b.height);
+   if(!p.x.dir&&!p.y.dir){d.pan=null;return false}
+ }
  // A slow frame may not yet have accumulated a full scroll pixel.
  d.raf=requestAnimationFrame(tick);
  return true;
@@ -21318,9 +21357,9 @@ function sweep(time,finish=false){
  extend(d,row,col);
 }
 function panCell(d,b){
- const x=Math.max(b.left+.5,Math.min(b.right-.5,d.x))-b.origin+d.sc.scrollLeft;
+ const x=Math.max(b.left+.5,Math.min(b.right-.5,d.x))-b.origin+(b.scrollX??d.sc.scrollLeft);
  const y=Math.max(b.top+.5,Math.min(b.bottom-.5,d.y));
- return [sweepRow(d,y,b.base),sweepColumn(d,x)];
+ return [sweepRow(d,y,b.base,b.scrollY??d.sc.scrollTop,b.total),sweepColumn(d,x)];
 }
 function start(d){
  if(press!==d||!active||!ready()||document.hidden||!d.td.isConnected||d.edit!==editMode||
