@@ -1332,7 +1332,7 @@
   .ptable tbody tr.exp-open.exp-editing td:first-child{box-shadow:inset 3px 0 0 var(--border-2);}
   tr.needexp.editing > td{background:var(--surface-3) !important;border-bottom-color:var(--line) !important;box-shadow:inset 3px 0 0 var(--border-2), 0 18px 26px -12px rgba(22,34,42,.1) !important;}
 /* Keep the real customer row on the same horizontal scroll surface as the header. */
-#tableWrap .tbody-wrap:has(tr.needexp){overflow-anchor:none;}
+#tableWrap .tbody-wrap:has(>:where(.table-sheets)>:where(.body-table)>tbody>tr.needexp){overflow-anchor:none;}
 #tableWrap tr.exp-open{position:relative;z-index:6;}
 #tableWrap .needexp-wrap{--pin-bg:var(--accent-tint);}
 #tableWrap .editing .needexp-wrap{--pin-bg:var(--surface-3);}
@@ -1367,7 +1367,7 @@
   .needexp-wrap{position:sticky;left:var(--mark-gutter-width);box-sizing:border-box;padding:13px 16px 15px;}
   /* 展開聚焦模式:有展開列時,其他列淡化,視線集中在展開區塊 */
   /* opacity on <tr> is ignored by Chromium table layout — fade cells instead */
-  .exp-focus-on .tbody-wrap table:has(tr.exp-open) tbody tr:not(.exp-open):not(.needexp) > td{opacity:.32;transition:opacity .2s;}
+  .exp-focus-on .tbody-wrap table:has(>tbody>tr.exp-open) tbody tr:not(.exp-open):not(.needexp) > td{opacity:.32;transition:opacity .2s;}
   /* 展開聚焦切換鈕(只在表格檢視顯示) */
   .exp-focus-btn{display:none;}
   .table-mode .exp-focus-btn,#statusHideBtn,.exp-focus-btn:where(#discreetBtn){display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink-soft);cursor:pointer;flex:none;transition:none;}
@@ -1632,8 +1632,9 @@
   td.datewrap:has(.tcell:focus) .gen-edge{visibility:hidden;}
   /* 表格內按鈕焦框也改內縮,並抬高聚焦列,避免下一列 hover 蓋掉下緣 */
   .ptable :where(.topt-trigger,.tcat-trigger,.tdel button):focus-visible{box-shadow:var(--focus-ring-inset);}
-  .ptable tbody tr:has(:focus-visible),
-  .ptable tbody tr:has(.tcell:focus){position:relative;z-index:5;}
+  /* Avoid searching every off-screen row when none of its controls has focus. */
+  .ptable tbody tr:where(:focus-within):has(:focus-visible),
+  .ptable tbody tr:where(:focus-within):has(.tcell:focus){position:relative;z-index:5;}
 
   .ptable:not(.ro) .tcell[contenteditable="false"][data-field]:focus{cursor:default;user-select:none;-webkit-user-select:none;text-overflow:ellipsis;}
   .ptable:not(.ro) .tcell[contenteditable="true"][data-field]{cursor:text;user-select:text;-webkit-user-select:text;}
@@ -4600,7 +4601,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.28J";
+const APP_VERSION = "2026.12.28K";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -20610,6 +20611,11 @@ const mountCustomerColorPalette = (() => {
 #mark-outside .mark-action:hover,#mark-outside .mark-action:focus-visible{opacity:1}
 #mark-outside .mark-action[aria-pressed=false]:is(:hover,:focus-visible) span{opacity:.24}
 #mark-outside .mark-track{position:absolute;inset:0;pointer-events:none}
+#mark-outside .mark-track>.mark-page{display:contents}
+#mark-outside .mark-track.uniform>.mark-page{
+ display:block;content-visibility:auto;contain:strict;height:calc(var(--mark-count) * var(--mark-row))
+}
+#mark-outside .mark-track.uniform .mark-action{position:static;height:var(--mark-row)!important;}
 /* The first grid track carries row markers in the same scroll layer as the data. */
   #app #tableWrap{--table-radius:14px;position:relative;border-radius:var(--table-radius);overflow:visible;}
   #app #tableWrap>.tbody-wrap{display:grid;grid-template-columns:var(--mark-gutter-width) minmax(0,1fr);align-content:start;margin-left:calc(-1 * var(--mark-gutter-width));border-radius:0 calc(var(--table-radius) - 1px) calc(var(--table-radius) - 1px) 0;scroll-padding:var(--touch-head-height,32px) 0 0 26px;}
@@ -20691,7 +20697,7 @@ const mountCustomerColorPalette = (() => {
       display:grid;grid-template-columns:var(--row-columns);grid-auto-flow:column;grid-auto-columns:40px;
     }
     /* Avoid recalculating adjacent row heights as new cells enter the scrollport. */
-    & > tbody > tr[data-id]:not(:focus-within,.exp-open,:has([data-quick-edit])) {
+    & > tbody > tr[data-id]:not(:focus-within,.exp-open,:has(>td[data-quick-edit])) {
       contain:strict;height:var(--row-height);
       &:not([data-row-ready]){content-visibility:auto;}
     }
@@ -21162,13 +21168,13 @@ const schedule=()=>{if(!frame)frame=requestAnimationFrame(layout)};
 const track=document.createElement('div');
 track.className='mark-track';gutter.append(track);
 gutter.classList.add('native-mark-scroll');
-let recordList=null,recordState=null,records=new Map(),rowBody=null,rows=[];
+let recordList=null,recordState=null,records=new Map(),rowBody=null,rows=[],pagedRows=null;
 function isBlocked(){return viewMode!=='table'||!listView.classList.contains('active')||tselMode||document.body.classList.contains('dragsel')||document.body.classList.contains('col-resizing')}
 function styleIfChanged(el,key,value){if(el.style[key]!==value)el.style[key]=value}
 function paintValue(button,value){
- const mark=markParts(value),color=mark.color||defaultInk;
+ const mark=value?markParts(value):null,color=mark?.color||'';
  if(button.style.getPropertyValue('--marked-ink')!==color)button.style.setProperty('--marked-ink',color);
- paint(button,!!value,mark.shape||defaultShape);
+ paint(button,!!value,mark?.shape||defaultShape);
 }
 function layout(){
  frame=0;
@@ -21182,9 +21188,28 @@ function layout(){
  if(rowBody!==body){if(rowBody)resize.unobserve(rowBody);resize.observe(body);rowBody=body;rows=Array.from(body.querySelectorAll('tr[data-id]'))}
  if(recordList!==items||recordState!==dataState){recordList=items;recordState=dataState;records=new Map(items.map(row=>[row.id,row]))}
  if(gutter.hidden)gutter.hidden=false;
+ if(track.style.getPropertyValue('--marked-ink')!==defaultInk)track.style.setProperty('--marked-ink',defaultInk);
  const origin=gutter.getBoundingClientRect().top;
+ // Partition just the independent marker rail, never the table or its input
+ // surface. Off-screen buttons keep their identity and native keyboard order.
+ let uniform=false;
+ if(rows.length>96 && desktopHover.matches && body.children.length===rows.length &&
+    !openNeedId && body.parentElement.classList.contains('lazy-large') &&
+    (pagedRows===rows || !track.contains(document.activeElement))){
+   const first=rows[0].getBoundingClientRect(),bottom=rows.at(-1).getBoundingClientRect().bottom;
+   if(first.height>0 && Math.abs(bottom-first.top-first.height*rows.length)<0.01 &&
+      getComputedStyle(rows[0]).display==='grid' && !body.querySelector('td[data-quick-edit],tr.exp-open')){
+     uniform=true;
+     styleIfChanged(track,'top',(first.top-origin)+'px');
+     const step=first.height+'px';
+     if(track.style.getPropertyValue('--mark-row')!==step)track.style.setProperty('--mark-row',step);
+   }
+ }
+ if(!uniform && track.style.top)track.style.removeProperty('top');
+ track.classList.toggle('uniform',uniform);
  const visible=new Map();
  for(const row of rows){
+   if(uniform){visible.set(row.dataset.id,null);continue}
    const box=row.getBoundingClientRect();
    const baseTop=row.classList.contains('exp-open') && row.nextElementSibling?.matches('.needexp')
       ? row.nextElementSibling.getBoundingClientRect().top-box.height : box.top;
@@ -21198,9 +21223,9 @@ function layout(){
     b=parkedMarks?.get(id);
     if(b)parkedMarks.delete(id);
     else{b=document.createElement('button');b.type='button';b.className='mark-action';b.dataset.markId=id}
-    controls.set(id,b);(added ||= document.createDocumentFragment()).append(b);
+    controls.set(id,b);if(!uniform)(added ||= document.createDocumentFragment()).append(b);
   }
-  styleIfChanged(b,'top',box.y+'px');styleIfChanged(b,'height',box.height+'px');
+  if(box){styleIfChanged(b,'top',box.y+'px');styleIfChanged(b,'height',box.height+'px');}
   paintValue(b,records.get(id)?.priorityMark||'');
  }
  if(added)track.append(added);
@@ -21208,7 +21233,20 @@ function layout(){
    b.remove();controls.delete(id);
    if(parkedMarks && shortcutPool.parked.has(id))parkedMarks.set(id,b);
  }
-  if(openNeedId)syncNeedPin();
+ if(uniform && pagedRows!==rows){
+   const pages=document.createDocumentFragment();
+   for(let i=0;i<rows.length;i+=32){
+     const page=document.createElement('div');
+     page.className='mark-page';
+     const end=Math.min(i+32,rows.length);
+     page.style.setProperty('--mark-count',end-i);
+     for(let j=i;j<end;j++)page.append(controls.get(rows[j].dataset.id));
+     pages.append(page);
+   }
+   track.replaceChildren(pages);
+   pagedRows=rows;
+ }else if(!uniform && pagedRows!==rows) pagedRows=null;
+ if(openNeedId)syncNeedPin();
 }
 function notePreviewStyle(m){
  // During a preview only the sibling transform moves. Recheck geometry
