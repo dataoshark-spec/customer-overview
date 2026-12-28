@@ -4600,7 +4600,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.28I";
+const APP_VERSION = "2026.12.28J";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -20883,7 +20883,23 @@ function markIconHTML(key){
   markDrawings.set(key,markup);
   return markup;
 }
-function paint(b,on,shape){if(b.getAttribute('aria-pressed')!==String(on)){b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',b.title=on?'取消重點標記':'標記為重點客戶')}if(b.firstElementChild.dataset.shape!==shape){b.firstElementChild.dataset.shape=shape;b.firstElementChild.innerHTML=markIconHTML(shape)}}
+function drawMark(b,shape){
+ let icon=b.firstElementChild;
+ if(!icon){icon=document.createElement('span');b.append(icon)}
+ if(icon.dataset.shape!==shape){
+   icon.dataset.shape=shape;
+   icon.innerHTML=markIconHTML(shape);
+ }
+}
+function paint(b,on,shape){
+ if(b.getAttribute('aria-pressed')!==String(on)){
+   b.setAttribute('aria-pressed',on);
+   b.setAttribute('aria-label',b.title=on?'取消重點標記':'標記為重點客戶');
+ }
+ // Preserve every native button and its accessible state. An unmarked row
+ // only shows its default glyph on hover or keyboard focus.
+ if(on || b.firstElementChild)drawMark(b,shape);
+}
 
 const table=document.getElementById("tableWrap");
 const gutter=tableMarkGutter;
@@ -20891,6 +20907,12 @@ gutter.id='mark-outside';
 gutter.setAttribute('role','group');
 gutter.setAttribute('aria-label','客戶重點標記');
 const controls=new Map();
+function revealMark(event){
+ const button=event.target.closest('.mark-action');
+ if(button && !button.firstElementChild)drawMark(button,defaultShape);
+}
+gutter.addEventListener('pointerover',revealMark);
+gutter.addEventListener('focusin',revealMark);
 
 
 const factoryInk='#815810';
@@ -21169,17 +21191,19 @@ function layout(){
     visible.set(row.dataset.id,{y:baseTop-origin,height:box.height});
  }
  const parkedMarks=shortcutPool?.host===body ? shortcutPool.marks : null;
+ let added=null;
  for(const [id,box] of visible){
   let b=controls.get(id);
   if(!b){
     b=parkedMarks?.get(id);
     if(b)parkedMarks.delete(id);
-    else{b=document.createElement('button');b.type='button';b.className='mark-action';b.dataset.markId=id;b.append(document.createElement('span'))}
-    controls.set(id,b);track.append(b);
+    else{b=document.createElement('button');b.type='button';b.className='mark-action';b.dataset.markId=id}
+    controls.set(id,b);(added ||= document.createDocumentFragment()).append(b);
   }
   styleIfChanged(b,'top',box.y+'px');styleIfChanged(b,'height',box.height+'px');
   paintValue(b,records.get(id)?.priorityMark||'');
  }
+ if(added)track.append(added);
  for(const [id,b] of controls)if(!visible.has(id)){
    b.remove();controls.delete(id);
    if(parkedMarks && shortcutPool.parked.has(id))parkedMarks.set(id,b);
