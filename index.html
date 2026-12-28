@@ -4598,7 +4598,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.28C";
+const APP_VERSION = "2026.12.28D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5642,8 +5642,13 @@ function trowHTML(d, fields = visibleTableFields()){
 // These classes neither change row content nor move the marker gutter.
 function bulkClassesOnly(m){
   if(m.attributeName!=='class'||(m.target!==tableWrap&&m.target.tagName!=='TD'))return false;
+  // Most range edits only append or remove one token. Avoid splitting
+  // two class lists for each cell in both the markup and mark observers.
+  const before=m.oldValue||'',after=m.target.className;
+  if(m.target.tagName==='TD' && (after===(before?before+' bulk-cell':'bulk-cell') ||
+      before===(after?after+' bulk-cell':'bulk-cell')))return true;
   const stable=v=>(v||'').split(/\s+/).filter(c=>c&&!['bulk-cell','bulk-contact','bulk-on','bulk-touch-selecting'].includes(c)).join(' ');
-  return stable(m.oldValue)===stable(m.target.className);
+  return stable(before)===stable(after);
 }
 function rowHoverOnly(m){
   if(m.attributeName!=="class" || m.target.tagName!=="TR")return false;
@@ -5979,13 +5984,15 @@ let cancelRowPrep=null;
 // laid-out rows in both directions. Most swipes then need no row mutations.
 // This only warms fixed-height cells: the DOM, order, hit targets and native
 // scrolling are unchanged. Beyond the margin Chrome can still render any row.
+let holdingBulkRange=()=>false;
+const bulkPaneMotion=new WeakMap();
 function prepareLargeScrollRows(){
   if(!matchMedia("(hover:none)").matches)return;
   const body=tableWrap.querySelector(".body-table.lazy-large > tbody");
   if(!body)return;
   const pane=body.closest(".tbody-wrap");
   const rowHeight=32; // .ptable --row-height
-  let rows,first=0,last=0,frame=0,timer=0;
+  let rows,first=0,last=0,frame=0,timer=0,afterSweep=false;
   function clear(start,end){
     for(let j=start;j<end;j++)rows[j].removeAttribute("data-row-ready");
   }
@@ -6011,9 +6018,25 @@ function prepareLargeScrollRows(){
     let hi=jump ? end+margin : Math.max(last,end+margin);
     lo=Math.max(0,lo,top-2*reserve);
     hi=Math.min(rows.length,hi,end+2*reserve);
+    // A held selection moves at most 240 CSS px/s. Keep a screen
+    // prepared ahead, split replenishment, and retire far-off rows in
+    // small groups. Native inertia and long jumps keep the full reserve.
+    if(!jump&&!resting&&afterSweep&&top>=first&&end<=last){
+      if(top-first<view)lo=Math.max(0,first-4);
+      else if(top-first>margin+4)lo=first+4;
+      if(last-end<view)hi=Math.min(rows.length,last+4);
+      else if(last-end>margin+4)hi=last-4;
+    }
     if(resting){
-      lo=Math.max(left,lo-6);
-      hi=Math.min(right,hi+6);
+      // The active viewport is already prepared. Rebuild its reserve
+      // gradually after a sweep, without delaying the next touch.
+      if(afterSweep && !jump && first<=top && last>=end){
+        lo=first+Math.sign(left-first);
+        hi=last+Math.sign(right-last);
+      }else{
+        lo=Math.max(left,lo-6);
+        hi=Math.min(right,hi+6);
+      }
     }
     if(first!==lo || last!==hi){
       clear(first,Math.min(lo,last));
@@ -6022,7 +6045,7 @@ function prepareLargeScrollRows(){
       ready(Math.max(lo,last),hi);
       first=lo;last=hi;
     }
-    if(resting && (first>left || last<right))frame=requestAnimationFrame(warm);
+    if(resting && (first!==left || last!==right))frame=requestAnimationFrame(warm);
   }
   function warm(){update(true);}
   function stop(){
@@ -6031,6 +6054,11 @@ function prepareLargeScrollRows(){
   }
   function scroll(){
     stop();
+    // The final scroll event may arrive after pointerup. Recognise
+    // only the offset actually moved by this pane's touch sweep.
+    const moved=bulkPaneMotion.get(pane);
+    afterSweep=holdingBulkRange()||!!(moved&&moved.scrollY===pane.scrollTop&&moved.scrollX===pane.scrollLeft);
+    if(moved)bulkPaneMotion.delete(pane);
     update(false);
     timer=setTimeout(warm,180);
   }
@@ -21053,6 +21081,7 @@ menu.innerHTML='<button type="button" data-rows>選取整列</button><button typ
 document.body.append(menu);
 let active=false,press=null,guard=false,finishTouch=false;
 const chosen=new Set();
+holdingBulkRange=()=>!!press?.started;
 const ready=()=>coarse.matches&&readyTable();
 const readyTable=()=>viewMode==='table' && listView.classList.contains('active') &&
  !tselMode && !selectMode && visibleTableFields().length>0;
@@ -21338,6 +21367,7 @@ function panTable(d,b,time,tick){
  if(dx||dy)sc.scrollBy({left:dx,top:dy,behavior:'instant'});
  if(touch){
    b.scrollX=dx?sc.scrollLeft:x;b.scrollY=dy?sc.scrollTop:y;
+   if(b.scrollY!==y||b.scrollX!==x)bulkPaneMotion.set(sc,b);
    reconcileTouch(p.x,dx,x,b.scrollX,b.extent-b.width);
    reconcileTouch(p.y,dy,y,b.scrollY,height-b.height);
    if(!p.x.dir&&!p.y.dir){d.pan=null;return false}
@@ -21346,14 +21376,28 @@ function panTable(d,b,time,tick){
  d.raf=requestAnimationFrame(tick);
  return true;
 }
+// Only reuse geometry between stationary touch ticks. Re-measure on
+// pointer movement, viewport changes, range changes, resize and release.
+function touchBounds(d,time,finish){
+ const old=d.zone,v=window.visualViewport;
+ if(!finish&&old&&d.pan&&time<d.nextMeasure&&
+    old.width===d.sc.clientWidth&&old.height===d.sc.clientHeight&&old.extent===d.sc.scrollWidth&&
+    old.scale===(v?.scale||1)&&d.viewWidth===v?.width&&d.viewHeight===v?.height&&
+    d.viewX===v?.offsetLeft&&d.viewY===v?.offsetTop)return {...old};
+ const b=panBounds(d);
+ d.zone=b;d.nextMeasure=time+100;
+ d.viewWidth=v?.width;d.viewHeight=v?.height;d.viewX=v?.offsetLeft;d.viewY=v?.offsetTop;
+ return b&&{...b};
+}
 function sweep(time,finish=false){
  const d=press;if(!d?.started)return;
  d.raf=0;
  if(!active||!ready()||d.edit!==editMode||!d.td.isConnected||visibleTableFields()[d.col]!==d.field){stop();return}
- const b=panBounds(d);
+ const b=touchBounds(d,time,finish);
  if(!b){stop();return}
  if(!finish)panTable(d,b,time,sweep);
  const [row,col]=panCell(d,b);
+ if(row!==d.range.row||col!==d.range.col)d.zone=null;
  extend(d,row,col);
 }
 function panCell(d,b){
@@ -21379,7 +21423,7 @@ function move(e,finish){
    return;
  }
  if(!d.moved&&Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<3)return;
- trackPan(d,e.clientX,e.clientY);d.moved=true;
+ d.zone=null;trackPan(d,e.clientX,e.clientY);d.moved=true;
  if(finish){cancelAnimationFrame(d.raf);sweep(performance.now(),true)}
  else if(!d.raf)d.raf=requestAnimationFrame(sweep);
 }
