@@ -4600,7 +4600,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.28G";
+const APP_VERSION = "2026.12.28H";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -18101,16 +18101,19 @@ async function runAutoLatest(){
   // current state on retry, including a press released without a selection.
   // A held note cannot adopt new data. Leave the original checkpoint queued
   // instead of merging it twice on every retry before the busy check.
-  const inUse=()=>needOrderBusy||cancelCatDrag||pendingCellPress()||tableWrap.classList.contains("bulk-on")||
-    autoApplyBusy||(window._pendingMerge&&autoApplyEditing());
-  if(inUse()){scheduleAutoLatest();return false;}
+  const holding=()=>needOrderBusy||cancelCatDrag||pendingCellPress()||tableWrap.classList.contains("bulk-on")||autoApplyBusy;
+  // While scrolling, the retry cannot apply anything. Defer the full editor
+  // check until idle, then check it again after yielding for pending input.
+  if(holding()){scheduleAutoLatest();return false;}
   if(desktopTableMoving()){scheduleAutoLatest(true);return false;}
+  if(window._pendingMerge&&autoApplyEditing()){scheduleAutoLatest();return false;}
   if(window._pendingMerge&&desktopHover.matches&&!document.hidden&&viewMode==="table"){
     const motion=desktopMotionEpoch;
     await desktopInputTurn();
     if(window._storageCorrupt)return false;
-    if(inUse()){scheduleAutoLatest();return false;}
+    if(holding()){scheduleAutoLatest();return false;}
     if(motion!==desktopMotionEpoch||desktopTableMoving()){scheduleAutoLatest(true);return false;}
+    if(window._pendingMerge&&autoApplyEditing()){scheduleAutoLatest();return false;}
   }
   const queued=window._pendingMerge;
   const candidate=queued?DataCore.merge(dataState,queued):dataState;
