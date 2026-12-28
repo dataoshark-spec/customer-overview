@@ -3021,6 +3021,8 @@ dialog[data-category-case][open]{display:flex;flex-direction:column}
 @media(max-height:390px){#fltBg .fpanel{max-height:calc(100dvh - 20px);padding-block:10px}#fltBg .fpanel-head{margin-bottom:4px}#fltBg .fpanel-foot{margin-top:6px}}
 </style>
 <style>
+/* Keep the 40px exit button from enlarging the row at fractional desktop scale. */
+@media(pointer:fine){#app.table-mode .search{box-sizing:border-box;min-height:52px}}
 #bulkDesktopExit[hidden]{display:none}
 #bulkDesktopExit:not([hidden]){
  display:inline-flex;flex:none;align-items:center;justify-content:center;box-sizing:border-box;
@@ -4598,7 +4600,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.28E";
+const APP_VERSION = "2026.12.28F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -17912,6 +17914,54 @@ function paintDataState(next,alreadyStored=false){
     pendingLocalBackup=null;window.customerHistoryUI?.refresh(next);
   }finally{applyingDataState=false;}
 }
+// The native scrollbar owns its pointer until release. Replacing the pane
+// during a wheel sequence can also discard an already delivered delta.
+// Only defer background adoption, never local writes or explicit imports.
+const desktopTableMoving=(()=>{
+  const hover=matchMedia("(any-hover: hover)");
+  let pointer=null, last=-Infinity;
+  function moved(){last=performance.now()}
+  function checkButtons(e){if(!(e.buttons&1))release(e)}
+  function release(e){
+    if(pointer===null || (e?.pointerId!=null&&pointer!==e.pointerId))return;
+    pointer=null;
+    window.removeEventListener("pointermove",checkButtons,true);
+    moved();
+  }
+  tableWrap.addEventListener("scroll",e=>{
+    if(hover.matches && e.target.classList?.contains("tbody-wrap"))moved();
+  },{capture:true,passive:true});
+  tableWrap.addEventListener("wheel",e=>{
+    if(!hover.matches || e.ctrlKey || !(e.deltaX||e.deltaY))return;
+    const sc=e.target.closest?.(".tbody-wrap");
+    if(sc)moved();
+  },{passive:true});
+  window.addEventListener("pointerdown",e=>{
+    if(e.pointerType!=="mouse"||!e.isPrimary)return;
+    release();
+    const sc=e.target;
+    if(e.button!==0||!sc.classList?.contains("tbody-wrap")||!tableWrap.contains(sc))return;
+    const box=sc.getBoundingClientRect();
+    const x=e.clientX-box.left-sc.clientLeft,y=e.clientY-box.top-sc.clientTop;
+    if(x>=sc.clientWidth||y>=sc.clientHeight||x<0||y<0){
+      pointer=e.pointerId;moved();
+      window.addEventListener("pointermove",checkButtons,{capture:true,passive:true});
+    }
+  },{capture:true,passive:true});
+  // A toolbar button also blurs when focus moves into the scrollbar.
+  // Its blur is not loss of the browser window or of the captured mouse.
+  window.addEventListener("blur",release);
+  for(const type of ["pointerup","pointercancel","pagehide"])
+    window.addEventListener(type,release,{capture:true,passive:true});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)release()});
+  return ()=>{
+    if(pointer===null && performance.now()-last>=350)return false;
+    if(viewMode==="table"&&listView.classList.contains("active")&&!document.hidden)return true;
+    release();last=-Infinity;return false;
+  };
+})();
+
+
 // Apply one deterministic latest value per field, only after durable recovery copies.
 // A background paint also reads the search box. Wait for the IME to finish,
 // then let the existing pending-merge path revalidate and apply its input.
@@ -17967,12 +18017,15 @@ async function acceptMergedState(incoming,guard=()=>{}){
     const baseline=DataCore.clone(dataState),before=adoptingRestore?captureViewState():baseline,stored=localStorage.getItem(DATA_V6_KEY);
     const next=DataCore.autoLatest(DataCore.merge(before,incoming));
     if(!DataCore.equal(next,before)||needsDataPaint){
+      // Only adoption can replace the scrollport. A matching in-flight
+      // upload can finish normally without being queued as an incoming edit.
+      if(desktopTableMoving()){queueMergedState(incoming);scheduleAutoLatest();return false;}
       await CustomerRecovery.put("自動採用較新修改前：本機資料",stateBackup(before));
       if(pendingLocalBackup&&!DataCore.equal(pendingLocalBackup,before))await CustomerRecovery.put("自動採用較新修改前：原本畫面資料",stateBackup(pendingLocalBackup));
       if(!DataCore.equal(before,incoming))await CustomerRecovery.put("自動採用較新修改前：收到的資料",stateBackup(incoming));
       guard();
       if(window._storageCorrupt)return false;
-      if(autoApplyEditing()||stored!==localStorage.getItem(DATA_V6_KEY)||!DataCore.equal(baseline,dataState)||(adoptingRestore?!DataCore.equal(visibleBefore,dataView()):!DataCore.equal(before,captureLocalState()))){
+      if(autoApplyEditing()||desktopTableMoving()||stored!==localStorage.getItem(DATA_V6_KEY)||!DataCore.equal(baseline,dataState)||(adoptingRestore?!DataCore.equal(visibleBefore,dataView()):!DataCore.equal(before,captureLocalState()))){
         queueMergedState(incoming);scheduleAutoLatest();return false;
       }
       paintDataState(next);
@@ -17990,7 +18043,7 @@ async function runAutoLatest(){
   // current state on retry, including a press released without a selection.
   // A held note cannot adopt new data. Leave the original checkpoint queued
   // instead of merging it twice on every retry before the busy check.
-  if(needOrderBusy || cancelCatDrag || pendingCellPress() || tableWrap.classList.contains("bulk-on")){
+  if(needOrderBusy || cancelCatDrag || pendingCellPress() || tableWrap.classList.contains("bulk-on") || desktopTableMoving()){
     scheduleAutoLatest();return false;
   }
   const candidate=window._pendingMerge?DataCore.merge(dataState,window._pendingMerge):dataState;
@@ -18016,7 +18069,7 @@ window.addEventListener("storage",e=>{
     queueMergedState(remote);scheduleAutoLatest();
     // Preserve received local-tab writes immediately, even while repainting is deferred.
     if(!storeCurrentState(remote))return;
-    if(!autoApplyEditing())applyPendingMergeIfAny();
+    if(!autoApplyEditing()&&!desktopTableMoving())applyPendingMergeIfAny();
   }catch(err){toast("另一個視窗的資料無法讀取，請保留目前畫面並匯出備份");}
 });
 function dataDialog(title){
@@ -19163,6 +19216,13 @@ window.visibilitySync=(()=>{
       return {ok:false,reason:"editing"};
     };
     if(blocked && !option)return deferOption();
+    // Defer automatic work before touching the lamp, storage or Drive.
+    // A periodic check has its own next tick. Never replace a pending push
+    // with a poll, or delay a user request or a verified picker commit.
+    if(!manual && !force && !boot && !option && desktopTableMoving()){
+      if(periodic)return {ok:false,reason:"scrolling"};
+      return deferOption();
+    }
     const optionStale={};
     const verifyOption=()=>{
       if(option && (!optionReady(option.ticket) || option.raw!==localStorage.getItem(DATA_V6_KEY)))throw optionStale;
