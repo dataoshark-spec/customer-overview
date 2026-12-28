@@ -4600,7 +4600,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.28H";
+const APP_VERSION = "2026.12.28I";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -16055,6 +16055,25 @@ function checkImportCapacity(restored,stored,repairRaw){
   localStorage.setItem(probe," ".repeat(extra));
   localStorage.removeItem(probe);
 }
+// A full restore starts a new epoch. The first self-merge of a legacy
+// options menu may add source clocks even when no customer changed. Seed
+// just those missing clocks before the durable write, using the same merge
+// rules. Keep the normal reconciliation path for any other difference.
+function prepareRestoredSources(state){
+  const prefsOnly={...state,records:{}};
+  const joined=DataCore.merge(prefsOnly,prefsOnly);
+  for(const [key,cell] of Object.entries(state.prefs)){
+    if(!DataCore.equal(cell,joined.prefs[key]))return false;
+  }
+  for(const key of Object.keys(joined.prefs)){
+    if(!Object.hasOwn(state.prefs,key)&&!key.startsWith('option:["source",'))return false;
+  }
+  const menu=s=>normOpts(DataCore.project(s).settings.opts);
+  if(!DataCore.equal(menu(prefsOnly),menu(joined))||
+     !DataCore.equal(joined,DataCore.merge(joined,joined)))return false;
+  state.prefs=joined.prefs;
+  return true;
+}
 async function applyValidatedBackup(parsed,mode,verifyRecovery){
   const normalized=validateBackup(parsed);
   if(window._unreadableFormat)throw new Error("本機資料格式無法確認，請匯出原始資料並更新客戶總覽");
@@ -16100,6 +16119,9 @@ async function applyValidatedBackup(parsed,mode,verifyRecovery){
     repairRaw=JSON.stringify({email:syncEmail,epoch:next.epoch,files:repair.damaged.map(f=>({id:f.id,name:f.name}))});
   }
   const restored=DataCore.autoLatest(next);
+  const prepared=mode==="replace"&&!verifyRecovery&&!repair?.damaged.length&&
+    !autoApplyBusy&&!window._pendingMerge&&!needsDataPaint&&!pendingLocalBackup&&
+    prepareRestoredSources(restored);
   if(verifyRecovery){
     DataCore.validateState(restored);
     checkRecoveryCount(restored,normalized);
@@ -16146,7 +16168,11 @@ async function applyValidatedBackup(parsed,mode,verifyRecovery){
   }
   window._pendingMerge=null;window._corruptRaw=null;window._autoApplyError=false;updateDataNotice();
   document.querySelectorAll("dialog.data-dialog").forEach(d=>d.close());
-  onLocalChange("data");
+  // No second write when the committed bytes, displayed rows and edit
+  // baseline still agree. A racing write must still be read and merged.
+  if(prepared&&!autoApplyBusy&&!needsDataPaint&&!pendingLocalBackup&&
+     settledCheckpoint()?.raw===JSON.stringify(restored))window.scheduleSync();
+  else onLocalChange("data");
   toast(mode==="merge"?"已合併匯入，自動採用較新的修改；取代前備份已保留":"已完整還原，還原前的安全副本已保留");
 }
 function backupSourceMenu(value){
