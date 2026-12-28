@@ -4598,7 +4598,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.28D";
+const APP_VERSION = "2026.12.28E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -21306,7 +21306,14 @@ function sweepRow(d,y,base,offset,extent){
      return i;
    }
  }
- return _tselDragIndex(d,y);
+ const found=_tselDragIndex(d,y);
+ // A nonuniform desktop row may invalidate the uniform-height hint.
+ // Only reuse an actual hit, never the gap between records.
+ if(d.first&&stable&&found>=0&&found<rows.length){
+   const box=rows[found].getBoundingClientRect();
+   if(box.top<=y&&y<box.bottom)d.touchRow={extent,i:found,top:box.top-base+offset,bottom:box.bottom-base+offset};
+ }
+ return found;
 }
 function trackPan(d,x,y){
  // Start close to an edge without drifting. Moving inward and back to that
@@ -21321,9 +21328,9 @@ function panSpeed(v,min,max,near,far,pos,limit,scale){
  if(v>far-band&&v-min>7/scale&&pos<limit)return Math.min(1,(v-far+band)/band);
  return 0;
 }
-function panStep(axis,ratio,speed,dt,touch,pos,limit){
+function panStep(axis,ratio,speed,dt,pos,limit){
  // At a rounded boundary the other axis may still be scrolling.
- if(touch&&axis.blocked){
+ if(axis.blocked){
    const end=axis.blocked;
    if(end.pos===pos&&end.limit===limit&&end.dir===Math.sign(ratio))return 0;
    axis.blocked=null;
@@ -21333,14 +21340,11 @@ function panStep(axis,ratio,speed,dt,touch,pos,limit){
  if(!dir)return 0;
  axis.age=Math.min(100,axis.age+dt);
  axis.rest+=ratio*speed*(axis.age/100)*dt/1000;
- // On touch keep the subpixel target until the scroller reports its
- // actual movement. A rounded-up step is paid back without moving back.
- if(touch)return dir*axis.rest>0?axis.rest:0;
- const px=Math.trunc(axis.rest);
- axis.rest-=px;
- return px;
+ // Both pointers must use the scroller's actual step at fractional zoom.
+ // A rounded-up step is paid back without moving back.
+ return dir*axis.rest>0?axis.rest:0;
 }
-function reconcileTouch(axis,request,from,pos,limit){
+function reconcilePan(axis,request,from,pos,limit){
  if(!request)return;
  const actual=pos-from;
  axis.rest=Math.max(-1,Math.min(1,axis.rest-actual));
@@ -21356,22 +21360,19 @@ function panTable(d,b,time,tick){
  const vx=panSpeed(d.x,d.minX,d.maxX,b.left,b.right,x,b.extent-b.width,b.scale);
  const height=sc.scrollHeight;
  const vy=panSpeed(d.y,d.minY,d.maxY,b.top,b.bottom,y,height-b.height,b.scale);
- if(!d.first)b.total=height;
+ b.total=height;
  if(!vx&&!vy){d.pan=null;return false}
  if(!d.pan)d.pan={x:{},y:{},time:time-16};
  const p=d.pan,dt=Math.max(0,Math.min(32,time-p.time));
  p.time=time;
- const touch=!d.first;
- const dx=panStep(p.x,vx,300/b.scale,dt,touch,x,b.extent-b.width);
- const dy=panStep(p.y,vy,240/b.scale,dt,touch,y,height-b.height);
+ const dx=panStep(p.x,vx,300/b.scale,dt,x,b.extent-b.width);
+ const dy=panStep(p.y,vy,240/b.scale,dt,y,height-b.height);
  if(dx||dy)sc.scrollBy({left:dx,top:dy,behavior:'instant'});
- if(touch){
-   b.scrollX=dx?sc.scrollLeft:x;b.scrollY=dy?sc.scrollTop:y;
-   if(b.scrollY!==y||b.scrollX!==x)bulkPaneMotion.set(sc,b);
-   reconcileTouch(p.x,dx,x,b.scrollX,b.extent-b.width);
-   reconcileTouch(p.y,dy,y,b.scrollY,height-b.height);
-   if(!p.x.dir&&!p.y.dir){d.pan=null;return false}
- }
+ b.scrollX=dx?sc.scrollLeft:x;b.scrollY=dy?sc.scrollTop:y;
+ if(!d.first&&(b.scrollY!==y||b.scrollX!==x))bulkPaneMotion.set(sc,b);
+ reconcilePan(p.x,dx,x,b.scrollX,b.extent-b.width);
+ reconcilePan(p.y,dy,y,b.scrollY,height-b.height);
+ if(!p.x.dir&&!p.y.dir){d.pan=null;return false}
  // A slow frame may not yet have accumulated a full scroll pixel.
  d.raf=requestAnimationFrame(tick);
  return true;
@@ -21565,9 +21566,13 @@ function dragMouse(time,finish=false){
  // one wide cell. Remember that travel without converting a tap to a drag.
  if(!d.dragging&&Math.hypot(d.maxX-d.minX,d.maxY-d.minY)<4)return;
  if(d.pending&&window.isTableBusy({includeCellPress:false}))return;
- const b=panBounds(d);if(!b)return interruptMouse();
+ // Share the short-lived viewport check only while auto-panning.
+ // Keep desktop hit thresholds, speed and the final live measurement.
+ const b=touchBounds(d,time,finish);if(!b)return interruptMouse();
  const panning=!finish&&panTable(d,b,time,dragMouse);
- const [i,j]=panCell(d,b),row=d.rows[i];
+ const [i,j]=panCell(d,b);
+ if(!finish&&d.dragging&&d.range?.row===i&&d.range.col===j)return;
+ const row=d.rows[i];
  if(!row?.hasAttribute('data-id'))return;
  const td=row.cells[j];
  if(td===d.last&&(!panning||!d.pending))return;
@@ -21576,14 +21581,14 @@ function dragMouse(time,finish=false){
    focusTable();getSelection()?.removeAllRanges();
  }
  if(!d.dragging&&!finish&&d.trusted)table.setPointerCapture(d.id);
- d.dragging=true;d.last=td;
+ d.zone=null;d.dragging=true;d.last=td;
  if(d.range)extend(d,i,j);
  else rectangle(d,td);
 }
 window.addEventListener('pointermove',e=>{
  if(mouse?.id!==e.pointerId)return;
  if(!(e.buttons&1))return interruptMouse();
- trackPan(mouse,e.clientX,e.clientY);
+ mouse.zone=null;trackPan(mouse,e.clientX,e.clientY);
  if(!mouse.raf)mouse.raf=requestAnimationFrame(dragMouse);
 },true);
 window.addEventListener('pointerup',e=>{
