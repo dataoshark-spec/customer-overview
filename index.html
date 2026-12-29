@@ -4602,7 +4602,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.29E";
+const APP_VERSION = "2026.12.29F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -20686,9 +20686,12 @@ const mountCustomerColorPalette = (() => {
   });
   dialog.addEventListener('close',()=>{if(!dialog.open){openInkHelp?.();closePicker();current=null;preview.querySelector('tbody').replaceChildren();draftRules.textContent='';}});
   // Use the same editor for a stationary touch and a desktop right click.
-  let hold=null,consumeRelease=false;
+  let hold=null,consumeRelease=false,headerPanId=null;
+  function stopHeadingTimer(){
+    if(hold){clearTimeout(hold.timer);window.removeEventListener('scroll',hold.onScroll,true);}
+  }
   function cancelHold(){
-    if(hold){clearTimeout(hold.timer);window.removeEventListener('scroll',cancelHold,true);}
+    stopHeadingTimer();
     hold=null;
   }
   function touchHeading(target){
@@ -20697,12 +20700,14 @@ const mountCustomerColorPalette = (() => {
     return th&&tableWrap.contains(th)&&fields.includes(th.dataset.field)?th:null;
   }
   window.addEventListener('pointerdown',e=>{
-    cancelHold();consumeRelease=false;
+    cancelHold();consumeRelease=false;headerPanId=null;
     if(!e.isPrimary||e.button!==0)return;
     const th=touchHeading(e.target);
     if(!th)return;
-    window.addEventListener('scroll',cancelHold,{capture:true,passive:true});
-    hold={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+    // Residual scrolling cancels the hold, but touch still needs its origin until release.
+    const onScroll=e.pointerType==='touch'?stopHeadingTimer:cancelHold;
+    window.addEventListener('scroll',onScroll,{capture:true,passive:true});
+    hold={id:e.pointerId,x:e.clientX,y:e.clientY,onScroll,timer:setTimeout(()=>{
       cancelHold();
       if(!th.isConnected||!th.getClientRects().length||touchHeading(th)!==th)return;
       consumeRelease=true;
@@ -20710,11 +20715,22 @@ const mountCustomerColorPalette = (() => {
       if(e.pointerType==='touch'&&dialog.open)buzzModeChange();
     },500)};
   },{capture:true,passive:true});
-  window.addEventListener('pointermove',e=>{
-    if(hold&&hold.id===e.pointerId&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>8)cancelHold();
-  },{capture:true,passive:true});
+  // A small swipe can still produce a tap, even if it ends back at the start.
+  // Keep the original hold tolerance and leave scrolling to the browser.
+  function checkHeadingMotion(e){
+    if(!hold||hold.id!==e.pointerId)return;
+    const outside=p=>Math.hypot(p.clientX-hold.x,p.clientY-hold.y)>8;
+    if(!outside(e)&&!(e.pointerType==='touch'&&e.getCoalescedEvents?.().some(outside)))return;
+    if(e.pointerType==='touch')headerPanId=e.pointerId;
+    cancelHold();
+  }
+  window.addEventListener('pointermove',checkHeadingMotion,{capture:true,passive:true});
   for(const type of ['pointerup','pointercancel']){
-    window.addEventListener(type,e=>{if(hold?.id===e.pointerId)cancelHold();},{capture:true,passive:true});
+    window.addEventListener(type,e=>{
+      if(hold?.id!==e.pointerId)return;
+      if(type==='pointerup'&&e.pointerType==='touch')checkHeadingMotion(e);
+      cancelHold();
+    },{capture:true,passive:true});
   }
   // The long press opens a modal underneath the finger. Suppress its synthetic tap.
   window.addEventListener('touchend',event=>{
@@ -20725,7 +20741,13 @@ const mountCustomerColorPalette = (() => {
     if((hold||consumeRelease||e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents)&&e.target.closest('.thead-wrap th[data-field]')&&!e.target.closest('.col-resize'))e.preventDefault();
   });
   window.addEventListener('click',e=>{
-    if(consumeRelease&&e.detail){consumeRelease=false;e.preventDefault();e.stopImmediatePropagation();}
+    if(!e.detail)return;
+    const pan=headerPanId!==null&&(!e.pointerId||e.pointerId===headerPanId)&&
+      tableWrap.contains(e.target)&&e.target.closest?.('.thead-wrap .th-flt');
+    if(consumeRelease||pan){
+      consumeRelease=false;headerPanId=null;
+      e.preventDefault();e.stopImmediatePropagation();
+    }
   },true);
   desktop.addEventListener('change',()=>{if(!desktop.matches&&dialog.open)dialog.close();});
   let pointerType='';
