@@ -4603,7 +4603,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.29H";
+const APP_VERSION = "2026.12.29I";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11342,11 +11342,45 @@ function restoreSwitchCardPosition(previousTop){
   let cardPan=false, cardScroll=-Infinity, searchTap=null;
   const forgetSearchTap=()=>{searchTap=null;};
   const endCardPan=()=>{cardPan=false;cardScroll=-Infinity;};
-  const resetCardTap=()=>{forgetSearchTap();endCardPan();};
+  const resetCardTap=()=>{forgetSearchTap();endCardPan();cancelClearTap();};
   document.addEventListener("scrollend",e=>{if(e.target===document)endCardPan();});
   window.addEventListener("blur",resetCardTap);
   document.addEventListener("visibilitychange",resetCardTap);
   const moved=(p,t)=>Math.hypot(t.clientX-p.x,t.clientY-p.y)>8;
+  // A tap that stops a card fling may never receive click. Only the visible
+  // X owns this fallback. Leave panning and all ordinary clicks native.
+  let clearTap=null, suppressUntil=0;
+  const searchBox=keywordClear.parentElement;
+  function cancelClearTap(){if(clearTap)clearTap.cancelled=true;}
+  searchBox.addEventListener("pointerdown",()=>{suppressUntil=0;},{capture:true,passive:true});
+  searchBox.addEventListener("click",e=>{
+    // A compatibility click may land on the input after the X disappears.
+    if(e.detail && performance.now()<suppressUntil &&
+       (e.target===keywordClear || e.target===searchEl)){
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+  },true);
+  for(const name of ["input","compositionstart","compositionend"])searchEl.addEventListener(name,cancelClearTap);
+  window.addEventListener("pagehide",resetCardTap);
+  window.addEventListener("popstate",resetCardTap);
+  keywordClear.addEventListener("pointercancel",cancelClearTap);
+  keywordClear.addEventListener("touchcancel",()=>{clearTap=null;},{passive:true});
+  keywordClear.addEventListener("touchmove",e=>{
+    if(clearTap && (e.touches.length!==1 || moved(clearTap,e.touches[0])))cancelClearTap();
+  },{passive:true});
+  keywordClear.addEventListener("touchend",e=>{
+    const p=clearTap,t=e.changedTouches[0];
+    if(!p || !e.isTrusted)return;
+    clearTap=null;
+    const blocked=e.defaultPrevented || p.cancelled || controlTouch() || e.touches.length ||
+      e.changedTouches.length!==1 || t.identifier!==p.id || e.timeStamp-p.time>350 || moved(p,t) ||
+      viewMode!=="card" || !listView.classList.contains("active") || editMode!==p.edit ||
+      currentCat!==p.cat || searchEl.value!==p.value || keywordClear.disabled ||
+      document.elementFromPoint(t.clientX,t.clientY)!==keywordClear;
+    if(e.cancelable)e.preventDefault();
+    suppressUntil=performance.now()+700;
+    if(!blocked)keywordClear.click();
+  },{passive:false});
   function trackSearchTap(e){
     const p=searchTap;
     if(!p || e.pointerType!=="touch")return;
@@ -11382,6 +11416,17 @@ function restoreSwitchCardPosition(previousTop){
        now-cardScroll<140 && document.activeElement!==searchEl && !searchComposing){
       const t=e.touches[0];
       searchTap={id:t.identifier,x:t.clientX,y:t.clientY,time:e.timeStamp,focus:document.activeElement};
+    }
+    if(e.touches.length!==1)cancelClearTap();
+    else{
+      clearTap=null;
+      if(e.target===keywordClear && viewMode==="card" && now-cardScroll<140 &&
+         listView.classList.contains("active") && searchEl.value && !keywordClear.disabled){
+        const t=e.touches[0];
+        if(document.elementFromPoint(t.clientX,t.clientY)===keywordClear)
+          clearTap={id:t.identifier,x:t.clientX,y:t.clientY,time:e.timeStamp,
+                    value:searchEl.value,cat:currentCat,edit:editMode};
+      }
     }
     endCardPan();
     cardPan=viewMode==="card" && e.touches.length===1 && cardsEl.contains(e.target);
