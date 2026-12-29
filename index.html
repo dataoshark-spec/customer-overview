@@ -4601,7 +4601,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.28L";
+const APP_VERSION = "2026.12.29A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -5140,7 +5140,7 @@ const countEl  = document.getElementById("listCount");
 const titleEl  = document.getElementById("listTitle");
 const searchEl = document.getElementById("search");
 const keywordClear = document.getElementById("searchClear");
-let _searchDeb=null, pendingKeyword=null, appliedKeyword="", keywordFrame=0;
+let _searchDeb=null, pendingKeyword=null, keywordPane=null, appliedKeyword="", keywordFrame=0;
 
 // list-count:start — local view preference; display preference only; customer counts follow the filtered list.
 let headerCountRows=[];
@@ -5874,7 +5874,7 @@ function updateVisibleTable(list,fields,head,cols,adding,shortcut){
   }
   return true;
 }
-function renderTable(list,reuseView=false,modeChange=false,visibilityChange=false,checkboxChange=false,adding=false,queryChange=false,shortcut=false){
+function renderTable(list,reuseView=false,modeChange=false,visibilityChange=false,checkboxChange=false,adding=false,queryChange=false,shortcut=false,panSurface=null){
   if(!commitOpenNeedEditors())return false;
   closeNeedOrderUI();
   const fields = visibleTableFields();
@@ -5945,13 +5945,15 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
   const cls = editMode ? "" : "ro";
   // Both tables share one native scroll surface and the same column widths.
   const markup =
-    `<div class="tbody-wrap"><div class="table-sheets" style="min-width:${mw}px">`+
+    `<div class="table-sheets" style="min-width:${mw}px">`+
     `<div class="thead-wrap"><table class="ptable ${cls}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><thead><tr>${head}</tr></thead></table></div>`+
-    `<table class="ptable body-table ${cls}${list.length?"":" empty-rows"}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><tbody></tbody></table></div></div>`;
+    `<table class="ptable body-table ${cls}${list.length?"":" empty-rows"}" style="min-width:${mw}px"><colgroup>${cols}</colgroup><tbody></tbody></table></div>`;
   tableMarkupCache.remember(null);
   tableLayoutObserver?.disconnect();
   clearNeedPin();
-  tableWrap.innerHTML = markup;
+  // Replacing the scroll node breaks an in-flight native pan, including on zero results.
+  if(oldScroll && oldScroll===panSurface)oldScroll.innerHTML=markup;
+  else tableWrap.innerHTML=`<div class="tbody-wrap">${markup}</div>`;
   const bodyWrap = tableWrap.querySelector(".tbody-wrap");
   bodyWrap.prepend(tableMarkGutter);
   // Resolve column and header geometry on the small empty shell first.
@@ -5974,7 +5976,8 @@ function renderTable(list,reuseView=false,modeChange=false,visibilityChange=fals
   sizeNeedExp();
   if (sTop || sLeft){
     syncTableChrome();
-    bodyWrap.scrollTo({top:sTop,left:sLeft,behavior:"instant"});
+    if(bodyWrap!==panSurface || bodyWrap.scrollLeft!==sLeft || bodyWrap.scrollTop!==sTop)
+      bodyWrap.scrollTo({top:sTop,left:sLeft,behavior:"instant"});
   }
   tableMarkupCache.remember(openNeedId ? null : contentKey);
   requestAnimationFrame(syncTableChrome);
@@ -12760,7 +12763,7 @@ function applyFilter(options){
     const focused=document.activeElement;
     const field=focused?.matches(".th-flt[data-flt]") && tableWrap.contains(focused) ? focused.dataset.flt : null;
     const byPointer=field && focused.hasAttribute("data-pointer-focus");
-    const rendered=renderTable(list,reuseView,options?.modeChange===true,options?.visibilityChange===true,options?.checkboxChange===true,options?.adding===true,options?.queryChange===true,options?.shortcut===true);
+    const rendered=renderTable(list,reuseView,options?.modeChange===true,options?.visibilityChange===true,options?.checkboxChange===true,options?.adding===true,options?.queryChange===true,options?.shortcut===true,options?.keywordPane);
     if(field && !focused.isConnected && document.activeElement===document.body &&
        viewMode==="table" && !_overlayLock && !tselMode && !document.querySelector("dialog[open]") && tabModeToggleAllowed()){
       focusFilterHeader(field,byPointer);
@@ -12965,7 +12968,7 @@ function showKeywordClear(){
 }
 function cancelKeywordFilter(){
   if(keywordFrame){cancelAnimationFrame(keywordFrame); keywordFrame=0;}
-  clearTimeout(_searchDeb); _searchDeb=null; pendingKeyword=null;
+  clearTimeout(_searchDeb); _searchDeb=null; pendingKeyword=null; keywordPane=null;
 }
 function scheduleKeywordFilter(){
   if(keywordFrame){cancelAnimationFrame(keywordFrame); keywordFrame=0;}
@@ -12977,9 +12980,21 @@ function scheduleKeywordFilter(){
   pendingKeyword=value;
   _searchDeb=setTimeout(()=>{
     pendingKeyword=null; _searchDeb=null;
-    if(searchEl.value!==appliedKeyword)applyFilter({reuseView:true,queryChange:true});
+    const pane=keywordPane;
+    keywordPane=null;
+    if(searchEl.value!==appliedKeyword)applyFilter({reuseView:true,queryChange:true,keywordPane:pane});
   },150);
 }
+// Keep a pending keyword refresh on the touched scroll surface. Hand off only
+// the search caret, before selection handlers run, without consuming the touch.
+window.addEventListener("pointerdown",e=>{
+  if(e.pointerType!=="touch" || !e.isPrimary || viewMode!=="table" || !tableWrap.contains(e.target))return;
+  if(pendingKeyword!==null)keywordPane=e.target.closest(".tbody-wrap");
+  if(document.activeElement!==searchEl || searchComposing)return;
+  const end=searchEl.selectionEnd;
+  if(searchEl.selectionStart!==end)searchEl.setSelectionRange(end,end);
+  searchEl.blur();
+},{capture:true,passive:true});
 searchEl.addEventListener("focus",()=>{keywordCleared=false;});
 searchEl.addEventListener("compositionstart",()=>{
   searchComposing=true;keywordCleared=false;
