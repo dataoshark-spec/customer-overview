@@ -4603,7 +4603,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.30B";
+const APP_VERSION = "2026.12.30C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13316,6 +13316,12 @@ function cancelKeywordFilter(){
   if(keywordFrame){cancelAnimationFrame(keywordFrame); keywordFrame=0;}
   clearTimeout(_searchDeb); _searchDeb=null; pendingKeyword=null; keywordPane=null;
 }
+let retainKeywordCells;
+function applyKeywordFilter(pane){
+  const restore=retainKeywordCells?.();
+  applyFilter({reuseView:true,queryChange:true,keywordPane:pane});
+  restore?.();
+}
 function scheduleKeywordFilter(){
   if(keywordFrame){cancelAnimationFrame(keywordFrame); keywordFrame=0;}
   showKeywordClear();
@@ -13331,7 +13337,7 @@ function scheduleKeywordFilter(){
     pendingKeyword=null; _searchDeb=null;
     const pane=keywordPane;
     keywordPane=null;
-    if(searchEl.value!==appliedKeyword)applyFilter({reuseView:true,queryChange:true,keywordPane:pane});
+    if(searchEl.value!==appliedKeyword)applyKeywordFilter(pane);
   },150);
 }
 // Only watch while mobile table search has focus. Do not change viewport or keyboard policy.
@@ -13440,7 +13446,7 @@ keywordClear.addEventListener("click",()=>{
   keywordPanAfterIME=false; keywordCleared=true; searchComposing=false; keywordSelection=null;
   cancelKeywordFilter();
   searchEl.value=""; showKeywordClear();
-  if(appliedKeyword!=="")applyFilter({reuseView:true,queryChange:true});
+  if(appliedKeyword!=="")applyKeywordFilter();
   else syncSearchHint();
 });
 /* search-help:start */
@@ -21930,11 +21936,37 @@ toggle.onclick=()=>{if(active||ready())userBulkMode(!active)};
 toggle.setAttribute('aria-pressed','false');
 new MutationObserver(update).observe(listView,{attributes:true,attributeFilter:['class']});
 new MutationObserver(update).observe(table,{attributes:true,attributeFilter:['class']});
-new MutationObserver(changes=>{
+const rowsChanged=changes=>changes.some(c=>c.target===table||c.target.nodeName==='TBODY'||c.target.nodeName==='TR');
+const rowObserver=new MutationObserver(changes=>{
  // A repaint, a different set of columns or a reordered list invalidates DOM coordinates.
- if((active||chosen.size||mouse||lastSingle)&&changes.some(c=>c.target===table||c.target.nodeName==='TBODY'||c.target.nodeName==='TR'))switchMode(false);
+ if((active||chosen.size||mouse||lastSingle)&&rowsChanged(changes))switchMode(false);
  update();
-}).observe(table,{childList:true,subtree:true});
+});
+rowObserver.observe(table,{childList:true,subtree:true});
+// Only a synchronous keyword refresh may carry touch selection through a repaint.
+// Never restore by row number, or keep cells excluded by an earlier search.
+retainKeywordCells=()=>{
+ if(!active || !ready() || press)return;
+ if(rowsChanged(rowObserver.takeRecords())){switchMode(false);return}
+ const fields=visibleTableFields(),editing=editMode,byId=new Map();
+ for(const td of chosen){
+   const id=td.parentElement.dataset.id;
+   if(!byId.has(id))byId.set(id,[]);
+   byId.get(id).push(td.cellIndex);
+ }
+ return ()=>{
+   if(!active || !rowsChanged(rowObserver.takeRecords()))return;
+   if(!ready() || editMode!==editing || fields.join()!==visibleTableFields().join())return switchMode(false);
+   hideMenu();
+   for(const td of chosen)td.classList.remove('bulk-cell');
+   chosen.clear();
+   if(byId.size)for(const tr of table.querySelectorAll('.body-table tr[data-id]')){
+     const cols=byId.get(tr.dataset.id);
+     if(cols)for(const col of cols)if(fields[col] && tr.cells[col])mark(tr.cells[col],true);
+   }
+   controls();
+ };
+};
 coarse.addEventListener('change',update);
 count.onclick=()=>{
  if(!menu.hidden){hideMenu();return}
@@ -22194,6 +22226,7 @@ window.addEventListener('pointerdown',e=>{
  if(tableBrakeDowns.has(e)){guard=true;e.stopImmediatePropagation();return}
  if(menu.contains(target)||count.contains(target)||toggle.contains(target))return;
  hideMenu();
+ if(e.pointerType==='touch' && (target===searchEl || target===keywordClear))return;
  if(!table.contains(target)||target.closest('td.tdel,.thead-wrap,#mark-outside')){
    if(!target.closest('dialog'))switchMode(false);
    return;
