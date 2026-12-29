@@ -4601,7 +4601,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.29B";
+const APP_VERSION = "2026.12.29C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -12989,11 +12989,58 @@ function scheduleKeywordFilter(){
     if(searchEl.value!==appliedKeyword)applyFilter({reuseView:true,queryChange:true,keywordPane:pane});
   },150);
 }
-// Keep a pending keyword refresh on the touched scroll surface. Hand off only
-// the search caret, before selection handlers run, without consuming the touch.
-window.addEventListener("pointerdown",e=>{
-  if(e.pointerType!=="touch" || !e.isPrimary || viewMode!=="table" || !tableWrap.contains(e.target))return;
-  if(pendingKeyword!==null)keywordPane=e.target.closest(".tbody-wrap");
+// Only watch while mobile table search has focus. Do not change viewport or keyboard policy.
+function watchSearchKeyboard(input,inTable,release){
+  const viewport=window.visualViewport;
+  let stop;
+  input.addEventListener("focus",()=>{
+    stop?.();
+    if(!inTable() || !matchMedia("(pointer:coarse)").matches)return;
+    const width=()=>viewport?viewport.width*viewport.scale:innerWidth;
+    const height=()=>viewport?viewport.height*viewport.scale:innerHeight;
+    let across=width(), full=Math.max(height(),innerHeight), opened=false, timer=0;
+    const threshold=()=>Math.max(120,Math.min(200,full*.20));
+    function cancel(){clearTimeout(timer);timer=0;}
+    function restart(){
+      cancel();across=width();full=Math.max(height(),innerHeight);
+      opened=false;
+    }
+    function resize(){
+      if(document.hidden){cancel();return;}
+      if(!inTable() || Math.abs(width()-across)>10){restart();return;}
+      const h=height();
+      if(full-h>=threshold()){cancel();opened=true;return;}
+      // Ignore the suggestion strip, browser controls and intermediate animation frames.
+      if(!opened || h<full-64){cancel();return;}
+      if(timer)return;
+      timer=setTimeout(()=>{
+        timer=0;
+        if(document.activeElement===input && inTable() && !document.hidden &&
+           Math.abs(width()-across)<=10 && height()>=full-64)release();
+      },80);
+    }
+    // Tapping the still-focused field again takes precedence over a pending dismissal.
+    function retap(){if(opened && full-height()<threshold()){cancel();opened=false;}}
+    input.addEventListener("pointerdown",retap);
+    viewport?.addEventListener("resize",resize);
+    window.addEventListener("resize",resize);
+    document.addEventListener("visibilitychange",resize);
+    stop=()=>{
+      cancel();
+      input.removeEventListener("pointerdown",retap);
+      viewport?.removeEventListener("resize",resize);
+      window.removeEventListener("resize",resize);
+      document.removeEventListener("visibilitychange",resize);
+      input.removeEventListener("blur",stop);
+      stop=null;
+    };
+    input.addEventListener("blur",stop);
+    resize();
+  });
+}
+function releaseTableSearch(){
+  // A keyboard dismissal has no touch target. Keep a pending filter on this pane.
+  if(pendingKeyword!==null && !keywordPane)keywordPane=tableWrap.querySelector(".tbody-wrap");
   if(document.activeElement!==searchEl)return;
   keywordPanAfterIME=searchComposing;
   // Let the IME finish on blur. Moving its selection first can cancel the composition.
@@ -13002,6 +13049,13 @@ window.addEventListener("pointerdown",e=>{
     if(searchEl.selectionStart!==end)searchEl.setSelectionRange(end,end);
   }
   searchEl.blur();
+}
+watchSearchKeyboard(searchEl,()=>viewMode==="table",releaseTableSearch);
+// A primary touch may arrive after the keyboard has already released focus.
+window.addEventListener("pointerdown",e=>{
+  if(e.pointerType!=="touch" || !e.isPrimary || viewMode!=="table" || !tableWrap.contains(e.target))return;
+  if(pendingKeyword!==null)keywordPane=e.target.closest(".tbody-wrap");
+  releaseTableSearch();
 },{capture:true,passive:true});
 searchEl.addEventListener("focus",()=>{keywordPanAfterIME=false;keywordCleared=false;});
 searchEl.addEventListener("compositionstart",()=>{
