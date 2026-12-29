@@ -4601,7 +4601,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.29C";
+const APP_VERSION = "2026.12.29D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11205,6 +11205,15 @@ document.addEventListener("copy", e => needClipboardHandler(e, false), true);
 document.addEventListener("cut",  e => needClipboardHandler(e, true),  true);
 
 // ---- toggle handlers ----
+// Only successful manual switches give feedback. Restoring settings and entering the list stay silent.
+function buzzModeChange(){
+  try { if(matchMedia("(pointer:coarse)").matches) navigator.vibrate?.(15); } catch {}
+}
+function toggleUserEditMode(){
+  const before=editMode;
+  setEditMode(!before);
+  if(editMode!==before)buzzModeChange();
+}
 document.getElementById("coverVT").addEventListener("click", e=>{
   const b = e.target.closest("button"); if (!b) return;
   viewMode = (b.dataset.vm === "table") ? "table" : "card"; saveViewMode();
@@ -11324,6 +11333,7 @@ document.getElementById("viewBtn").addEventListener("click", () => {
   else applyPendingMergeIfAny();
           // 關閉表格的類別/連結浮層,避免懸浮殘留
   setViewMode(vm);
+  if(viewMode===vm)buzzModeChange();
   if(vm==="card")restoreSwitchCardPosition(previousTop);
 });
 
@@ -11343,6 +11353,7 @@ function applyExpFocus(){
     if(!persistListPreference("expfocus",next)){toast("展開聚焦未儲存，請再試一次");return;}
     expFocus=next;
     saveExpFocus();applyExpFocus();
+    buzzModeChange();
     window.touchSettings();window.scheduleSync();
     toast(expFocus ? "展開聚焦：開" : "展開聚焦：關");
   });
@@ -11495,6 +11506,7 @@ const discreetDialog = document.getElementById("discreetDialog");
     const message = toggled ? (on ? "低調模式：開" : "低調模式：關") : "";
     window.visibilitySync.mirror();
     window.scheduleVisibilitySync();
+    if (toggled) buzzModeChange();
     if (message) toast(message);
     return true;
   }
@@ -11533,6 +11545,7 @@ const statusHideDialog=document.getElementById("statusHideDialog");
     if(!window.visibilitySync.remember("status",on,[...values],applied))return false;
     const anchor=viewMode==="card" ? visibleCardAnchor() : null;
     exitSelectMode();
+    const wasOn=hiddenStatus.on;
     hiddenStatus={on:on&&values.size>0,values};
     refresh();applyFilter({visibilityChange:true});
     if(anchor){
@@ -11549,6 +11562,7 @@ const statusHideDialog=document.getElementById("statusHideDialog");
     let message=hiddenStatus.on?"隱藏狀態：開":"隱藏狀態：關";
     window.visibilitySync.mirror();
     window.scheduleVisibilitySync();
+    if(hiddenStatus.on!==wasOn)buzzModeChange();
     toast(message);return true;
   }
   function open(){
@@ -11606,7 +11620,7 @@ const statusHideDialog=document.getElementById("statusHideDialog");
     reset();
     if(cancel){e.preventDefault();e.stopImmediatePropagation();}
   },true);
-  button.addEventListener("click",()=>setEditMode(!editMode));
+  button.addEventListener("click",toggleUserEditMode);
 })(document.getElementById("modeBtn"));
 document.getElementById("fltClearAll").addEventListener("click", () => {
   if (!anyColFilter()) return;
@@ -15996,7 +16010,7 @@ document.addEventListener("keydown", e => {
   if (!e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && tabModeToggleAllowed()){
     e.preventDefault();
     flushEditing();                       // 正在編輯的格先落地,避免重繪時漏存
-    setEditMode(!editMode);
+    toggleUserEditMode();
     toast(editMode ? "編輯模式" : "正常模式");
     return;
   }
