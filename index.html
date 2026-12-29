@@ -4603,7 +4603,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.29J";
+const APP_VERSION = "2026.12.30A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11331,6 +11331,7 @@ function restoreSwitchCardPosition(previousTop){
 }
 
 // view-switch-touch:start
+let cardHelpBrakeUntil=0;
 // Chrome can consume a tap to stop inertial scrolling without dispatching click.
 // Only claim a short, stationary tap on these list controls while scrolling.
 (() => {
@@ -11339,11 +11340,17 @@ function restoreSwitchCardPosition(previousTop){
   // Chrome may consume the first tap to end a fling. Only a short touch on
   // the inactive search field may restore focus. Leave native caret placement,
   // selection and scrolling alone, including when a click does follow.
-  let cardPan=false, cardScroll=-Infinity, searchTap=null;
+  let cardPan=false, cardContact=false, cardScroll=-Infinity, searchTap=null;
   const forgetSearchTap=()=>{searchTap=null;};
-  const endCardPan=()=>{cardPan=false;cardScroll=-Infinity;};
+  const endCardPan=()=>{cardContact=cardPan=false;cardScroll=-Infinity;};
   const resetCardTap=()=>{forgetSearchTap();endCardPan();cancelClearTap();stopFixedTap();tablePan=null;};
-  document.addEventListener("scrollend",e=>{if(e.target===document)endCardPan();});
+  // A second swipe can start before scrollend from the previous fling.
+  // Drop the old timestamp without disarming the finger already on a card.
+  document.addEventListener("scrollend",e=>{
+    if(e.target===document){cardScroll=-Infinity;cardPan=cardContact;}
+  });
+  cardsEl.addEventListener("touchend",()=>{cardContact=false;},{capture:true,passive:true});
+  cardsEl.addEventListener("touchcancel",endCardPan,{capture:true,passive:true});
   window.addEventListener("blur",resetCardTap);
   document.addEventListener("visibilitychange",resetCardTap);
   const moved=(p,t)=>Math.hypot(t.clientX-p.x,t.clientY-p.y)>8;
@@ -11392,18 +11399,24 @@ function restoreSwitchCardPosition(previousTop){
   },{capture:true,passive:true});
   // Near the end of a fling Chrome can still issue a native click AFTER
   // scrollend. Remember only the braking finger, never the following tap.
-  let brakingId=null;
+  let brakingId=null, brakingRoot=null;
   window.addEventListener("pointerdown",e=>{
-    brakingId=null;
-    if(e.pointerType!=="touch" || !e.isPrimary || !tablePan?.pan ||
+    brakingId=brakingRoot=null;cardHelpBrakeUntil=0;
+    if(e.pointerType!=="touch" || !e.isPrimary)return;
+    if(viewMode==="card" && performance.now()-cardScroll<140 && cardsEl.contains(e.target)){
+      brakingId=e.pointerId; brakingRoot=cardsEl;
+      return;
+    }
+    if(!tablePan?.pan ||
        performance.now()-tablePan.time>=140 || !tablePan.pane.contains(e.target))return;
-    if(!e.target.closest(".thead-wrap") || tablePan.pane.scrollLeft!==tablePan.left)
-      brakingId=e.pointerId;
+    if(!e.target.closest(".thead-wrap") || tablePan.pane.scrollLeft!==tablePan.left){
+      brakingId=e.pointerId; brakingRoot=tableWrap;
+    }
   },{capture:true,passive:true});
   window.addEventListener("click",e=>{
-    if(brakingId===null || !e.detail || !tableWrap.contains(e.target) ||
+    if(brakingId===null || !e.detail || !brakingRoot.contains(e.target) ||
        (e.pointerId>0 && e.pointerId!==brakingId))return;
-    brakingId=null;
+    brakingId=brakingRoot=null;
     e.preventDefault();e.stopImmediatePropagation();
   },true);
   const fixedControls="#backBtn,#listCountPrev,#listCountNext,#listCountToggle,#bulkCount,#listGear,#listLed,#tabs .tab,#catManage,#searchHelpBtn,#bulkTouch,#fab,#sortBtn,#fltClearAll,#tryUndo,#tryRedo";
@@ -11413,13 +11426,20 @@ function restoreSwitchCardPosition(previousTop){
   function watchFixedTap(e,pan){
     const b=e.target.closest("button");
     if(!b || b.disabled || !listView.contains(b))return;
-    const heading=b.matches(".thead-wrap .th-flt[data-flt]") && pan.pane.contains(b);
+    const view=viewMode;
+    const heading=pan && b.matches(".thead-wrap .th-flt[data-flt]") && pan.pane.contains(b);
+    const footer=!pan && selectMode && editMode && selbar.contains(b) && (b===selCancel || b===selDelete);
     // Rows move on either axis. A sticky heading is fixed only on a vertical fling.
     if(heading ? pan.pane.scrollLeft!==pan.left :
-       !(b.closest(".list-header") && b.matches(fixedControls)))return;
+       !footer && !(b.closest(".list-header") && b.matches(fixedControls)))return;
     const t=e.touches[0], hit=v=>b.contains(document.elementFromPoint(v.clientX,v.clientY));
     if(!hit(t))return;
     const p={x:t.clientX,y:t.clientY}, edit=editMode, cat=currentCat, value=searchEl.value;
+    // Only snapshot a card selection for the two fixed footer controls.
+    // Preserve the original delete confirmation and never tap its OK button.
+    const state=dataState, rows=items, countNode=footer && selCount.firstChild;
+    const selectionKey=()=>JSON.stringify([[...selected],items.filter(row=>selected.has(row.id))]);
+    const selection=footer ? selectionKey() : null;
     fixedTap=new AbortController();
     const opt={signal:fixedTap.signal,capture:true,passive:true};
     let blocked=false;
@@ -11432,15 +11452,23 @@ function restoreSwitchCardPosition(previousTop){
     b.addEventListener("touchend",v=>{
       stopFixedTap();
       const end=v.changedTouches[0];
+      if(footer && (!selectMode || countNode!==selCount.firstChild || state!==dataState || rows!==items ||
+                    selection!==selectionKey() || !selbar.contains(b))){
+        if(v.cancelable)v.preventDefault();
+        return;
+      }
       if(!v.isTrusted || v.defaultPrevented || v.touches.length || v.changedTouches.length!==1 ||
          end.identifier!==t.identifier || v.timeStamp-e.timeStamp>350 || blocked || controlTouch() ||
-         moved(p,end) || viewMode!=="table" || !listView.classList.contains("active") ||
-         editMode!==edit || currentCat!==cat || searchEl.value!==value || !pan.pane.isConnected ||
+         moved(p,end) || viewMode!==view || !listView.classList.contains("active") ||
+         editMode!==edit || currentCat!==cat || searchEl.value!==value || (pan && !pan.pane.isConnected) ||
          b.disabled || !hit(end) || (heading && pan.pane.scrollLeft!==pan.left))return;
       // Claim a single tap, never a drag. Use the normal handler including its guards.
       if(!v.cancelable)return;
       v.preventDefault();
       b.click();
+      // One last document scroll can arrive just after this tap opened Help.
+      // The next press or a new scroll gesture must still close it normally.
+      if(!pan && b===searchHelpBtn && !searchHelpPop.hidden)cardHelpBrakeUntil=performance.now()+140;
     },{...opt,passive:false});
   }
   function trackSearchTap(e){
@@ -11490,7 +11518,10 @@ function restoreSwitchCardPosition(previousTop){
       const pane=e.target.closest(".tbody-wrap");
       if(pane && tableWrap.contains(pane))tablePan={pane,left:pane.scrollLeft,pan:false,time:-Infinity};
     }
-    const searchMoving=moving || (viewMode==="card" && now-cardScroll<140);
+    const movingCards=viewMode==="card" && now-cardScroll<140;
+    if(movingCards && e.isTrusted && e.touches.length===1 && listView.classList.contains("active"))
+      watchFixedTap(e,null);
+    const searchMoving=moving || movingCards;
     if(searchMoving && e.touches.length===1 && e.target===searchEl &&
        document.activeElement!==searchEl && !searchComposing){
       const t=e.touches[0];
@@ -11508,7 +11539,7 @@ function restoreSwitchCardPosition(previousTop){
       }
     }
     endCardPan();
-    cardPan=viewMode==="card" && e.touches.length===1 && cardsEl.contains(e.target);
+    cardContact=cardPan=viewMode==="card" && e.touches.length===1 && cardsEl.contains(e.target);
     if(e.touches.length !== 1)return;
     const button = controls.find(b => b.contains(e.target));
     if(!button)return;
@@ -13439,6 +13470,7 @@ document.addEventListener("focusin", e => {
   if (!searchHelpPop.hidden && !searchHelpPop.contains(e.target) && e.target !== searchHelpBtn) closeSearchHelp();
 });
 function closeSearchHelpOnScroll(e){
+  if(e.target===document && performance.now()<cardHelpBrakeUntil)return;
   if (!searchHelpPop.contains(e.target)) closeSearchHelp();
 }
 window.addEventListener("resize", positionSearchHelp);
