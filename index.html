@@ -4603,7 +4603,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.29I";
+const APP_VERSION = "2026.12.29J";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11342,12 +11342,12 @@ function restoreSwitchCardPosition(previousTop){
   let cardPan=false, cardScroll=-Infinity, searchTap=null;
   const forgetSearchTap=()=>{searchTap=null;};
   const endCardPan=()=>{cardPan=false;cardScroll=-Infinity;};
-  const resetCardTap=()=>{forgetSearchTap();endCardPan();cancelClearTap();};
+  const resetCardTap=()=>{forgetSearchTap();endCardPan();cancelClearTap();stopFixedTap();tablePan=null;};
   document.addEventListener("scrollend",e=>{if(e.target===document)endCardPan();});
   window.addEventListener("blur",resetCardTap);
   document.addEventListener("visibilitychange",resetCardTap);
   const moved=(p,t)=>Math.hypot(t.clientX-p.x,t.clientY-p.y)>8;
-  // A tap that stops a card fling may never receive click. Only the visible
+  // A tap that stops a fling may never receive click. Only the visible
   // X owns this fallback. Leave panning and all ordinary clicks native.
   let clearTap=null, suppressUntil=0;
   const searchBox=keywordClear.parentElement;
@@ -11374,13 +11374,75 @@ function restoreSwitchCardPosition(previousTop){
     clearTap=null;
     const blocked=e.defaultPrevented || p.cancelled || controlTouch() || e.touches.length ||
       e.changedTouches.length!==1 || t.identifier!==p.id || e.timeStamp-p.time>350 || moved(p,t) ||
-      viewMode!=="card" || !listView.classList.contains("active") || editMode!==p.edit ||
+      viewMode!==p.view || !listView.classList.contains("active") || editMode!==p.edit ||
       currentCat!==p.cat || searchEl.value!==p.value || keywordClear.disabled ||
       document.elementFromPoint(t.clientX,t.clientY)!==keywordClear;
     if(e.cancelable)e.preventDefault();
     suppressUntil=performance.now()+700;
     if(!blocked)keywordClear.click();
   },{passive:false});
+  // Only follow a native table pan. A scripted scroll or a card fling cannot
+  // qualify a tap here. Do not read layout on every momentum scroll event.
+  let tablePan=null, fixedTap=null;
+  tableWrap.addEventListener("pointercancel",e=>{
+    if(tablePan && e.pointerType==="touch" && tablePan.pane.contains(e.target))tablePan.pan=true;
+  },{passive:true,capture:true});
+  document.addEventListener("scrollend",e=>{
+    if(e.target===tablePan?.pane)tablePan=null;
+  },{capture:true,passive:true});
+  // Near the end of a fling Chrome can still issue a native click AFTER
+  // scrollend. Remember only the braking finger, never the following tap.
+  let brakingId=null;
+  window.addEventListener("pointerdown",e=>{
+    brakingId=null;
+    if(e.pointerType!=="touch" || !e.isPrimary || !tablePan?.pan ||
+       performance.now()-tablePan.time>=140 || !tablePan.pane.contains(e.target))return;
+    if(!e.target.closest(".thead-wrap") || tablePan.pane.scrollLeft!==tablePan.left)
+      brakingId=e.pointerId;
+  },{capture:true,passive:true});
+  window.addEventListener("click",e=>{
+    if(brakingId===null || !e.detail || !tableWrap.contains(e.target) ||
+       (e.pointerId>0 && e.pointerId!==brakingId))return;
+    brakingId=null;
+    e.preventDefault();e.stopImmediatePropagation();
+  },true);
+  const fixedControls="#backBtn,#listCountPrev,#listCountNext,#listCountToggle,#bulkCount,#listGear,#listLed,#tabs .tab,#catManage,#searchHelpBtn,#bulkTouch,#fab,#sortBtn,#fltClearAll,#tryUndo,#tryRedo";
+  function stopFixedTap(){
+    fixedTap?.abort();fixedTap=null;
+  }
+  function watchFixedTap(e,pan){
+    const b=e.target.closest("button");
+    if(!b || b.disabled || !listView.contains(b))return;
+    const heading=b.matches(".thead-wrap .th-flt[data-flt]") && pan.pane.contains(b);
+    // Rows move on either axis. A sticky heading is fixed only on a vertical fling.
+    if(heading ? pan.pane.scrollLeft!==pan.left :
+       !(b.closest(".list-header") && b.matches(fixedControls)))return;
+    const t=e.touches[0], hit=v=>b.contains(document.elementFromPoint(v.clientX,v.clientY));
+    if(!hit(t))return;
+    const p={x:t.clientX,y:t.clientY}, edit=editMode, cat=currentCat, value=searchEl.value;
+    fixedTap=new AbortController();
+    const opt={signal:fixedTap.signal,capture:true,passive:true};
+    let blocked=false;
+    const track=v=>{if(moved(p,v)||v.getCoalescedEvents?.().some(m=>moved(p,m)))blocked=true;};
+    b.addEventListener("pointermove",track,opt);
+    b.addEventListener("pointerup",track,opt);
+    b.addEventListener("touchmove",v=>track(v.touches[0]),opt);
+    b.addEventListener("pointercancel",stopFixedTap,opt);
+    b.addEventListener("touchcancel",stopFixedTap,opt);
+    b.addEventListener("touchend",v=>{
+      stopFixedTap();
+      const end=v.changedTouches[0];
+      if(!v.isTrusted || v.defaultPrevented || v.touches.length || v.changedTouches.length!==1 ||
+         end.identifier!==t.identifier || v.timeStamp-e.timeStamp>350 || blocked || controlTouch() ||
+         moved(p,end) || viewMode!=="table" || !listView.classList.contains("active") ||
+         editMode!==edit || currentCat!==cat || searchEl.value!==value || !pan.pane.isConnected ||
+         b.disabled || !hit(end) || (heading && pan.pane.scrollLeft!==pan.left))return;
+      // Claim a single tap, never a drag. Use the normal handler including its guards.
+      if(!v.cancelable)return;
+      v.preventDefault();
+      b.click();
+    },{...opt,passive:false});
+  }
   function trackSearchTap(e){
     const p=searchTap;
     if(!p || e.pointerType!=="touch")return;
@@ -11397,7 +11459,7 @@ function restoreSwitchCardPosition(previousTop){
     const p=searchTap,t=e.changedTouches[0];
     forgetSearchTap();
     if(!p || !e.isTrusted || e.defaultPrevented || e.touches.length || e.changedTouches.length!==1 ||
-       t.identifier!==p.id || e.timeStamp-p.time>350 || moved(p,t) || viewMode!=="card" ||
+       t.identifier!==p.id || e.timeStamp-p.time>350 || moved(p,t) || viewMode!==p.view || !listView.classList.contains("active") ||
        document.activeElement!==p.focus || searchEl.disabled || searchEl.readOnly ||
        document.elementFromPoint(t.clientX,t.clientY)!==searchEl)return;
     searchEl.focus({preventScroll:true});
@@ -11405,6 +11467,7 @@ function restoreSwitchCardPosition(previousTop){
   document.addEventListener("scroll", e => {
     if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
     if(cardPan && e.target===document)cardScroll=lastScroll;
+    if(tablePan && e.target===tablePan.pane)tablePan.time=lastScroll;
   }, {capture:true, passive:true});
   const cancel = () => { press = null; };
   document.addEventListener("touchstart", e => {
@@ -11412,19 +11475,35 @@ function restoreSwitchCardPosition(previousTop){
     cancel();
     const now = performance.now();
     forgetSearchTap();
-    if(viewMode==="card" && e.touches.length===1 && e.target===searchEl &&
-       now-cardScroll<140 && document.activeElement!==searchEl && !searchComposing){
+    stopFixedTap();
+    const recent=tablePan;
+    tablePan=null;
+    const inTable=viewMode==="table" && e.touches.length===1 && e.isTrusted && listView.classList.contains("active");
+    const moving=inTable && recent?.pan && recent.pane.isConnected && now-recent.time<140;
+    if(inTable){
+      if(moving){
+        // The pointerdown text editor is armed before touchstart. A braking
+        // finger must not enter an editor on pointerup, even without a click.
+        if(pendingTextTap?.scroller===recent.pane)clearTouchTextGesture();
+        watchFixedTap(e,recent);
+      }
+      const pane=e.target.closest(".tbody-wrap");
+      if(pane && tableWrap.contains(pane))tablePan={pane,left:pane.scrollLeft,pan:false,time:-Infinity};
+    }
+    const searchMoving=moving || (viewMode==="card" && now-cardScroll<140);
+    if(searchMoving && e.touches.length===1 && e.target===searchEl &&
+       document.activeElement!==searchEl && !searchComposing){
       const t=e.touches[0];
-      searchTap={id:t.identifier,x:t.clientX,y:t.clientY,time:e.timeStamp,focus:document.activeElement};
+      searchTap={view:viewMode,id:t.identifier,x:t.clientX,y:t.clientY,time:e.timeStamp,focus:document.activeElement};
     }
     if(e.touches.length!==1)cancelClearTap();
     else{
       clearTap=null;
-      if(e.target===keywordClear && viewMode==="card" && now-cardScroll<140 &&
+      if(e.target===keywordClear && searchMoving &&
          listView.classList.contains("active") && searchEl.value && !keywordClear.disabled){
         const t=e.touches[0];
         if(document.elementFromPoint(t.clientX,t.clientY)===keywordClear)
-          clearTap={id:t.identifier,x:t.clientX,y:t.clientY,time:e.timeStamp,
+          clearTap={view:viewMode,id:t.identifier,x:t.clientX,y:t.clientY,time:e.timeStamp,
                     value:searchEl.value,cat:currentCat,edit:editMode};
       }
     }
