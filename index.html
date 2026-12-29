@@ -4601,7 +4601,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.29A";
+const APP_VERSION = "2026.12.29B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -12963,6 +12963,7 @@ categoryStrip.parentElement.addEventListener("click", e => {
 });
 // Read the actual input, including uncommitted IME text. Only the list waits 150 ms.
 let searchComposing=false, keywordSelection=null, keywordCleared=false;
+let keywordPanAfterIME=false;
 function showKeywordClear(){
   keywordClear.classList.toggle("show",!!searchEl.value);
 }
@@ -12977,6 +12978,9 @@ function scheduleKeywordFilter(){
   if(value===pendingKeyword)return;
   cancelKeywordFilter();
   if(value===appliedKeyword)return;
+  // The keyboard may commit a different value after blur, restarting the debounce
+  // while the user's finger is still scrolling the results, even from zero rows.
+  if(keywordPanAfterIME && viewMode==="table")keywordPane=tableWrap.querySelector(".tbody-wrap");
   pendingKeyword=value;
   _searchDeb=setTimeout(()=>{
     pendingKeyword=null; _searchDeb=null;
@@ -12990,12 +12994,16 @@ function scheduleKeywordFilter(){
 window.addEventListener("pointerdown",e=>{
   if(e.pointerType!=="touch" || !e.isPrimary || viewMode!=="table" || !tableWrap.contains(e.target))return;
   if(pendingKeyword!==null)keywordPane=e.target.closest(".tbody-wrap");
-  if(document.activeElement!==searchEl || searchComposing)return;
-  const end=searchEl.selectionEnd;
-  if(searchEl.selectionStart!==end)searchEl.setSelectionRange(end,end);
+  if(document.activeElement!==searchEl)return;
+  keywordPanAfterIME=searchComposing;
+  // Let the IME finish on blur. Moving its selection first can cancel the composition.
+  if(!searchComposing){
+    const end=searchEl.selectionEnd;
+    if(searchEl.selectionStart!==end)searchEl.setSelectionRange(end,end);
+  }
   searchEl.blur();
 },{capture:true,passive:true});
-searchEl.addEventListener("focus",()=>{keywordCleared=false;});
+searchEl.addEventListener("focus",()=>{keywordPanAfterIME=false;keywordCleared=false;});
 searchEl.addEventListener("compositionstart",()=>{
   searchComposing=true;keywordCleared=false;
   const {value,selectionStart:start,selectionEnd:end}=searchEl;
@@ -13030,7 +13038,7 @@ searchEl.addEventListener("input",e=>{
 keywordClear.addEventListener("click",()=>{
   // End native composition before clearing. A late IME event must not undo the click.
   if(searchComposing)searchEl.blur();
-  keywordCleared=true; searchComposing=false; keywordSelection=null;
+  keywordPanAfterIME=false; keywordCleared=true; searchComposing=false; keywordSelection=null;
   cancelKeywordFilter();
   searchEl.value=""; showKeywordClear();
   if(appliedKeyword!=="")applyFilter({reuseView:true,queryChange:true});
