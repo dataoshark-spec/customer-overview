@@ -1478,6 +1478,7 @@
   .th-flt:focus-visible{outline:1px solid currentColor;outline-offset:-2px;}
   @media(forced-colors:none){
     .th-flt[data-pointer-focus]:focus-visible{outline:none;box-shadow:none;}
+#catManage[data-pointer-focus]:focus-visible,#sortBtn[data-pointer-focus]:focus-visible{outline:none;box-shadow:none;}
   }
   .th-flt .fmk{display:none;position:absolute;top:3px;right:3px;width:5px;height:5px;background:#FFCB47;clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none;}
   .th-flt.on .fmk{display:block;}
@@ -4602,10 +4603,60 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.29F";
+const APP_VERSION = "2026.12.29G";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
+
+// Track only an actionable touch. A short swipe can produce a click even
+// when the finger has returned to its starting point. Never cancel scrolling.
+const controlTouch = (() => {
+  let press=null;
+  const options={capture:true,passive:true};
+  function detach(){
+    window.removeEventListener("pointermove",move,true);
+    window.removeEventListener("pointerup",end,true);
+    window.removeEventListener("pointercancel",end,true);
+  }
+  function cancel(){
+    if(!press)return;
+    press.blocked=true;
+    detach();
+  }
+  function move(e){
+    const p=press;
+    if(!p||p.id!==e.pointerId||p.blocked)return;
+    const beyond=v=>Math.hypot(v.clientX-p.x,v.clientY-p.y)>8;
+    if(beyond(e)||e.getCoalescedEvents?.().some(beyond))cancel();
+  }
+  function end(e){
+    if(press?.id!==e.pointerId)return;
+    if(e.type==="pointercancel")cancel();else move(e);
+    detach();
+  }
+  window.addEventListener("pointerdown",e=>{
+    if(press)cancel();
+    if(!e.isPrimary)return;
+    press=null;
+    if(e.pointerType!=="touch"||e.button!==0)return;
+    const control=e.target.closest?.("button,#f_date,input[type=checkbox],input[type=radio],#discreetDialog label,#statusHideDialog label,.mark-inheritance,.fopt,.opt-rename-row,[role=option],[role=button],#cards article[data-id]");
+    if(!control||control.closest("#tableWrap.bulk-touch-selecting .tbody-wrap")||control.matches(".th-flt,.col-resize,.need-order-handle,.cat-drag,.opt-drag,[data-order-handle]"))return;
+    press={id:e.pointerId,x:e.clientX,y:e.clientY,blocked:false};
+    window.addEventListener("pointermove",move,options);
+    window.addEventListener("pointerup",end,options);
+    window.addEventListener("pointercancel",end,options);
+  },options);
+  window.addEventListener("blur",cancel);
+  window.addEventListener("pagehide",cancel);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)cancel();});
+  window.addEventListener("click",e=>{
+    if(!press||!e.detail||e.pointerId>0 && e.pointerId!==press.id)return;
+    const blocked=press.blocked;
+    press=null;
+    if(blocked){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+  return id=>!!press?.blocked&&(id==null||press.id===id);
+})();
 function todayROC(){
   const d = new Date();
   const y = d.getFullYear() - 1911;
@@ -5252,6 +5303,7 @@ const listCounter=(()=>{
     ignoreClick=false;mode=mode==="types"?"total":"types";pages=[];page=0;
     try{if(storageOK)localStorage.setItem(KEY,mode);}catch(err){}
     layout();
+    tapFeedback();
   });
   button.addEventListener("pointerdown",e=>{
     ignoreClick=false;
@@ -6644,11 +6696,12 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   if(tag==="button")el.type="button";
   parent.append(el);return el;
  }
- function apply(order,btn,keyboard=true){
+ function apply(order,btn,keyboard=true,feedback=15){
   if(!scope.isConnected)return;
   if(order && order.join()!==sequence().join()){
    const saved=writeOrder(order);refresh();
    if(saved===false)return;
+      tapFeedback(feedback);
   }
   if(keyboard)btn.focus({preventScroll:true});
  }
@@ -6768,6 +6821,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    if(lift?.id!==e.pointerId)return;
    const inside=commit && inList(e);
    const next=inside && (lift.moving || Math.abs(e.clientY-lift.start)>=5)?miniTarget(e.clientY-lift.start+lift.offset):order;
+      if(next.join()!==order.join())tapFeedback();
    lift=null;settle(next);
   }
   function inList(e){
@@ -6818,6 +6872,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     lift.outside=false;
     const i=order.indexOf(key),step=lift.step,dy=e.clientY-lift.start+lift.offset;
     if(!lift.moving){
+          buzzModeChange();
      lift.moving=true;
      for(const [k,el] of rows)el.classList.add(k===key?"dragging":"mini-shift");
     }
@@ -6893,6 +6948,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
   // Capture the grip before committing an IME can scroll the form. Measure the preview after blur.
   releaseNoteEditor(d);
   if(drag!==d)return;
+    if(d.touch)buzzModeChange();
   d.order=sequence();d.box=new Map();
   // Orientation is fixed when the handle is pressed.
   d.desktop=d.mouse && matchMedia("(width>860px)").matches;
@@ -7128,6 +7184,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    if(blocked&&e.detail){blocked=false;return;}
    if(cardMenu && btn.getAttribute("aria-expanded")==="true"){closeNeedOrderUI();return;}
    if(cardMenu)cardMenu(sg,btn);else openMini(sg,btn);
+      if(needOrderBusy)tapFeedback();
   };
   btn.onkeydown=e=>{
    if(!vector[e.key])return;
@@ -7176,7 +7233,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    const changed=d.layer&&d.target>=0&&d.next.join()!==d.order.join();
    stop(changed);
    if(changed){
-    apply(d.next,btn,false);
+    apply(d.next,btn,false,10);
     if(d.compact && scope.isConnected && sequence().join()===d.next.join())revealDrop(d);
    }
   };
@@ -7230,6 +7287,7 @@ function initNeedOrderControls(scope,readRecord,writeOrder){
   const next=swappedNeedOrder(needOrder(it),source,target);
   const saved=writeOrder(next);refresh();
   if(saved===false)return;
+    tapFeedback();
   if(keyboard)handles.get(source).focus({preventScroll:true});
  }
  function openMenu(sg,btn){
@@ -7326,7 +7384,7 @@ function initNeedFontControls(root, readRecord, writeSize){
       const it = readRecord(); if (!it) return;
       const sg = +btn.dataset.seg;
       const size = Math.max(70, Math.min(180, needFontPercent(it, sg) + +btn.dataset.fontDelta));
-      if (size !== needFontPercent(it, sg)) writeSize(sg, size);
+      if (size !== needFontPercent(it, sg)) { writeSize(sg, size); if(!window._saveError)tapFeedback(); }
       refresh();
     });
   });
@@ -10303,6 +10361,7 @@ function drawTableChoice(it){
     previewChoice(d);
     panel.scrollTop=0;
     d.rows.get(v).btn.focus({preventScroll:true});
+    buzzModeChange();
   });
   refreshTableChoice(d);
 }
@@ -10374,6 +10433,7 @@ function pickTableChoice(e){
   if(d.panel.__lp&&e.type==="click"){d.panel.__lp=false;return;}
   const v=btn.dataset.key??btn.dataset.v;
   if(v ? d.rows.get(v)?.btn!==btn : btn!==d.empty)return;
+  const previous=d.values;
   d.picked=v;
   d.cleared=!v;
   if(!v)d.values=[];
@@ -10396,8 +10456,8 @@ function pickTableChoice(e){
   // Only a first, explicit pick of an existing option in a previously empty cell commits.
   // Clearing an existing cell in this draft must never change its confirmation rule.
   if(!d.original.length && v && !d.added.has(v) && d.values.length===1 && d.values[0]===v){
-    saveTableChoice(d);
-  }
+    saveTableChoice(d,10);
+  }else if(!DataCore.equal(previous,d.values))tapFeedback();
 }
 function validateChoiceValue(d,v){
   const limit=d.field==="cat"?100:2000;
@@ -10405,7 +10465,7 @@ function validateChoiceValue(d,v){
   if(d.field==="cat")return true;
   return canAddRecordOption(d.key,v);
 }
-function saveTableChoice(d){
+function saveTableChoice(d,feedback=15){
   if(tableChoice!==d||d.composing||d.save.disabled)return;
   const {field,key,id,trigger,multi}=d;
   const item=tFindItem(trigger);
@@ -10448,6 +10508,7 @@ function saveTableChoice(d){
   clearStatusFailureToast();
   d.preview=false;
   markChoiceBlank(d,!values.length);
+  tapFeedback(feedback);
   item[field]=edit.value;
   item.updatedAt=edit.updatedAt;
   if(field==="pType"||field==="pNum")item.parking=fmtParking(fieldPrimary(item,"pType"),fieldPrimary(item,"pNum"));
@@ -10523,6 +10584,7 @@ function openCatMenu(trigger){
   startTableChoice(catmenu,trigger,"cat","cat");
   const r = trigger.getBoundingClientRect();/* menu-scroll-anchor:start */catMenuAnchorBox=r;/* menu-scroll-anchor:end */
   catmenu.classList.add("show");
+  tapFeedback();
   document.addEventListener("scroll", dismissCatOnScroll, {capture:true,passive:true});
   sizeTableChoice(catmenu);
   catmenu.scrollTop=0;
@@ -10576,6 +10638,7 @@ function openOptMenu(trigger){
   // Opening a picker is read-only; removed options remain in the customer's saved values.
   if(!startTableChoice(toptmenu,trigger,toptField,toptKey)){toptTrigger=null;return;}
   toptmenu.classList.add("show");
+  tapFeedback();
   document.addEventListener("scroll", dismissOptOnScroll, {capture:true,passive:true});
   sizeTableChoice(toptmenu);
   toptmenu.scrollTop=0;
@@ -10645,6 +10708,7 @@ function openTableCal(trigger){
         return;
       }
       window.scheduleSync();
+      tapFeedback();
       const lbl = trigger.querySelector(".topt-label");
       if (lbl) lbl.innerHTML = tableDateLabelHTML(nv);
       trigger.dataset.fullDate = nv;
@@ -10723,6 +10787,7 @@ function bindOptionReorder(menu, renderMenu, getKey){
     if (!firstMove) handle.setPointerCapture(down.pointerId);
     clearOrderPress();
     row.classList.add("dragging");
+    if(down.pointerType==="touch")buzzModeChange();
     document.body.style.userSelect = "none";
 
     function position(){
@@ -10783,6 +10848,7 @@ function bindOptionReorder(menu, renderMenu, getKey){
       const order = rows.map(el => el.dataset.v);
       order.splice(target, 0, order.splice(from, 1)[0]);
       renderMenu(order, target);
+      if(down.pointerType==="touch")tapFeedback();
     }
     function up(e){
       if (e.pointerId !== down.pointerId) return;
@@ -10822,6 +10888,7 @@ function addTableRow(){
   if (!editMode){ editMode = true; saveEditMode(); }
   if(previousFilters){saveColFilterState();window.touchSettings();}
   searchEl.value="";
+  buzzModeChange();
   window.scheduleSync();
   applyFilter({adding:!previousFilters});
   const row = tableWrap.querySelector(`tr[data-id="${it.id}"]`);
@@ -10870,6 +10937,7 @@ function openLinkPop(chip){
   let top = r.bottom + 6; if (top + lpop.offsetHeight > vh - 8) top = Math.max(8, r.top - lpop.offsetHeight - 6);
   lpop.style.left = left + "px"; lpop.style.top = top + "px";
   lpRefresh(); lpInput.focus(); lpInput.select();
+  tapFeedback();
   setTimeout(()=>document.addEventListener("click", lpOutside), 0);
 }
 function lpOutside(e){ if (e.target.closest("#linkpop") || e.target.closest(".tchip") || e.target.closest(".need-link-chip")) return; commitLink(); }
@@ -10883,7 +10951,7 @@ function commitLink(explicit=false){
       else { nd.chip.remove(); }
       if (nd.ed && nd.ed.isConnected && nd.ed.classList.contains("needexp-ed")){
         const wx = nd.ed.closest(".needexp");
-        if (wx && commitNeedEditor(nd.ed).status==="unchanged" && same)notifyUnchanged();
+        if(wx){const result=commitNeedEditor(nd.ed);if(result.status==="unchanged"&&same)notifyUnchanged();else if(explicit===true&&result.status==="saved")buzzModeChange();}
       }                                           // 表單欄位(.fneed-ed):儲存時才序列化,這裡不用提交
     }
     closeLinkPop(); return;
@@ -10892,7 +10960,7 @@ function commitLink(explicit=false){
   const url = lpInput.value.trim();
   lpChip.dataset.url = url; lpChip.classList.toggle("on", !!url);
   const it = tFindItem(lpChip);
-  if (it){ const field = CHIP_FIELD[lpChip.dataset.label]; if (field){ const v = url || null; if (it[field] !== v){ it[field] = v; it.updatedAt = Date.now(); saveItems(); onLocalChange("data"); } } }
+  if (it){ const field = CHIP_FIELD[lpChip.dataset.label]; if (field){ const v = url || null; if (it[field] !== v){ it[field] = v; it.updatedAt = Date.now(); const ok=saveItems(); onLocalChange("data"); if(explicit===true&&ok!==false)buzzModeChange(); } } }
   closeLinkPop();
 }
 function closeLinkPop(){ document.removeEventListener("click", lpOutside); lpop.classList.remove("show"); lpChip = null; lpNeed = null; }
@@ -10912,6 +10980,7 @@ function openLinkPopNeed(chip){
   let top = r.bottom + 6; if (top + lpop.offsetHeight > vh - 8) top = Math.max(8, r.top - lpop.offsetHeight - 6);
   lpop.style.left = left + "px"; lpop.style.top = top + "px";
   lpRefresh(); lpInput.focus(); lpInput.select();
+  tapFeedback();
   setTimeout(()=>document.addEventListener("click", lpOutside), 0);
 }
 lpInput.addEventListener("input", lpRefresh);
@@ -10923,7 +10992,7 @@ lpInput.addEventListener("keydown", e=>{
   }
 });
 document.getElementById("lpDone").addEventListener("click", ()=>commitLink(true));
-document.getElementById("lpClear").addEventListener("click", ()=>{ lpInput.value=""; lpRefresh(); lpInput.focus(); });
+document.getElementById("lpClear").addEventListener("click", ()=>{ if(lpInput.value)tapFeedback();lpInput.value=""; lpRefresh(); lpInput.focus(); });
 document.getElementById("lpPaste").addEventListener("click", ()=>{
   if (navigator.clipboard && navigator.clipboard.readText){ navigator.clipboard.readText().then(t=>{ lpInput.value=(t||"").trim(); lpRefresh(); lpInput.focus(); }).catch(()=>lpInput.focus()); }
   else lpInput.focus();
@@ -10973,8 +11042,9 @@ function trackTableActionTouch(e){
   const dx = t.x - e.clientX, dy = t.y - e.clientY;
   // A slight finger wobble within a picker still counts as a tap.
   // Native scrolling, crossing its edge, and cancelled gestures stay suppressed.
-  const tolerance=t.button?.matches(".tcat-trigger,.topt-trigger") ? 8 : 3;
-  if (!t.moved && Math.hypot(dx,dy) >= tolerance){
+  const allowWobble=t.button?.matches(".tcat-trigger,.topt-trigger,.tdel button[data-act=del]");
+  const distance=Math.hypot(dx,dy);
+  if (!t.moved && (allowWobble ? distance>8 : distance>=3)){
     t.moved = true;
     if (_tdelLp.t) _tdelLpCancel();
   }
@@ -11207,9 +11277,10 @@ document.addEventListener("cut",  e => needClipboardHandler(e, true),  true);
 
 // ---- toggle handlers ----
 // Only successful manual switches give feedback. Restoring settings and entering the list stay silent.
-function buzzModeChange(){
-  try { if(matchMedia("(pointer:coarse)").matches) navigator.vibrate?.(15); } catch {}
+function tapFeedback(ms=10){
+  try { if(matchMedia("(pointer:coarse)").matches) navigator.vibrate?.(ms); } catch {}
 }
+function buzzModeChange(){ tapFeedback(15); }
 function toggleUserEditMode(){
   const before=editMode;
   setEditMode(!before);
@@ -11218,7 +11289,7 @@ function toggleUserEditMode(){
 document.getElementById("coverVT").addEventListener("click", e=>{
   const b = e.target.closest("button"); if (!b) return;
   viewMode = (b.dataset.vm === "table") ? "table" : "card"; saveViewMode();
-  openList("");
+  if(openList("")!==false)buzzModeChange();
 });
 
 let switchCardPosition = null;
@@ -11299,7 +11370,7 @@ function restoreSwitchCardPosition(previousTop){
       cancel();
       if(!start || start.button !== button || !e.cancelable || e.defaultPrevented || e.touches.length ||
           !t || t.identifier !== start.id) return;
-      if(start.moved || Math.hypot(t.clientX-start.x,t.clientY-start.y)>start.limit ||
+      if(controlTouch() || start.moved || Math.hypot(t.clientX-start.x,t.clientY-start.y)>start.limit ||
           !button.contains(document.elementFromPoint(t.clientX,t.clientY))){
         e.preventDefault();
         return;
@@ -11391,6 +11462,7 @@ function bindVisibilityButton(button,dialog,openDialog,toggle){
            button.contains(document.elementFromPoint(e.clientX,e.clientY));
   }
   function showChoices(){
+    if(hold?.touch&&controlTouch(hold.id)){cancelHold();return;}
     const touch=hold?.touch&&!dialog.open;
     stopHold();
     suppressTap = true;
@@ -11509,7 +11581,7 @@ const discreetDialog = document.getElementById("discreetDialog");
     const message = toggled ? (on ? "低調模式：開" : "低調模式：關") : "";
     window.visibilitySync.mirror();
     window.scheduleVisibilitySync();
-    if (toggled) buzzModeChange();
+    if (toggled||applied) buzzModeChange();
     if (message) toast(message);
     return true;
   }
@@ -11565,7 +11637,7 @@ const statusHideDialog=document.getElementById("statusHideDialog");
     let message=hiddenStatus.on?"隱藏狀態：開":"隱藏狀態：關";
     window.visibilitySync.mirror();
     window.scheduleVisibilitySync();
-    if(hiddenStatus.on!==wasOn)buzzModeChange();
+    if(applied||hiddenStatus.on!==wasOn)buzzModeChange();
     toast(message);return true;
   }
   function open(){
@@ -11630,7 +11702,7 @@ document.getElementById("fltClearAll").addEventListener("click", () => {
   if (typeof closeOtherOverlays === "function") closeOtherOverlays("");   // 先關掉篩選彈窗/下拉/展開
   const saved = clearAllColFilters();
   applyFilter();
-  if (saved) toast("已清除所有欄位篩選");
+  if (saved) { buzzModeChange();toast("已清除所有欄位篩選"); }
 });
 
 // ---- 表格欄位篩選(區域/類型/預算/車位) ----
@@ -11799,11 +11871,12 @@ function dateFilterPanel(body){
     const value=draft[active]||draft.lo||draft.hi;
     month=value?monthOf(timeOf(value)):thisMonth;
     render();cal.showModal();cal.scrollTop=0;
+    tapFeedback();
     (grid.querySelector('[data-range-day="'+value+'"]')||grid.querySelector("button")).focus({preventScroll:true});
   }
   function back(accept){
     if(!cal.open || (accept && part("done").disabled))return;
-    if(accept){Object.assign(staged,draft);stagedRoc=roc;refreshOuter();}
+    if(accept){if(staged.lo!==draft.lo||staged.hi!==draft.hi)buzzModeChange();Object.assign(staged,draft);stagedRoc=roc;refreshOuter();}
     cal.close();opener.focus({preventScroll:true});
   }
   function choose(value){
@@ -11811,6 +11884,7 @@ function dateFilterPanel(body){
     if(k==="hi" && draft.lo && value<draft.lo)error="迄日不能早於起日";
     else if(k==="lo" && draft.hi && value>draft.hi)error="起日不能晚於迄日";
     else{
+      if(draft[k]!==value)tapFeedback();
       error="";draft[k]=value;
       active=!draft.hi?"hi":!draft.lo?"lo":"";
     }
@@ -11824,7 +11898,7 @@ function dateFilterPanel(body){
   };
   for(const [action,delta] of [["prev",-1],["next",1]])part(action).onclick=()=>{month=monthOf(month,delta);render();};
   part("format").onclick=()=>{roc=!roc;render();};
-  part("clear").onclick=()=>{draft={lo:"",hi:""};active="lo";error="";render();};
+  part("clear").onclick=()=>{if(draft.lo||draft.hi)tapFeedback();draft={lo:"",hi:""};active="lo";error="";render();};
   part("cancel").onclick=()=>back(false);
   part("done").onclick=()=>back(true);
   grid.onclick=e=>{const day=e.target.closest("[data-range-day]");if(day)choose(day.dataset.rangeDay);};
@@ -11848,7 +11922,7 @@ function dateFilterPanel(body){
     grid.querySelector('[data-range-day="'+dateKey(time)+'"]').focus();
   });
   dateFilterEditor={
-    clear(){staged={lo:"",hi:"",manual:false,blank:false};refreshOuter();},
+    clear(){if(staged.lo||staged.hi||staged.manual||staged.blank)tapFeedback();staged={lo:"",hi:"",manual:false,blank:false};refreshOuter();},
     apply(){
       if(cal.open)return false;
       if(DataCore.equal(filterDates,staged)){notifyUnchanged();return true;}
@@ -12072,6 +12146,7 @@ function addFilterSearch(field,body,container,options=null){
     }
     colFilter[field]=picked.size?picked:null;
     updateSummary();applyCheckedFilter();
+    if(colFilter[field]===(picked.size?picked:null))tapFeedback();
   });
   if(!input){draw();return;}
   watchQuery(input,clear,active,ime=>{
@@ -12325,10 +12400,17 @@ function applyCheckedFilter(){
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushFilterPaint();});
 window.addEventListener("pagehide",flushFilterPaint);
+let openingFilter;
+function currentFilterRule(f){
+  if(f==="budget")return [fltB.lo,fltB.hi];
+  if(f==="date")return [filterDates.lo,filterDates.hi,filterDates.manual,filterDates.blank];
+  return [filterKeywords[f]?.trim()||"",[...(colFilter[f]||[])].sort()];
+}
 function openColFlt(f, byPointer=false){
   if(!visibleTableFields().includes(f))return;
   closeOtherOverlays("flt");   // 只留篩選彈窗,關掉其他浮層
   fltField = f;
+  openingFilter=currentFilterRule(f);
   optionFilterSession=null;
   filterOpenedByPointer=byPointer;
   fieldTitle(document.getElementById("fltTitle"),"篩選",(FLT_NAME[f]||f)+"選擇");
@@ -12338,6 +12420,7 @@ function openColFlt(f, byPointer=false){
   document.getElementById("fltBody").scrollTop=0;
   lockOverlay(tableWrap.querySelector(`button[data-flt="${f}"]`));
   document.getElementById("fltX").focus({preventScroll:true});
+  tapFeedback();
 }
 function closeColFlt(){
   if(!fltBg.classList.contains("open"))return;
@@ -12389,14 +12472,17 @@ function renderFltBody(){
 }
 document.getElementById("fltX").addEventListener("click", closeColFlt);
 document.getElementById("fltDone").addEventListener("click", () => {
-  if(!dateFilterEditor || dateFilterEditor.apply())closeColFlt();
+  if(dateFilterEditor&&!dateFilterEditor.apply())return;
+  if(fltField&&!DataCore.equal(openingFilter,currentFilterRule(fltField)))buzzModeChange();
+  closeColFlt();
 });
 document.getElementById("fltClear").addEventListener("click", () => {
+  const before=currentFilterRule(fltField);
   if(optionFilterSession)optionFilterSession.query="";
   if(fltField in filterKeywords)filterKeywords[fltField]="";
   if(dateFilterEditor){dateFilterEditor.clear();return;}
   if (fltField === "budget"){ fltB.lo = null; fltB.hi = null; } else if (fltField){ colFilter[fltField] = null; }
-  commitColFilterState();
+  if(commitColFilterState()&&!DataCore.equal(before,currentFilterRule(fltField)))tapFeedback();
   renderFltBody(); applyFilter();
 });
 fltBg.addEventListener("click", e => { if (e.target === fltBg) closeColFlt(); });
@@ -12548,6 +12634,7 @@ function finishFieldOrder(save){
   orderDialog.querySelector('[role=alert]').textContent="順序未儲存，請取消後重新開啟。";return;
  }
  orderEditor=null;orderDialog.close();
+  if(changed)buzzModeChange();
  if(save&&!changed)notifyUnchanged();
  const p=d.picker;
  if(d.origin==="shortcut"){
@@ -12668,7 +12755,7 @@ bindOptionReorder(orderList,(order,to)=>{
   const press=new AbortController(),opts={signal:press.signal,capture:true,passive:true};
   const rect=button.getBoundingClientRect();
   const inside=p=>p.clientX>=rect.left&&p.clientX<rect.right&&p.clientY>=rect.top&&p.clientY<rect.bottom;
-  const moved=p=>Math.hypot(p.clientX-e.clientX,p.clientY-e.clientY)>=7||(inside(e)&&!inside(p));
+  const moved=p=>Math.hypot(p.clientX-e.clientX,p.clientY-e.clientY)>8||(inside(e)&&!inside(p));
   function end(cancelled){
    button.removeAttribute("data-row-press");
    press.abort();
@@ -12696,6 +12783,7 @@ bindOptionReorder(orderList,(order,to)=>{
   const {row}=source;
   hold={row,id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
    reset();swallow=row;
+   if(touch&&controlTouch(e.pointerId))return;
    if(document.hidden||source.origin==="shortcut"&&shortcutSource(row)?.v!==source.v)return;
    if(openFieldOrder(source)&&touch)buzzModeChange();
   },touch?450:440)};
@@ -12941,9 +13029,9 @@ function showCover(){
 
 document.getElementById("cats").addEventListener("click", e => {
   const btn = e.target.closest(".cat-btn");
-  if (btn){ viewMode = "card"; saveViewMode(); openList(btn.dataset.cat); }   // 首頁點類別一律進卡片檢視
+  if (btn){ viewMode = "card"; saveViewMode(); if(openList(btn.dataset.cat)!==false)tapFeedback(); }   // 首頁點類別一律進卡片檢視
 });
-document.getElementById("allBtn").addEventListener("click", () => { viewMode = "card"; saveViewMode(); openList(""); });
+document.getElementById("allBtn").addEventListener("click", () => { viewMode = "card"; saveViewMode(); if(openList("")!==false)tapFeedback(); });
 document.getElementById("coverSearch").addEventListener("click", function(){ viewMode = "card"; saveViewMode(); openList(""); searchEl.focus(); });
 // Desktop cards pin "全部" beside the strip. Allow dragging from it and the gaps too.
 function bindCategoryDragging(strip){
@@ -13007,7 +13095,7 @@ function bindCategoryDragging(strip){
 bindCategoryDragging(categoryStrip);
 categoryStrip.parentElement.addEventListener("click", e => {
   const btn = e.target.closest(".tab");
-  if (btn) { exitSelectMode(); currentCat = btn.dataset.cat; applyFilter({reuseView:true,queryChange:true,shortcut:true}); }
+  if (btn) { if(currentCat!==btn.dataset.cat)tapFeedback(); exitSelectMode(); currentCat = btn.dataset.cat; applyFilter({reuseView:true,queryChange:true,shortcut:true}); }
 });
 // Read the actual input, including uncommitted IME text. Only the list waits 150 ms.
 let searchComposing=false, keywordSelection=null, keywordCleared=false;
@@ -13198,12 +13286,14 @@ document.getElementById("backBtn").addEventListener("click", showCover);
   const led = document.getElementById(ledId);
   if (!led) return;
   let lpTimer = null, longFired = false;
-  function startLP(){
+  function startLP(e){
+    if(!e.isPrimary||e.button!==0){cancelLP();return;}
     longFired = false; clearTimeout(lpTimer);
     lpTimer = setTimeout(function(){
+      if(e.pointerType==="touch"&&controlTouch(e.pointerId))return;
       longFired = true;
-      if (navigator.vibrate){ try { navigator.vibrate(15); } catch(e){} }
-      openSettings();
+
+      if(openSettings()!==false)buzzModeChange();
     }, 500);
   }
   function cancelLP(){ clearTimeout(lpTimer); }
@@ -13348,6 +13438,7 @@ function setSort(key){
   if(!reorderVisibleCustomers())applyFilter();
   window.touchSettings();
   window.scheduleSync();
+  tapFeedback();
 }
 function sizeSortMenu(){
   if(!sortSel.classList.contains("open"))return;
@@ -13363,7 +13454,13 @@ function openSortSel(){ if (typeof closeOtherOverlays === "function") closeOther
 window.addEventListener("resize",sizeSortMenu);
 window.visualViewport?.addEventListener("resize",sizeSortMenu);
 function closeSortSel(){ sortSel.classList.remove("open"); sortBtn.setAttribute("aria-expanded","false"); }
-sortBtn.addEventListener("click", e => { e.stopPropagation(); sortSel.classList.contains("open") ? closeSortSel() : openSortSel(); });
+// Match the filter headers: retain focus, suppress only pointer-origin outlines.
+for(const trigger of [sortBtn,document.getElementById("catManage")]){
+  trigger.addEventListener("click",e=>trigger.toggleAttribute("data-pointer-focus",e.detail>0),true);
+  trigger.addEventListener("keydown",e=>{if(e.key!=="Escape")trigger.removeAttribute("data-pointer-focus");});
+  document.addEventListener("keydown",e=>{if(e.key==="Tab")trigger.removeAttribute("data-pointer-focus");},true);
+}
+sortBtn.addEventListener("click", e => { e.stopPropagation(); sortSel.classList.contains("open") ? closeSortSel() : (openSortSel(),tapFeedback()); });
 sortMenu.addEventListener("click", e => { const o = e.target.closest(".cselect-opt"); if (o){ closeSortSel(); setSort(o.dataset.key); } });
 document.addEventListener("click", e => { if (!sortSel.contains(e.target)) closeSortSel(); });
 renderSortOptions();
@@ -13962,6 +14059,7 @@ function editChoiceDraft(d,button,opening){
     if(table)refreshTableChoice(d);else refreshCardChoice(d);
     if(selected)previewChoice(d);
     (focusRow?.btn||focusRow?.el||d.empty).focus({preventScroll:true});
+    tapFeedback(rename?15:18);
   }
   if(input){
     ok.disabled=true;
@@ -13982,6 +14080,7 @@ function editChoiceDraft(d,button,opening){
   });
   dialog.addEventListener("cancel",e=>{e.preventDefault();if(!composing)finish();});
   document.body.append(dialog);dialog.showModal();
+  tapFeedback();
 }
 // Measure full rows in one layout pass before filtering. The ring, priority
 // marker, swatch and management controls differ across fields and draft rows.
@@ -14055,6 +14154,7 @@ function chooseCardValue(d,button,e){
   if(d.composing||d.menu.__lp){d.menu.__lp=false;return;}
   const v=button.dataset.cardValue;
   if(v?d.rows.get(v)?.el!==button:button!==d.empty)return;
+  const previous=d.values;
   d.picked=v;d.cleared=!v;
   if(!v)d.values=[];
   else if(!d.multi)d.values=[v];
@@ -14070,7 +14170,8 @@ function chooseCardValue(d,button,e){
     return;
   }
   previewChoice(d,button);
-  if(!d.original.length&&v&&!d.added.has(v)&&d.values.length===1&&d.values[0]===v)applyCardChoice(d);
+  if(!d.original.length&&v&&!d.added.has(v)&&d.values.length===1&&d.values[0]===v)applyCardChoice(d,10);
+  else if(!DataCore.equal(previous,d.values))tapFeedback();
 }
 function chooseNewCardValue(d){
   const v=d.query;
@@ -14082,8 +14183,9 @@ function chooseNewCardValue(d){
   d.input.value=d.multi?"":v;
   refreshCardChoice(d);previewChoice(d);d.menu.scrollTop=0;
   d.rows.get(v).el.focus({preventScroll:true});
+  buzzModeChange();
 }
-function applyCardChoice(d){
+function applyCardChoice(d,feedback=15){
   if(d!==cardChoice||d.composing||d.save.disabled)return;
   const vals=d.multi?d.values:asFieldVals(d.single);
   if(!d.tints.size&&DataCore.equal(vals,d.original)){closeCardChoice(true);return;}
@@ -14101,6 +14203,7 @@ function applyCardChoice(d){
   markChoiceBlank(d,!vals.length);
   d.set(packFieldVals(vals));
   saveFormDraft();
+  tapFeedback(feedback);
 }
 function bindCardChoice(sel,btn,menu,key,multi,get,set,paint){
   const field=renameFieldCode(key),label=FLT_NAME[field];
@@ -14117,6 +14220,7 @@ function bindCardChoice(sel,btn,menu,key,multi,get,set,paint){
     menu.__lp=false;menu.classList.remove("opt-editing");
     menu.style.removeProperty("height");
     sel.classList.add("open");btn.setAttribute("aria-expanded","true");
+    tapFeedback();
     drawCardChoice(d);
     menu.scrollTop=0;
     menu.style.height=menu.scrollHeight+menu.offsetHeight-menu.clientHeight+"px";
@@ -14224,7 +14328,7 @@ function setFormCat(keyOrArr){
     return String(dt.getFullYear()-1911) + String(dt.getMonth()+1).padStart(2,"0") + String(dt.getDate()).padStart(2,"0");
   }
   let calFmtROC = true;
-  const FORM_TARGET = { get: () => F.date.value, set: v => { F.date.value = v; saveFormDraft(); } };   // 預設目標:表單的建檔日
+  const FORM_TARGET = { get: () => F.date.value, set: v => { if(F.date.value!==v)tapFeedback(); F.date.value = v; saveFormDraft(); } };   // 預設目標:表單的建檔日
   let calTarget = FORM_TARGET;
   function render(){
     calTitle.textContent = calFmtROC
@@ -14256,6 +14360,7 @@ function setFormCat(keyOrArr){
     const cur = rocToDate(calTarget.get()) || new Date();
     calY = cur.getFullYear(); calM = cur.getMonth();
     render(); calBg.classList.add("open");
+    tapFeedback();
     const panel = calBg.querySelector(".cal");
     if (panel){
       panel.scrollTop = 0;
@@ -14577,6 +14682,7 @@ function openStatusColor(name,anchor){
   const value=statusColorDraft.value;
   statusColorPanel.innerHTML='<h3><span id="tint-panel-title"></span><button type="button" data-close-tint aria-label="關閉狀態顏色">×</button></h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><div class="tint-custom-row"><label for="tint-hex">自訂顏色</label><button type="button" class="tint-swatch" aria-label="自訂狀態底色" aria-haspopup="dialog" aria-expanded="false"></button><input id="tint-hex" class="tint-hex" aria-label="狀態底色 HEX 色號" maxlength="7" spellcheck="false" autocomplete="off"></div><label class="tint-label" for="tint-range">底色濃度 <span class="tint-percent"></span></label><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" aria-label="底色濃度"><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-text-row"><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="status-ink-help"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div></div><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" data-tint-cancel>取消</button><button type="button" class="tint-done">套用顏色</button></div>';
   setOptionTintTitle(statusColorPanel.querySelector("#tint-panel-title"),"status",name);
+  tapFeedback();
   statusColorPanel.style.display="block";
   statusColorPanel.scrollTop=0;
   stopStatusInkAlignment=addInkHelp(statusColorPanel,statusColorPanel.querySelector(".tint-text-row .tint-label"),"status-ink-help","選黑字或白字，套用到此狀態的整列文字。");
@@ -14634,11 +14740,16 @@ function openFieldPalette(panel,trigger,original,field,key,applyColor){
     const r=dialog.getBoundingClientRect();
     if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();
   });
+  function acceptColor(value){
+    if(applyColor(value)===false)return;
+    if((value||"").toLowerCase()!==(original||"").toLowerCase())buzzModeChange();
+    dialog.close();
+  }
   dialog.querySelector(".mini-close").onclick=dialog.querySelector("[data-cancel]").onclick=()=>dialog.close();
-  dialog.querySelector("[data-clear-color]").onclick=()=>{if(applyColor(null)!==false)dialog.close();};
+  dialog.querySelector("[data-clear-color]").onclick=()=>{acceptColor(null);};
   dialog.querySelector("[data-mini-apply]").onclick=()=>{
     if(!picker.validate())return;
-    if(applyColor(draft)!==false)dialog.close();
+    acceptColor(draft);
   };
   dialog.addEventListener("click",e=>{
     if(!dialog.open)guardOrderRepeat(e);
@@ -14647,6 +14758,7 @@ function openFieldPalette(panel,trigger,original,field,key,applyColor){
     picker.destroy();dialog.remove();trigger.setAttribute("aria-expanded","false");
   },{once:true});
   trigger.setAttribute("aria-expanded","true");dialog.showModal();
+  tapFeedback();
 }
 function closeStatusColor(restoreFocus=false){
   if(!statusColorDraft)return;
@@ -14680,6 +14792,7 @@ function commitStatusColor(confirm=false){
     if(cardChoice?.key!=="status"||!cardChoice.added.has(name))return;
     cardChoice.tints.set(name,next[statusColorKey(name)]);
     refreshCardChoice(cardChoice);
+    buzzModeChange();
     closeStatusColor(true);return;
   }
   if(JSON.stringify(previous)!==JSON.stringify(next)){
@@ -14687,6 +14800,7 @@ function commitStatusColor(confirm=false){
     if(!storeCurrentState(undefined,{statusColors})){statusColors=previous;toast("顏色設定尚未儲存，請稍後再試");return;}
     try{localStorage.setItem(STATUS_COLORS_KEY,JSON.stringify(statusColors));}catch(e){}
     window.touchSettings();window.scheduleOptionSync();
+    buzzModeChange();
   }
   closeStatusColor(true);
 }
@@ -14700,9 +14814,9 @@ statusColorPanel.addEventListener("click",e=>{
   const pure=e.target.closest("[data-pure]"),level=e.target.closest("[data-level]"),textMode=e.target.closest("[data-text-mode]");
   if(e.target.closest("[data-close-tint],[data-tint-cancel]")){if(statusColorPanel.matches(".card-tint"))guardOrderRepeat(e);closeStatusColor(true);return;}
   if(e.target.closest(".tint-swatch")){openStatusPalette();return;}
-  if(pure){chooseStatusTint(pure.dataset.pure);return;}
-  else if(level){statusColorDraft.chosen=true;statusColorDraft.value.alpha=Number(level.dataset.level);}
-  else if(textMode){statusColorDraft.chosen=true;statusColorDraft.value.textMode=textMode.dataset.textMode;}
+  if(pure){if(!statusColorDraft.value.alpha||statusColorDraft.value.hex.toLowerCase()!==pure.dataset.pure.toLowerCase())tapFeedback();chooseStatusTint(pure.dataset.pure);return;}
+  else if(level){if(statusColorDraft.value.alpha!==Number(level.dataset.level))tapFeedback();statusColorDraft.chosen=true;statusColorDraft.value.alpha=Number(level.dataset.level);}
+  else if(textMode){if((statusColorDraft.value.textMode||"auto")!==textMode.dataset.textMode)tapFeedback();statusColorDraft.chosen=true;statusColorDraft.value.textMode=textMode.dataset.textMode;}
   else if(e.target.closest("[data-tint-clear],.tint-done")){
     if(e.target.closest("[data-tint-clear]"))chooseStatusTint(null);
     commitStatusColor(!!e.target.closest(".tint-done"));
@@ -15196,6 +15310,7 @@ document.getElementById("detailBody").addEventListener("click", e => {
     e.stopPropagation();
     const meta = document.getElementById("dtlMeta");
     const open = meta.classList.toggle("open");
+    tapFeedback();
     tg.setAttribute("aria-expanded", String(open));
     tg.title = open ? "收合建檔資訊" : "顯示建檔資訊";
     return;
@@ -15396,6 +15511,7 @@ function saveForm(){
   closeForm();
   applyFilter({visibilityChange:!isEdit});
   toast(isEdit ? "已更新" : "已新增");
+  buzzModeChange();
 }
 function commitCustomerDeletion(ids){
   const targets=new Set(ids),previousItems=items,previousDeleted=deleted;
@@ -15403,7 +15519,7 @@ function commitCustomerDeletion(ids){
   items=items.filter(x=>!targets.has(x.id));
   deleted={...deleted};targets.forEach(id=>{deleted[id]=now;});
   if(saveItems()===false){items=previousItems;deleted=previousDeleted;return false;}
-  saveDeleted();return true;
+  saveDeleted();tapFeedback(18);return true;
 }
 function askCustomerDelete(item,onYes,count=1){
   const showName=count===1 && !(discreet.on && discreet.fields.includes("cust"));
@@ -15417,6 +15533,7 @@ function askCustomerDelete(item,onYes,count=1){
   tail.style.display="inline-block";tail.textContent=count===1 ? "找回這筆客戶。" : "找回這批客戶。";
   desc.append("刪除後可用 ",undo," ",tail);
   askConfirm(title,desc,onYes,{customerDelete:true,subject:showName ? name || "未填稱呼" : "",emptyName:showName && !name});
+  tapFeedback();
 }
 function deleteItem(id){
   const d = items.find(x => x.id === id);
@@ -15432,7 +15549,7 @@ function deleteItem(id){
 
 document.getElementById("fab").addEventListener("click", () => {
   if (openNeedId && typeof closeNeedExp === "function") closeNeedExp();   // 有展開時先收合,避免殘留半吊子畫面
-  if (viewMode === "table" && visibleTableFields().length) addTableRow(); else openForm(null);
+  if (viewMode === "table" && visibleTableFields().length) addTableRow(); else { openForm(null); if(modalBg.classList.contains("open"))buzzModeChange(); }
 });
 
 // ---- Card interaction: tap = edit, long-press = multi-select delete ----
@@ -15508,11 +15625,12 @@ cardsEl.addEventListener("pointerdown", e => {
     });   // 描邊與領頭光點一起歸零,每次都從頭(左上)開始
   }
   pressTimer = setTimeout(() => {
+    if(e.pointerType==="touch"&&controlTouch(e.pointerId)){endPress();return;}
     card.classList.remove("lp-run");
     if (editMode && !selectMode){ card.classList.add("lp-done"); setTimeout(() => card.classList.remove("lp-done"), 460); }   // 畫滿後整圈亮一下作完成回饋
     if (selectMode) return;
     longPressed = true;
-    if (navigator.vibrate){ try { navigator.vibrate(editMode ? 20 : 15); } catch (err){} }
+    tapFeedback(editMode ? 20 : 15);
     if (editMode){
       // The selection controls can wrap names above the pressed card on narrow screens.
       const top=card.getBoundingClientRect().top;
@@ -15525,7 +15643,7 @@ cardsEl.addEventListener("pointerdown", e => {
   }, holdMs);
 });
 cardsEl.addEventListener("pointermove", e => {
-  if (pressTimer && (Math.abs(e.clientX - pressX) > 10 || Math.abs(e.clientY - pressY) > 10)) endPress();
+  if (pressTimer && (controlTouch(e.pointerId) || Math.abs(e.clientX - pressX) > 10 || Math.abs(e.clientY - pressY) > 10)) endPress();
 });
 cardsEl.addEventListener("pointerup", endPress);
 cardsEl.addEventListener("pointercancel", endPress);
@@ -15689,7 +15807,7 @@ tableWrap.addEventListener("pointerdown", e => {
   clearTimeout(_tdelLp.t);
   _tdelLp.t = setTimeout(() => {
     _tdelLp.t = null;
-    if (!tableWrap.contains(btn)){ _tdelLpCancel(); return; }
+    if (controlTouch(e.pointerId)||!tableWrap.contains(btn)){ _tdelLpCancel(); return; }
     if (tableActionTouch?.button === btn){
       const t = tableActionTouch;
       if (t.blocked || t.scroller.scrollTop !== t.top || t.scroller.scrollLeft !== t.left){
@@ -15703,7 +15821,7 @@ tableWrap.addEventListener("pointerdown", e => {
     const tr = btn.closest("tr[data-id]");
     btn.classList.remove("lp-run"); btn.classList.add("lp-done");
     setTimeout(() => { btn.classList.remove("lp-done"); const g = btn.querySelector(".lp-ring"); if (g) g.remove(); }, 460);
-    try { navigator.vibrate && navigator.vibrate(18); } catch (_){}
+    tapFeedback(18);
     if (tr){ enterTselMode(tr.dataset.id); _tselDragStart(tr,e); }   // 不放手可直接上下拖曳連選
   }, 600);
 });
@@ -16131,6 +16249,7 @@ function backupFileName(){
 function downloadBackup(){
   try{
     downloadJSON(backupData(),window._storageCorrupt?"客戶總覽原始資料_救援.json":backupFileName());
+    buzzModeChange();
     if(!window._saveError || !toastEl.classList.contains("show"))toast("已開始下載備份檔");
   }catch(e){
     toastDetail("無法匯出備份檔","請稍後再試。");
@@ -16372,7 +16491,7 @@ function confirmApplyBackup(parsed){
   const actions=document.createElement("div");actions.className="data-import-actions";
   for(const [mode,label] of [["merge","合併匯入"],["replace","完整還原"]]){
     const b=document.createElement("button");b.className="s-btn"+(mode==="replace"?" s-btn-danger":"");b.textContent=label;b.disabled=window._storageCorrupt&&mode==="merge";
-    b.onclick=async()=>{actions.querySelectorAll("button").forEach(b=>b.disabled=true);try{await applyBackup(normalized,mode);}catch(e){toastDetail("匯入未完成",e.message);actions.querySelectorAll("button").forEach(b=>b.disabled=window._storageCorrupt&&b.textContent==="合併匯入");}};
+    b.onclick=async()=>{actions.querySelectorAll("button").forEach(b=>b.disabled=true);try{await applyBackup(normalized,mode);buzzModeChange();}catch(e){toastDetail("匯入未完成",e.message);actions.querySelectorAll("button").forEach(b=>b.disabled=window._storageCorrupt&&b.textContent==="合併匯入");}};
     actions.append(b);
   }
   body.append(backupSourcePreview(normalized),p,note);
@@ -16403,7 +16522,7 @@ importFile.addEventListener("change",e=>{
     reader.readAsText(file);
   }catch(e){readError();}
 });
-document.getElementById("importBtn").addEventListener("click", () => importFile.click());
+document.getElementById("importBtn").addEventListener("click", () => {importFile.click();tapFeedback();});
 
 
 // ---- Settings page ----
@@ -16496,7 +16615,7 @@ function closeSettings(){
 }
 ["coverGear", "listGear"].forEach(id => {
   const gear = document.getElementById(id);
-  if (gear) gear.addEventListener("click", e => { e.stopPropagation(); openSettings(); });
+  if (gear) gear.addEventListener("click", e => { e.stopPropagation(); if(openSettings()!==false)tapFeedback(); });
 });
 document.getElementById("setBack").addEventListener("click", closeSettings);
 (function(){ const v = document.getElementById("verLine"); if (v) v.textContent = "客戶總覽 · 更新日 " + APP_VERSION; })();
@@ -16529,6 +16648,7 @@ document.getElementById("themePicker").addEventListener("click", e=>{
   const b = e.target.closest("button"); if (!b || b.dataset.themeVal===theme) return;
   theme = b.dataset.themeVal; saveTheme(); applyTheme();
   onLocalChange("settings");
+  tapFeedback();
 });
 applyTheme();
 
@@ -16656,6 +16776,7 @@ catInkMenu.addEventListener("click",e=>{
   const updated={...current};
   if(mode==="auto")delete updated.ink;else updated.ink=mode;
   if(!refreshCategories(cats.map(cat=>cat===current?updated:cat)))return;
+  tapFeedback();
   anchor.dataset.ink=mode;anchor.querySelector(".cselect-txt").textContent=CAT_INK_LABELS[mode];
   row.querySelector(".cat-color").style.cssText=categoryButtonStyle(updated);
 });
@@ -16681,14 +16802,14 @@ function categoryInkMode(cat){return cat.ink==="black"||cat.ink==="white"?cat.in
 window.addEventListener("resize",sizeCatManager);
 catListEl.addEventListener("click",e=>{
   const anchor=e.target.closest(".cat-ink");if(!anchor)return;
-  if(catInkAnchor===anchor)closeCatInkMenu(true);else openCatInkMenu(anchor);
+  if(catInkAnchor===anchor)closeCatInkMenu(true);else {openCatInkMenu(anchor);tapFeedback();}
 });
 catListEl.addEventListener("keydown",e=>{
   const anchor=e.target.closest(".cat-ink");
   if(anchor&&["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();openCatInkMenu(anchor);}
 });
 bindChoiceHints(catListEl.parentElement);
-function openCatManager(){ categorySession={cats,aliases:optionAliases.cat};renderCatList(); catNewEl.value = "";syncNewCategoryClear(); catBg.classList.add("open"); sizeCatManager(); lockOverlay(document.getElementById("catManage")); catListEl.parentElement.scrollTop=0; document.getElementById("catCloseX").focus({preventScroll:true}); }
+function openCatManager(){ tapFeedback(); categorySession={cats,aliases:optionAliases.cat};renderCatList(); catNewEl.value = "";syncNewCategoryClear(); catBg.classList.add("open"); sizeCatManager(); lockOverlay(document.getElementById("catManage")); catListEl.parentElement.scrollTop=0; document.getElementById("catCloseX").focus({preventScroll:true}); }
 function closeCatManager(){ categorySession=null;cancelCatDrag?.(); draftCatOrder=null; if(cpick.classList.contains("show") && catBg.contains(cpAnchor))cpClose(false); closeCatInkMenu(); catBg.classList.remove("open"); unlockOverlay(); applyPendingMergeIfAny(); }
 document.getElementById("catManage").addEventListener("click", openCatManager);
 document.getElementById("catCloseX").addEventListener("click", closeCatManager);
@@ -16700,6 +16821,7 @@ document.getElementById("catDone").addEventListener("click",()=>{
       toast("類型已變更，請重新開啟清單");return;
     }
     if(!refreshCategories(draftCatOrder.map(key=>byKey.get(key))))return;
+    buzzModeChange();
   }else if(categorySession?.cats===cats && categorySession.aliases===optionAliases.cat){
     notifyUnchanged();
   }
@@ -16713,6 +16835,7 @@ function addCategory(){
   if (cats.some(c => c.key===name||optionDisplayName("cat",c.key)===name)){ toast("類型名稱重複"); return; }
   if(name.length>100 || cats.length>=200){toast(name.length>100?"類型名稱最多 100 字":"類型數量已達 200 個");return;}
   if(!refreshCategories([...cats,{key:name,label:"",color:"#ffffff",colorUnset:true}]))return;
+  buzzModeChange();
   renderCatList();
   catNewEl.value = "";syncNewCategoryClear();
   toast("已新增類型");
@@ -16793,6 +16916,7 @@ function openColorPick(anchor, hex, cb){
   cpCb={...cb,initial:hex};cpAnchor=anchor;
   setOptionTintTitle(document.getElementById("cpTitle"),"cat",anchor.closest(".cat-item").dataset.key);
   cpick.classList.add("show"); cpPaint(false);
+  tapFeedback();
   cpHex.placeholder="無底色";
   if(!hex)cpHex.value="";
   const r = anchor ? anchor.getBoundingClientRect() : { left: 40, bottom: 40, top: 40 };
@@ -16825,6 +16949,7 @@ document.getElementById("cpClear").onclick=e=>cpApply(true,e);
 document.getElementById("cpCancel").onclick=e=>{cpClose();guardOrderRepeat(e);};
 document.getElementById("cpApply").onclick=e=>cpApply(false,e);
 cpPresetsEl.addEventListener("click", e => { const b = e.target.closest("button[data-c]"); if (!b) return;
+  if(cpHex.value.toLowerCase().replace(/^#/,"")!==b.dataset.c.toLowerCase().replace(/^#/,""))tapFeedback();
   const rgb = hexToRgb(b.dataset.c); const hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]);
   cpH = hsv[0]; cpS = hsv[1]; cpV = hsv[2]; cpPaint(false); });
 // 管理清單只預覽色塊，明確套用或清空才更新類型。
@@ -16840,7 +16965,7 @@ catListEl.addEventListener("click", e => {
       const saved=saveCategoryColor(cat,hex,true);
       const current=cats.find(c=>c.key===cat.key);
       if(current){
-        if(saved)cat=current;
+        if(saved){if(pickedCategoryColor(cat)!==pickedCategoryColor(current))buzzModeChange();cat=current;}
         cb.dataset.color=current.color;cb.style.cssText=categoryButtonStyle(current);
       }
       return saved;
@@ -16885,6 +17010,7 @@ function moveCategoryRow(from,to){
   const rows=catListEl.children;
   catListEl.insertBefore(rows[from],rows[from<to?to+1:to]||null);
   draftCatOrder=Array.from(rows,row=>row.dataset.key);
+  tapFeedback();
 }
 function dragCategoryRow(down,handle,row){
   const list=catListEl.parentElement,rows=Array.from(catListEl.children);
@@ -16899,6 +17025,7 @@ function dragCategoryRow(down,handle,row){
   let started=false;
   function start(){
     started=true;
+    if(down.pointerType==="touch")buzzModeChange();
     if(nameButton)handle.setAttribute('data-dragged','');
     catListEl.classList.add('is-dragging');row.classList.add('dragging');
   }
@@ -17370,6 +17497,7 @@ function travelCustomerHistory(move,skipId){
     paintDataState(next,true);
     window.scheduleSync?.();
     window.customerHistoryUI.signal(step,move==="undo");
+    buzzModeChange();
   }catch(error){
     if(error.historyConflict){
       askConfirm("保留目前資料，略過這一步？",error.message+" 略過後可繼續操作其他紀錄。",()=>travelCustomerHistory(move,step.id));
@@ -17829,6 +17957,7 @@ function openOptionDelete(key,from,anchor,label=RENAME_FIELDS[key],opening){
       }
       button.onclick=()=>{
         if(saving)return;
+      if(replacement!==name)tapFeedback();
         replacement=name;
         for(const opt of list.children){
           opt.classList.toggle("sel",opt===button);opt.setAttribute("aria-selected",String(opt===button));
@@ -17877,11 +18006,13 @@ function openOptionDelete(key,from,anchor,label=RENAME_FIELDS[key],opening){
       syncDeletedOptionDraft(key,from,target);
       if(catBg.classList.contains("open"))renderCatList();
       window.scheduleOptionSync();dialog.close();showPickerResult("已刪除選項",used);
+      tapFeedback(18);
     }catch(error){
       dialog.querySelector('[role="alert"]').textContent=error.message||"未能儲存，請再試一次";
     }finally{saving=false;ok.disabled=false;}
   };
   dialog.showModal();dialog.querySelector("[data-cancel]").focus({preventScroll:true});
+  tapFeedback();
 }
 
 document.addEventListener("click",event=>{
@@ -18346,7 +18477,7 @@ function openOptionRenameDialog(key,oldName,returnFocus,label=RENAME_FIELDS[key]
   confirm.onclick=()=>{
     if(composing||confirm.disabled||!dialog.open)return;
     const result=commitOptionRename(snapshot,key,oldName,renameInput(),plan);
-    if(result.ok){dialog.close();showPickerResult("已重新命名",plan.rows.length);return;}
+    if(result.ok){buzzModeChange();dialog.close();showPickerResult("已重新命名",plan.rows.length);return;}
     if(result.close){dialog.close();toast(result.message);return;}
     if(result.snapshot)snapshot=result.snapshot;
     updatePreview(result.message || "更名未儲存，請稍後重試");
@@ -18363,6 +18494,7 @@ function openOptionRenameDialog(key,oldName,returnFocus,label=RENAME_FIELDS[key]
   dialog.querySelector("#optionRenameCancel").onclick=()=>dialog.close();
   dialog.addEventListener("close",()=>{dialog.remove();applyPendingMergeIfAny();returnFocus?.();},{once:true});
   updatePreview();document.body.append(dialog);dialog.showModal();
+  tapFeedback();
 }
 function assertRecoveryCurrent(){
   if(!window._storageCorrupt||window._unreadableFormat||recoveryReadFailed||!recoverySnapshot)
@@ -19027,6 +19159,7 @@ window.visibilitySync=(()=>{
     if(fileJob)return; // One user gesture owns the popup, Picker and transfer.
     if(linking){toast("Google 帳號連結中，請稍後再試");return;}
     if(!gisReady()){backupFailure("gis");return;}
+    tapFeedback(reading ? 10 : 15);
     const controller=new AbortController();
     const job=fileJob={controller,signal:controller.signal,email:syncEmail,linked:syncConnected,auth:JSON.stringify(loadAuth())};
     try{
@@ -19420,7 +19553,7 @@ window.visibilitySync=(()=>{
        !DataCore.equal(savedDataView,dataView()) || DataCore.conflicts(t.state).length)return null;
     return {ticket:t,raw};
   }
-  async function syncNow(force,manual=false,boot=false,periodic=false){
+  async function syncNow(force,manual=false,boot=false,periodic=false,button=false){
     if(!syncConnected)return {ok:false,reason:"not_connected"};
     if (onlyStatusWriteFailed && !window._storageCorrupt && !inFlight && navigator.onLine && !window.isTableBusy() && !detailBg.classList.contains("open")) verifyAbandonedStatus();
     if(window._storageCorrupt||window._saveError){setStatus(window._storageCorrupt&&identityProblem?"本機識別碼異常，已暫停同步":"本機資料尚未安全保存，請先備份處理","warn");syncError=true;return {ok:false,reason:"local_storage"};}
@@ -19464,6 +19597,7 @@ window.visibilitySync=(()=>{
     const verifyOption=()=>{
       if(option && (!optionReady(option.ticket) || option.raw!==localStorage.getItem(DATA_V6_KEY)))throw optionStale;
     };
+    if(manual||button)buzzModeChange();
     if(manual){startManualLamp();setLed("busy");}
     const thisRun=++syncGen;/* completion-check:start */const syncCheckEmail=syncEmail,syncCheckSession=checkSession;beginSyncDisplay();/* completion-check:end */
     syncAbort=new AbortController();const runAbort=syncAbort;
@@ -19690,7 +19824,9 @@ window.visibilitySync=(()=>{
   });
   function disconnect(){
     askConfirm("解除 Google 連結？", "只會停止這台裝置的同步，雲端資料不會被刪除。", function(){
+      const wasConnected=syncConnected;
       stopLocalLink(true);
+      if(wasConnected && loadAuth().connected===false)buzzModeChange();
       toast("已解除連結");
     });
     document.getElementById("confirmOk").textContent="解除連結";
@@ -19699,7 +19835,7 @@ window.visibilitySync=(()=>{
   // ---- wire buttons + init ----
   document.getElementById("gConnect").addEventListener("click", connect);
   document.getElementById("gDisconnect").addEventListener("click", disconnect);
-  document.getElementById("gSyncNow").addEventListener("click", function(){ if (needReauth) connect(); else syncNow(); });
+  document.getElementById("gSyncNow").addEventListener("click", function(){ if (needReauth) connect(); else syncNow(false,false,false,false,true); });
   document.getElementById("cloudBtn").addEventListener("click",()=>runDriveFile(false));
   document.getElementById("cloudImportBtn").addEventListener("click",()=>runDriveFile(true));
   document.addEventListener("visibilitychange", function(){
@@ -20357,7 +20493,7 @@ const mountCustomerColorPalette = (() => {
       if((hex||null)!==color)setColor(hex||null);else refs.hex.value=hex||'';
       clearError();return true;
     }
-    panel.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.hasAttribute('data-clcp-reset'))setColor(options.resetTo||null);else if(button.hasAttribute('data-clcp-preset'))setColor(button.dataset.clcpPreset);},{signal});
+    panel.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;const previous=color;if(button.hasAttribute('data-clcp-reset'))setColor(options.resetTo||null);else if(button.hasAttribute('data-clcp-preset'))setColor(button.dataset.clcpPreset);if(previous!==color)tapFeedback();},{signal});
     refs.hue.addEventListener('input',()=>{hsv.h=Number(refs.hue.value);fromHSV();},{signal});
     refs.value.addEventListener('input',()=>{hsv.v=Number(refs.value.value);fromHSV();},{signal});
     refs.hex.addEventListener('input',()=>{const text=refs.hex.value.trim(),hex=normalizeHex(text);clearError();if(!text)setColor(null,false);else if(hex)setColor(hex,false);},{signal});
@@ -20564,13 +20700,14 @@ const mountCustomerColorPalette = (() => {
     if(current&&box.matches('[data-ct-hex]')&&box.validity.valid)syncHex(box.closest('fieldset').dataset.part);
   });
   dialog.addEventListener('change',e=>{if(!current||!e.target.matches('.ct-line select'))return;
-    const part=e.target.closest('fieldset').dataset.part;const size=Number(e.target.value || parseFloat(current.base[part].fontSize));current.draft[part].size=size===parseFloat(current.base[part].fontSize)?undefined:size;showDraft();});
+    const part=e.target.closest('fieldset').dataset.part;const size=Number(e.target.value || parseFloat(current.base[part].fontSize));if(size!==(current.draft[part].size??parseFloat(current.base[part].fontSize)))tapFeedback();current.draft[part].size=size===parseFloat(current.base[part].fontSize)?undefined:size;showDraft();});
   dialog.addEventListener('click',e=>{
     if(!current)return;
     const b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-ct-weight')){
       const part=b.closest('fieldset').dataset.part;
       const weight=Number(b.dataset.ctWeight);
+      if(b.getAttribute("aria-pressed")!=="true")tapFeedback();
       current.draft[part].weight=current.original[part].weight==null&&weight===weightChoice(current.base[part].weight)?undefined:weight;
       showDraft();
     }
@@ -20579,6 +20716,7 @@ const mountCustomerColorPalette = (() => {
       if(picker&&!picker.validate())return;
       closePicker();if(again)return;
       picking=part;b.setAttribute('aria-expanded','true');
+      tapFeedback();
       const palette=dialog.querySelector('.ct-palette');
       picker=mountCustomerColorPalette(palette,{textLabel:labels[part]+'字色',originalHex:current.base[part].color,color:current.draft[part].color,onPreview(color){current.draft[part].color=color?.toLowerCase();syncHex(part);showDraft();}});
       const brightness=palette.querySelector('.clcp-value-row');
@@ -20644,7 +20782,7 @@ const mountCustomerColorPalette = (() => {
   }
   dialog.addEventListener('click',e=>{
     if(e.target.closest('[data-dismiss]')){dialog.close();return;}
-    if(e.target.closest('[data-reset]')){closePicker();current.draft={head:{},body:{}};parts.forEach(syncHex);showDraft();return;}
+    if(e.target.closest('[data-reset]')){if(parts.some(part=>Object.values(current.draft[part]).some(v=>v!=null)))tapFeedback();closePicker();current.draft={head:{},body:{}};parts.forEach(syncHex);showDraft();return;}
     if(!e.target.closest('[data-save]'))return;
     if(picker&&!picker.validate())return;
     for(const input of dialog.querySelectorAll('[data-ct-hex]'))if(!input.reportValidity())return;
@@ -20667,7 +20805,7 @@ const mountCustomerColorPalette = (() => {
         }
         return next;
       });
-      dialog.close();if(changed)toast('已儲存欄位文字設定');else notifyUnchanged();
+      dialog.close();if(changed){buzzModeChange();toast('已儲存欄位文字設定');}else notifyUnchanged();
     }catch(e){error.textContent=e.name==='Error'?e.message:'未能儲存欄位設定，請再試一次。';}
   });
   function onBackdrop(event){
@@ -21146,7 +21284,7 @@ function enableIconDrag(section){
    if(section.hasPointerCapture(g.id))section.releasePointerCapture(g.id);
    if(!g.ghost)return;
    g.ghost.remove();g.tile.classList.remove('drag-source');suppressClick=true;
-   if(commit){iconOrder=g.order;orderChanged=true;}
+   if(commit){if(!DataCore.equal(iconOrder,g.order))tapFeedback();iconOrder=g.order;orderChanged=true;}
    display(iconOrder);
    for(const key of iconOrder)section.append(section.querySelector('[data-shape="'+key+'"]'));
  }
@@ -21157,7 +21295,7 @@ function enableIconDrag(section){
    end(false);suppressClick=false;
    const g=gesture={id:e.pointerId,tile,x:e.clientX,y:e.clientY,scroll:colorDialog.scrollTop,order:[...iconOrder]};
    g.timer=setTimeout(()=>{
-     if(gesture!==g||!colorDialog.open||!tile.isConnected)return;
+     if(controlTouch(e.pointerId)||gesture!==g||!colorDialog.open||!tile.isConnected)return;
      const rect=tile.getBoundingClientRect();g.ghost=tile.cloneNode(true);g.ghost.removeAttribute('data-shape');
      g.ghost.setAttribute('aria-hidden','true');g.ghost.tabIndex=-1;g.ghost.className='mark-drag-ghost';
      Object.assign(g.ghost.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});
@@ -21211,7 +21349,7 @@ function setMode(next){
  };
  for(const [name,hex] of colors){
    const b=document.createElement('button');b.type='button';b.dataset.ink=hex;b.style.setProperty('--swatch',hex);b.textContent=name;
-   b.onclick=()=>picker.setColor(hex);palette.append(b);
+   b.onclick=()=>{if(draft!==hex)tapFeedback();picker.setColor(hex)};palette.append(b);
  }
  picker=mountCustomerColorPalette(panel,{textLabel:'標記顏色',color:draft,onPreview(c){
    inherit=custom&&!c;draft=c||(custom?defaultInk:factoryInk);syncSwatches();
@@ -21228,7 +21366,7 @@ function setMode(next){
  }else{
    colorReset.classList.add('mark-section-reset');colorReset.setAttribute('aria-label','標記顏色恢復預設');
    colorReset.textContent='恢復預設';
-   colorReset.onclick=event=>{event.stopPropagation();picker.setColor(factoryInk)};
+   colorReset.onclick=event=>{event.stopPropagation();if(draft!==factoryInk)tapFeedback();picker.setColor(factoryInk)};
  }
  syncSwatches();
  const section=document.createElement('fieldset');section.className='mark-shapes';
@@ -21243,7 +21381,7 @@ function setMode(next){
  }else{
    const reset=document.createElement('button');reset.type='button';reset.className='mark-section-reset';
    reset.textContent='恢復預設';reset.setAttribute('aria-label','標記圖示恢復預設');
-   reset.onclick=()=>{draftShape='star';lastPickedKey=null;showShape()};header.append(reset);
+   reset.onclick=()=>{if(draftShape!=='star')tapFeedback();draftShape='star';lastPickedKey=null;showShape()};header.append(reset);
  }
  const tiles=new Map();
  for(const key of iconOrder){
@@ -21252,7 +21390,7 @@ function setMode(next){
    button.onclick=()=>{
      let {style}=shapeParts(draftShape||defaultShape);
      if(lastPickedKey===key)style=style==='solid'?'outline':'solid';
-     draftShape=shapeID(key,style);lastPickedKey=key;showShape();
+     if(draftShape!==shapeID(key,style))tapFeedback();draftShape=shapeID(key,style);lastPickedKey=key;showShape();
    };
    tiles.set(key,[button,caption]);section.append(button);
  }
@@ -21293,7 +21431,7 @@ gutter.addEventListener('pointerdown',event=>{
  const g=hold={markId:button.dataset.markId,id:event.pointerId,x:event.clientX,y:event.clientY};
  gutter.setPointerCapture(event.pointerId);
  g.timer=setTimeout(()=>{
-   if(hold!==g)return;
+   if(controlTouch(g.id)||hold!==g)return;
    swallowTap=true;
    if(!button.isConnected||button.dataset.markId!==g.markId||colorDialog.open||document.hidden)return;
    openMark(button);
@@ -21309,8 +21447,8 @@ gutter.addEventListener('pointerup',event=>{
  if(!hold||hold.id!==event.pointerId)return;
  const b=document.elementFromPoint(event.clientX,event.clientY)?.closest('#mark-outside [data-mark-id]');
  const targetId=hold.markId;cancelHold();
- if(!swallowTap&&b&&b.dataset.markId===targetId&&!isBlocked()&&!colorDialog.open){
-   const item=items.find(row=>row.id===b.dataset.markId);if(item)setMark(markGuard(item),item.priorityMark?'':'1||');
+ if(!controlTouch(event.pointerId)&&!swallowTap&&b&&b.dataset.markId===targetId&&!isBlocked()&&!colorDialog.open){
+   const item=items.find(row=>row.id===b.dataset.markId);if(item&&setMark(markGuard(item),item.priorityMark?'':'1||'))tapFeedback();
  }
  swallowTap=true;
 });
@@ -21325,7 +21463,7 @@ apply.onclick=()=>{
  if(!setMark(openGuard,value,look))return;
  if(reordered)remember('icon-order',JSON.stringify(iconOrder));
  colorDialog.close();
- if(same)notifyUnchanged();
+ if(same)notifyUnchanged();else buzzModeChange();
 };
 // In the per-property editor Enter applies the draft through the same validation as the button.
 colorDialog.addEventListener('keydown',event=>{
@@ -21452,7 +21590,7 @@ window.addEventListener('pageshow',schedule);
 gutter.addEventListener('click',e=>{
  const b=e.target.closest('[data-mark-id]');if((swallowTap&&e.detail)||!b||isBlocked()||colorDialog.open)return;
  e.preventDefault();const item=items.find(row=>row.id===b.dataset.markId);if(!item)return;
- const value=item.priorityMark||'';setMark(markGuard(item),value?'':'1||');
+ const value=item.priorityMark||'';if(setMark(markGuard(item),value?'':'1||'))tapFeedback();
 });
 })();
 </script>
@@ -21591,15 +21729,17 @@ count.onclick=()=>{
 };
 function showMenu(x,y){
  if(!chosen.size)return;
- menu.hidden=false;count.setAttribute('aria-expanded','true');
+ menu.hidden=false;tapFeedback();count.setAttribute('aria-expanded','true');
  menu.style.left=Math.max(6,Math.min(x,innerWidth-menu.offsetWidth-6))+'px';
  menu.style.top=Math.max(6,Math.min(y,innerHeight-menu.offsetHeight-6))+'px';
  menu.firstElementChild.focus({preventScroll:true});
 }
 exit.onclick=menu.querySelector('[data-end]').onclick=()=>{if(!active)focusTable();userBulkMode(false)};
 menu.querySelector('[data-rows]').onclick=()=>{
+    const before=chosen.size;
  const selectedRows=new Set(Array.from(chosen,td=>td.parentElement));
  for(const tr of selectedRows)for(const td of tr.cells)if(!td.classList.contains('tdel'))mark(td,true);
+    if(chosen.size!==before)tapFeedback();
  controls();hideMenu();if(!active)focusTable();
 };
 menu.querySelector('[data-copy]').onclick=async()=>{
@@ -21617,6 +21757,7 @@ menu.querySelector('[data-copy]').onclick=async()=>{
  if(!text.trim()){toast('所選欄位沒有文字');return}
  let copied=false;
  try{await navigator.clipboard.writeText(text);copied=true}catch{copied=legacyCopy(text)}
+    if(copied)buzzModeChange();
  toast(copied?'已複製文字':'未能複製文字');
 };
 // Both sweeps change only the strips entering or leaving the anchored rectangle.
@@ -21820,7 +21961,7 @@ function start(d){
 function move(e,finish){
  const d=press;
  if(!d.started){
-   if(Math.hypot(e.clientX-d.x,e.clientY-d.y0)>8||d.sc.scrollTop!==d.top||d.sc.scrollLeft!==d.left){stop();return}
+   if(Math.hypot(e.clientX-d.x,e.clientY-d.y0)>8||e.getCoalescedEvents?.().some(p=>Math.hypot(p.clientX-d.x,p.clientY-d.y0)>8)||d.sc.scrollTop!==d.top||d.sc.scrollLeft!==d.left){stop();return}
    if(finish&&here(e)===d.td&&d.td.isConnected){mark(d.td,!chosen.has(d.td));controls()}
    return;
  }
