@@ -4603,7 +4603,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.30C";
+const APP_VERSION = "2026.12.30D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -6106,12 +6106,27 @@ function prepareLargeScrollRows(){
     }
     if(resting && (first!==left || last!==right))frame=requestAnimationFrame(warm);
   }
-  function warm(){update(true);}
+  // Give a new touch priority over the idle reserve. Scroll still prepares
+  // the viewport immediately. A tap or cancellation must resume idle work.
+  let touching=false, deferred=false;
+  function warm(){
+    if(touching){deferred=true;return;}
+    update(true);
+  }
+  function contact(){touching=true;}
+  function releaseContact(){
+    touching=false;
+    if(deferred){
+      deferred=false;
+      timer=setTimeout(warm,180);
+    }
+  }
   function stop(){
     clearTimeout(timer);
     cancelAnimationFrame(frame);
   }
   function scroll(){
+    touching=deferred=false;
     stop();
     // The final scroll event may arrive after pointerup. Recognise
     // only the offset actually moved by this pane's touch sweep.
@@ -6121,10 +6136,17 @@ function prepareLargeScrollRows(){
     update(false);
     timer=setTimeout(warm,180);
   }
+  const touchOptions={capture:true,passive:true};
+  pane.addEventListener("touchstart",contact,touchOptions);
+  pane.addEventListener("touchend",releaseContact,touchOptions);
+  pane.addEventListener("touchcancel",releaseContact,touchOptions);
   timer=setTimeout(warm,120);
   pane.addEventListener("scroll",scroll,{passive:true});
   cancelRowPrep=()=>{
     stop();
+    pane.removeEventListener("touchstart",contact,true);
+    pane.removeEventListener("touchend",releaseContact,true);
+    pane.removeEventListener("touchcancel",releaseContact,true);
     pane.removeEventListener("scroll",scroll);
     clear(first,last);
     cancelRowPrep=null;
