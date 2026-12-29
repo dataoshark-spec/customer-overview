@@ -4603,7 +4603,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.30A";
+const APP_VERSION = "2026.12.30B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11332,6 +11332,7 @@ function restoreSwitchCardPosition(previousTop){
 
 // view-switch-touch:start
 let cardHelpBrakeUntil=0;
+const tableBrakeDowns=new WeakSet();
 // Chrome can consume a tap to stop inertial scrolling without dispatching click.
 // Only claim a short, stationary tap on these list controls while scrolling.
 (() => {
@@ -11395,7 +11396,18 @@ let cardHelpBrakeUntil=0;
     if(tablePan && e.pointerType==="touch" && tablePan.pane.contains(e.target))tablePan.pan=true;
   },{passive:true,capture:true});
   document.addEventListener("scrollend",e=>{
-    if(e.target===tablePan?.pane)tablePan=null;
+    if(e.target!==tablePan?.pane)return;
+    // A previous fling can end after the next finger lands. Reset its
+    // momentum, but keep tracking the new contact until release.
+    if(!tablePan.contact){tablePan=null;return;}
+    tablePan.time=-Infinity;
+    if(!tablePan.pan)tablePan.left=tablePan.pane.scrollLeft;
+  },{capture:true,passive:true});
+  tableWrap.addEventListener("touchend",()=>{
+    if(tablePan)tablePan.contact=false;
+  },{capture:true,passive:true});
+  tableWrap.addEventListener("touchcancel",()=>{
+    tablePan=null;
   },{capture:true,passive:true});
   // Near the end of a fling Chrome can still issue a native click AFTER
   // scrollend. Remember only the braking finger, never the following tap.
@@ -11411,6 +11423,7 @@ let cardHelpBrakeUntil=0;
        performance.now()-tablePan.time>=140 || !tablePan.pane.contains(e.target))return;
     if(!e.target.closest(".thead-wrap") || tablePan.pane.scrollLeft!==tablePan.left){
       brakingId=e.pointerId; brakingRoot=tableWrap;
+      tableBrakeDowns.add(e);
     }
   },{capture:true,passive:true});
   window.addEventListener("click",e=>{
@@ -11516,7 +11529,7 @@ let cardHelpBrakeUntil=0;
         watchFixedTap(e,recent);
       }
       const pane=e.target.closest(".tbody-wrap");
-      if(pane && tableWrap.contains(pane))tablePan={pane,left:pane.scrollLeft,pan:false,time:-Infinity};
+      if(pane && tableWrap.contains(pane))tablePan={pane,left:pane.scrollLeft,pan:false,contact:true,time:-Infinity};
     }
     const movingCards=viewMode==="card" && now-cardScroll<140;
     if(movingCards && e.isTrusted && e.touches.length===1 && listView.classList.contains("active"))
@@ -22177,6 +22190,8 @@ window.addEventListener('pointerdown',e=>{
  guard=finishTouch=false;
  if(!active)return;
  const target=e.target;
+ // Bulk selection commits on pointerup, before any compatibility click.
+ if(tableBrakeDowns.has(e)){guard=true;e.stopImmediatePropagation();return}
  if(menu.contains(target)||count.contains(target)||toggle.contains(target))return;
  hideMenu();
  if(!table.contains(target)||target.closest('td.tdel,.thead-wrap,#mark-outside')){
