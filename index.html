@@ -4603,7 +4603,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.29G";
+const APP_VERSION = "2026.12.29H";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11336,14 +11336,55 @@ function restoreSwitchCardPosition(previousTop){
 (() => {
   const controls = ["viewBtn","discreetBtn","statusHideBtn","expFocusBtn","modeBtn"].map(id => document.getElementById(id));
   let lastScroll = -Infinity, press = null;
+  // Chrome may consume the first tap to end a fling. Only a short touch on
+  // the inactive search field may restore focus. Leave native caret placement,
+  // selection and scrolling alone, including when a click does follow.
+  let cardPan=false, cardScroll=-Infinity, searchTap=null;
+  const forgetSearchTap=()=>{searchTap=null;};
+  const endCardPan=()=>{cardPan=false;cardScroll=-Infinity;};
+  const resetCardTap=()=>{forgetSearchTap();endCardPan();};
+  document.addEventListener("scrollend",e=>{if(e.target===document)endCardPan();});
+  window.addEventListener("blur",resetCardTap);
+  document.addEventListener("visibilitychange",resetCardTap);
+  const moved=(p,t)=>Math.hypot(t.clientX-p.x,t.clientY-p.y)>8;
+  function trackSearchTap(e){
+    const p=searchTap;
+    if(!p || e.pointerType!=="touch")return;
+    if(!e.isPrimary || moved(p,e) || e.getCoalescedEvents?.().some(t=>moved(p,t)))forgetSearchTap();
+  }
+  searchEl.addEventListener("pointermove",trackSearchTap,{passive:true});
+  searchEl.addEventListener("pointerup",trackSearchTap,{passive:true});
+  searchEl.addEventListener("pointercancel",forgetSearchTap);
+  searchEl.addEventListener("touchcancel",forgetSearchTap,{passive:true});
+  searchEl.addEventListener("touchmove",e=>{
+    if(searchTap && (e.touches.length!==1 || moved(searchTap,e.touches[0])))forgetSearchTap();
+  },{passive:true});
+  searchEl.addEventListener("touchend",e=>{
+    const p=searchTap,t=e.changedTouches[0];
+    forgetSearchTap();
+    if(!p || !e.isTrusted || e.defaultPrevented || e.touches.length || e.changedTouches.length!==1 ||
+       t.identifier!==p.id || e.timeStamp-p.time>350 || moved(p,t) || viewMode!=="card" ||
+       document.activeElement!==p.focus || searchEl.disabled || searchEl.readOnly ||
+       document.elementFromPoint(t.clientX,t.clientY)!==searchEl)return;
+    searchEl.focus({preventScroll:true});
+  },{passive:true});
   document.addEventListener("scroll", e => {
     if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
+    if(cardPan && e.target===document)cardScroll=lastScroll;
   }, {capture:true, passive:true});
   const cancel = () => { press = null; };
   document.addEventListener("touchstart", e => {
     // A second finger may land anywhere, including outside this button.
     cancel();
     const now = performance.now();
+    forgetSearchTap();
+    if(viewMode==="card" && e.touches.length===1 && e.target===searchEl &&
+       now-cardScroll<140 && document.activeElement!==searchEl && !searchComposing){
+      const t=e.touches[0];
+      searchTap={id:t.identifier,x:t.clientX,y:t.clientY,time:e.timeStamp,focus:document.activeElement};
+    }
+    endCardPan();
+    cardPan=viewMode==="card" && e.touches.length===1 && cardsEl.contains(e.target);
     if(e.touches.length !== 1)return;
     const button = controls.find(b => b.contains(e.target));
     if(!button)return;
@@ -14376,7 +14417,7 @@ function setFormCat(keyOrArr){
   document.getElementById("calToday").addEventListener("click", () => { calTarget.set(todayROC()); closeCal(); });
   document.getElementById("calClear").addEventListener("click", () => { calTarget.set(""); closeCal(); });
   document.getElementById("calCancel").addEventListener("click", closeCal);
-  document.getElementById("calFmt").addEventListener("click", () => { calFmtROC = !calFmtROC; render(); });
+  document.getElementById("calFmt").addEventListener("click", () => { calFmtROC = !calFmtROC; render(); tapFeedback(); });
   calBg.addEventListener("click", e => { if (e.target === calBg) closeCal(); });
   if (F.date){ F.date.setAttribute("readonly",""); F.date.addEventListener("click", () => openCal(FORM_TARGET)); }
   window.openCalFor = openCal;   // 供表格編輯模式的建檔日共用同一個日曆
@@ -16648,7 +16689,7 @@ document.getElementById("themePicker").addEventListener("click", e=>{
   const b = e.target.closest("button"); if (!b || b.dataset.themeVal===theme) return;
   theme = b.dataset.themeVal; saveTheme(); applyTheme();
   onLocalChange("settings");
-  tapFeedback();
+  buzzModeChange();
 });
 applyTheme();
 
@@ -21328,7 +21369,7 @@ const modeDrafts=new Map();
 function addMarkSwitch(header,caption,checked,onChange){
  const label=document.createElement('label'),input=document.createElement('input');
  label.className='mark-inheritance';input.type='checkbox';input.setAttribute('role','switch');input.checked=checked;
- input.onchange=()=>onChange(input.checked);label.append(input,caption);header.append(label);
+ input.onchange=()=>{onChange(input.checked);tapFeedback();};label.append(input,caption);header.append(label);
  return input;
 }
 function setMode(next){
@@ -21407,7 +21448,11 @@ function setMode(next){
  host.prepend(section);showShape();stopIconDrag=enableIconDrag(section);colorDialog.scrollTop=keepScroll;
 
 }
-for(const b of modesUI)b.onclick=()=>setMode(b.dataset.mode==='custom');
+for(const b of modesUI)b.onclick=()=>{
+ const previous=custom;
+ setMode(b.dataset.mode==='custom');
+ if(previous!==custom)tapFeedback();
+};
 function openMark(b){
  if(colorDialog.open||isBlocked())return;
  const item=items.find(i=>i.id===b.dataset.markId);if(!item)return;
