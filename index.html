@@ -620,6 +620,7 @@
     stroke-dasharray:2.5 98.5;stroke-dashoffset:101;opacity:0;
     filter:drop-shadow(0 0 4px var(--accent));}
   .lp-run .lp-ring{opacity:1;}
+  @media (pointer:coarse){#cards .card.lp-run .lp-ring{transition-delay:75ms;transition-duration:75ms}}
   .lp-run .lp-draw{animation:lpDraw var(--lp-ms,1200ms) linear forwards;}
   .lp-run .lp-tip{animation:lpTip var(--lp-ms,1200ms) linear forwards;}
   @keyframes lpDraw{
@@ -4603,7 +4604,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2027.01.01C";
+const APP_VERSION = "2027.01.01D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
