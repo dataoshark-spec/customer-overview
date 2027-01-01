@@ -4604,7 +4604,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2027.01.01D";
+const APP_VERSION = "2027.01.02A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -15989,6 +15989,7 @@ function _cselDragStart(seedCard,pointerId){
   if (i < 0 && seedCard && seedCard.dataset) i = arr.findIndex(c => c.dataset.id === seedCard.dataset.id);
   if (i < 0) return;
   cselDrag = { cards: arr, anchor: i, cur: i, added: new Set(), pointerId, x: pressX, y: pressY, raf: null };
+  cardsEl.addEventListener("touchmove", preventCardDragScroll, { passive:false });
   document.body.classList.add("dragsel");   // 拖曳中:覆蓋層穿透(見 selbar CSS 註解)
 }
 function _cselSet(id, on){ if (on !== selected.has(id)) toggleSelect(id); }
@@ -16036,6 +16037,7 @@ function _cselDragEnd(e){
     d.x = e.clientX; d.y = e.clientY;
     _cselUpdateRange(false);
   }
+  cardsEl.removeEventListener("touchmove", preventCardDragScroll);
   cselDrag = null;
   document.body.classList.remove("dragsel");
 }
@@ -16044,7 +16046,7 @@ document.addEventListener("pointerup", _cselDragEnd);
 document.addEventListener("pointercancel", _cselDragEnd);
 window.addEventListener("blur", () => { if (pressTimer) endPress(); _cselDragEnd(); });
 // 拖曳連選進行中:擋掉瀏覽器的原生捲動手勢,拖曳才不會被中斷(平常的捲動完全不受影響)
-cardsEl.addEventListener("touchmove", e => { if (cselDrag) e.preventDefault(); }, { passive:false });
+function preventCardDragScroll(e){ if (cselDrag && e.cancelable) e.preventDefault(); }
 
 
 // ---- 表格:垃圾桶長按(600ms) → 批次刪除選取模式 ----
