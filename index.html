@@ -4604,7 +4604,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2027.01.02B";
+const APP_VERSION = "2027.01.02C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -4671,7 +4671,8 @@ const controlTouch = (() => {
     if(!e.isPrimary)return;
     press=null;
     if(e.pointerType!=="touch"||e.button!==0)return;
-    const control=e.target.closest?.("button,#f_date,input[type=checkbox],input[type=radio],#discreetDialog label,#statusHideDialog label,.mark-inheritance,.fopt,.opt-rename-row,[role=option],[role=button],#cards article[data-id]");
+    const control=e.target.closest?.("button,#f_date,input[type=checkbox],input[type=radio],#discreetDialog label,#statusHideDialog label,.mark-inheritance,.fopt,.opt-rename-row,[role=option],[role=button],#cards article[data-id],#detailBody [data-copy]") ||
+      (!editMode && e.target.closest?.("#tableWrap .tbody-wrap .tcell,#tableWrap .tbody-wrap .seg[data-copy]"));
     if(!control||control.closest("#tableWrap.bulk-touch-selecting .tbody-wrap")||control.matches(".th-flt,.col-resize,.need-order-handle,.cat-drag,.opt-drag,[data-order-handle]"))return;
     press={id:e.pointerId,x:e.clientX,y:e.clientY,blocked:false};
     window.addEventListener("pointermove",move,options);
@@ -11075,7 +11076,7 @@ document.getElementById("lpPaste").addEventListener("click", async e=>{
   let value;
   try { value=(await navigator.clipboard.readText()).trim(); }
   catch { if(current())lpInput.focus(); return; }
-  if(!current())return;
+  if(!current() || !value)return;
   lpInput.value=value;
   lpRefresh(); lpInput.focus();
   if(lpInput.value!==before)feedback();
@@ -13363,7 +13364,7 @@ document.getElementById("cats").addEventListener("click", e => {
   if (btn){ viewMode = "card"; saveViewMode(); if(openList(btn.dataset.cat)!==false)tapFeedback(); }   // 首頁點類別一律進卡片檢視
 });
 document.getElementById("allBtn").addEventListener("click", () => { viewMode = "card"; saveViewMode(); if(openList("")!==false)tapFeedback(); });
-document.getElementById("coverSearch").addEventListener("click", function(){ viewMode = "card"; saveViewMode(); openList(""); searchEl.focus(); });
+document.getElementById("coverSearch").addEventListener("click", function(){ viewMode = "card"; saveViewMode(); if(openList("")!==false){ searchEl.focus(); tapFeedback(); } });
 // Desktop cards pin "全部" beside the strip. Allow dragging from it and the gaps too.
 function bindCategoryDragging(strip){
   const row=strip.parentElement;
@@ -14527,7 +14528,13 @@ function chooseNewCardValue(d){
 function applyCardChoice(d,feedback=15){
   if(d!==cardChoice||d.composing||d.save.disabled)return;
   const vals=d.multi?d.values:asFieldVals(d.single);
-  if(!d.tints.size&&DataCore.equal(vals,d.original)){closeCardChoice(true);return;}
+  if(DataCore.equal(vals,d.original)){
+    // A reopened picker inherits the form's uncommitted colors. Compare only values it would keep.
+    const previous=new Map(formChoiceTints[d.key]);
+    if(vals.every(v=>DataCore.equal(d.tints.get(v)??null,previous.get(v)??null))){
+      closeCardChoice(true);return;
+    }
+  }
   if(vals.length>500){toast("每位客戶最多選擇 500 個"+d.label);return;}
   const extra=vals.filter(v=>d.added.has(v)||(!d.multi&&d.query&&!d.rows.has(v)&&!d.original.includes(v)));
   if(!extra.every(v=>validateChoiceValue(d,v)))return;
@@ -14986,6 +14993,7 @@ function addInkHelp(panel, label, id, message){
     openInkHelp?.();
     if(!opening)return;
     tip.hidden=false;button.setAttribute("aria-expanded","true");position();
+    if(isFingerTap(event))tapFeedback();
     const events=new AbortController(),options={capture:true,signal:events.signal};
     function close(){
       tip.hidden=true;button.setAttribute("aria-expanded","false");events.abort();openInkHelp=null;
