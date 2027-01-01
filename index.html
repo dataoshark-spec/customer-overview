@@ -4603,7 +4603,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2027.01.01A";
+const APP_VERSION = "2027.01.01B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -11445,6 +11445,16 @@ const tableBrakeDowns=new WeakSet();
   // Only follow a native table pan. A scripted scroll or a card fling cannot
   // qualify a tap here. Do not read layout on every momentum scroll event.
   let tablePan=null, fixedTap=null;
+  const countToggle=document.getElementById("listCountToggle");
+  // A horizontal flick here can suppress the next native click even on
+  // another button. Claim just this axis, including the unpaged total.
+  let countSwipe=null;
+  countToggle.addEventListener("touchmove",e=>{
+    const p=countSwipe,t=e.touches[0];
+    if(!p || !e.cancelable || e.touches.length!==1 || t.identifier!==p.id)return;
+    const dx=Math.abs(t.clientX-p.x),dy=Math.abs(t.clientY-p.y);
+    if(dx>8 && dx>dy*1.2)e.preventDefault();
+  },{passive:false});
   tableWrap.addEventListener("pointercancel",e=>{
     if(tablePan && e.pointerType==="touch" && tablePan.pane.contains(e.target))tablePan.pan=true;
   },{passive:true,capture:true});
@@ -11452,12 +11462,27 @@ const tableBrakeDowns=new WeakSet();
     if(e.target!==tablePan?.pane)return;
     // A previous fling can end after the next finger lands. Reset its
     // momentum, but keep tracking the new contact until release.
-    if(!tablePan.contact){tablePan=null;return;}
+    if(!tablePan.contact){
+      // Chrome may send scrollend between a fast swipe and its fling.
+      // Disarm immediately. Only a subsequent scroll from this same
+      // gesture, before the next touch, can re-arm the brake.
+      if(!tablePan.pan || performance.now()>=tablePan.resumeUntil){tablePan=null;return;}
+      tablePan.ended=true;
+    }
     tablePan.time=-Infinity;
     if(!tablePan.pan)tablePan.left=tablePan.pane.scrollLeft;
   },{capture:true,passive:true});
-  tableWrap.addEventListener("touchend",()=>{
-    if(tablePan)tablePan.contact=false;
+  tableWrap.addEventListener("touchend",e=>{
+    const p=tablePan;
+    if(!p)return;
+    p.contact=false;
+    // A coalesced swipe can finish with pointerup instead of pointercancel.
+    // Require a real swipe and pane displacement in the matching direction.
+    const t=e.changedTouches[0];
+    if(!p.pan && e.isTrusted && !e.touches.length && t && moved(p,t) &&
+       ((p.y-t.clientY)*(p.pane.scrollTop-p.top)>0 ||
+        (p.x-t.clientX)*(p.pane.scrollLeft-p.left)>0))p.pan=true;
+    p.resumeUntil=performance.now()+140;
   },{capture:true,passive:true});
   tableWrap.addEventListener("touchcancel",()=>{
     tablePan=null;
@@ -11487,7 +11512,7 @@ const tableBrakeDowns=new WeakSet();
   },true);
   const fixedControls="#backBtn,#listCountPrev,#listCountNext,#listCountToggle,#bulkCount,#listGear,#listLed,#tabs .tab,#catManage,#searchHelpBtn,#bulkTouch,#fab,#sortBtn,#fltClearAll,#tryUndo,#tryRedo";
   function stopFixedTap(){
-    fixedTap?.abort();fixedTap=null;
+    fixedTap?.abort();fixedTap=null;countSwipe=null;
   }
   function watchFixedTap(e,pan){
     const b=e.target.closest("button");
@@ -11507,6 +11532,7 @@ const tableBrakeDowns=new WeakSet();
     const selectionKey=()=>JSON.stringify([[...selected],items.filter(row=>selected.has(row.id))]);
     const selection=footer ? selectionKey() : null;
     fixedTap=new AbortController();
+    if(b===countToggle)countSwipe={...p,id:t.identifier};
     const opt={signal:fixedTap.signal,capture:true,passive:true};
     let blocked=false;
     const track=v=>{if(moved(p,v)||v.getCoalescedEvents?.().some(m=>moved(p,m)))blocked=true;};
@@ -11561,7 +11587,13 @@ const tableBrakeDowns=new WeakSet();
   document.addEventListener("scroll", e => {
     if(e.target === document || e.target.classList?.contains("tbody-wrap")) lastScroll = performance.now();
     if(cardPan && e.target===document)cardScroll=lastScroll;
-    if(tablePan && e.target===tablePan.pane)tablePan.time=lastScroll;
+    if(tablePan && e.target===tablePan.pane){
+      if(tablePan.ended){
+        if(lastScroll>=tablePan.resumeUntil){tablePan=null;return;}
+        tablePan.ended=false;
+      }
+      tablePan.time=lastScroll;
+    }
   }, {capture:true, passive:true});
   const cancel = () => { press = null; };
   document.addEventListener("touchstart", e => {
@@ -11582,10 +11614,14 @@ const tableBrakeDowns=new WeakSet();
         watchFixedTap(e,recent);
       }
       const pane=e.target.closest(".tbody-wrap");
-      if(pane && tableWrap.contains(pane))tablePan={pane,left:pane.scrollLeft,pan:false,contact:true,time:-Infinity};
+      if(pane && tableWrap.contains(pane))tablePan={pane,left:pane.scrollLeft,top:pane.scrollTop,
+        x:e.touches[0].clientX,y:e.touches[0].clientY,pan:false,contact:true,time:-Infinity};
     }
     const movingCards=viewMode==="card" && now-cardScroll<140;
-    if(movingCards && e.isTrusted && e.touches.length===1 && listView.classList.contains("active"))
+    // A very short horizontal count swipe may swallow the next native click
+ // even without a list scroll. Use the same guarded, single touchend path.
+ if(!fixedTap && (movingCards || countToggle.contains(e.target)) &&
+    e.isTrusted && e.touches.length===1 && listView.classList.contains("active"))
       watchFixedTap(e,null);
     const searchMoving=moving || movingCards;
     if(searchMoving && e.touches.length===1 && e.target===searchEl &&
@@ -15878,6 +15914,11 @@ function endPress(){
   cardsEl.querySelectorAll(".lp-run").forEach(el => el.classList.remove("lp-run"));
 }
 
+// Stop the pending timer and progress ring even if the second contact
+// lands outside the card list. An established selection stays intact.
+document.addEventListener("touchstart",e=>{
+  if(e.touches.length>1 && pressCard && !longPressed)endPress();
+},{capture:true,passive:true});
 cardsEl.addEventListener("pointerdown", e => {
   if (e.pointerType === "mouse" && e.button !== 0) return;
   const card = e.target.closest("[data-id]");
