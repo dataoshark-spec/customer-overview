@@ -4603,7 +4603,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2027.01.01B";
+const APP_VERSION = "2027.01.01C";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -6080,7 +6080,7 @@ function prepareLargeScrollRows(){
   function ready(start,end){
     for(let j=start;j<end;j++)rows[j].setAttribute("data-row-ready","");
   }
-  function update(resting){
+  function update(resting,settled=false){
     if(!body.isConnected || viewMode!=="table")return;
     rows ||= body.querySelectorAll(":scope > tr[data-id]");
     const view=Math.ceil(pane.clientHeight/rowHeight);
@@ -6094,6 +6094,11 @@ function prepareLargeScrollRows(){
     // Grow in small steps at rest. A long continuous swipe can overtake
     // the reserve; in that case only prepare the leading edge as needed.
     const left=Math.max(0,top-reserve),right=Math.min(rows.length,end+reserve);
+    // A small pan need not move the entire reserve. Check only at the
+    // start of a settled refill, never on first paint or during a sweep.
+    if(settled && !afterSweep && first<=Math.max(0,top-2*margin) &&
+       last>=Math.min(rows.length,end+2*margin) &&
+       first>=left-margin && last<=right+margin)return;
     const jump=top>=last || end<=first;
     let lo=jump ? top-margin : Math.min(first,top-margin);
     let hi=jump ? end+margin : Math.max(last,end+margin);
@@ -6131,9 +6136,9 @@ function prepareLargeScrollRows(){
   // Give a new touch priority over the idle reserve. Scroll still prepares
   // the viewport immediately. A tap or cancellation must resume idle work.
   let touching=false, deferred=false;
-  function warm(){
+  function warm(settled){
     if(touching){deferred=true;return;}
-    update(true);
+    update(true,settled===true);
   }
   function contact(){touching=true;}
   function releaseContact(){
@@ -6156,7 +6161,7 @@ function prepareLargeScrollRows(){
     afterSweep=holdingBulkRange()||!!(moved&&moved.scrollY===pane.scrollTop&&moved.scrollX===pane.scrollLeft);
     if(moved)bulkPaneMotion.delete(pane);
     update(false);
-    timer=setTimeout(warm,180);
+    timer=setTimeout(warm,180,true);
   }
   const touchOptions={capture:true,passive:true};
   pane.addEventListener("touchstart",contact,touchOptions);
@@ -15910,8 +15915,6 @@ function toggleSelect(id){
 function endPress(){
   clearTimeout(pressTimer); pressTimer = null;
   if (pressCard){ pressCard.classList.remove("lp-run"); pressCard = null; }
-  // 保險:多指觸控(雙指縮放)時 pressCard 會被後按的那指覆蓋,前一張卡的描邊沒人負責清 → 會卡住變成一圈永久綠框
-  cardsEl.querySelectorAll(".lp-run").forEach(el => el.classList.remove("lp-run"));
 }
 
 // Stop the pending timer and progress ring even if the second contact
@@ -15931,9 +15934,10 @@ cardsEl.addEventListener("pointerdown", e => {
   const holdMs = editMode ? 1200 : 480;   // 編輯模式長按較久(1.2秒)才進刪除多選,避免誤觸
   if (editMode && !selectMode){                                  // 編輯模式:長按跑「進度描邊」,整圈畫滿即成立
     card.classList.add("lp-run");
-    card.querySelectorAll(".lp-draw, .lp-tip").forEach(el => {
-      el.style.animation = "none"; void el.getBoundingClientRect(); el.style.animation = "";
-    });   // 描邊與領頭光點一起歸零,每次都從頭(左上)開始
+    const ring=card.querySelectorAll(".lp-draw, .lp-tip");
+    ring.forEach(el => { el.style.animation="none"; });
+    void card.getBoundingClientRect();
+    ring.forEach(el => { el.style.animation=""; });
   }
   pressTimer = setTimeout(() => {
     if(e.pointerType==="touch"&&controlTouch(e.pointerId)){endPress();return;}
