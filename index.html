@@ -4603,7 +4603,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.31A";
+const APP_VERSION = "2026.12.31B";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -6834,16 +6834,18 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    for(const [row,dy] of shifts)if(Math.abs(dy)>.25)
     row.animate([{transform:"translateY("+dy+"px)"},{transform:"none"}],{duration:125,easing:"ease-out"});
   }
-  function change(key,delta,focus){
+  function change(key,delta,focus,event){
    if(lift)return;
-   active=key;settle(move(order,key,clamp(order.indexOf(key)+delta,0,2)));
+   const from=order.indexOf(key);
+   active=key;settle(move(order,key,clamp(from+delta,0,2)));
+   if(order.indexOf(key)!==from && isFingerTap(event))tapFeedback();
    (focus.disabled?rows.get(key).querySelector(".mini-grip"):focus).focus({preventScroll:true});
   }
   function finish(e,commit){
    if(lift?.id!==e.pointerId)return;
    const inside=commit && inList(e);
    const next=inside && (lift.moving || Math.abs(e.clientY-lift.start)>=5)?miniTarget(e.clientY-lift.start+lift.offset):order;
-      if(next.join()!==order.join())tapFeedback();
+   if(lift.touch && next.join()!==order.join())tapFeedback();
    lift=null;settle(next);
   }
   function inList(e){
@@ -6867,7 +6869,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     const up=delta<0,b=node(row,up?"up":"down","button");
     b.setAttribute("aria-label",(up?"上移":"下移")+title);
     b.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(up?'m6 15 6-6 6 6':'m6 9 6 6 6-6')+'"/></svg>';
-    b.onclick=()=>change(key,delta,b);
+    b.onclick=e=>change(key,delta,b,e);
    }
    grip.onkeydown=e=>{
     if(vector[e.key]){e.preventDefault();e.stopPropagation();change(key,vector[e.key],grip);}
@@ -6879,7 +6881,7 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     for(const item of rows.values())item.getAnimations().forEach(a=>a.cancel());
     active=key;layout();
     const offset=origin-rect(row).top;
-    lift={id:e.pointerId,start:e.clientY,offset,step:rect(list.children[1]).top-rect(list.children[0]).top,next:order};
+    lift={id:e.pointerId,touch:e.pointerType==="touch",lifted:false,start:e.clientY,offset,step:rect(list.children[1]).top-rect(list.children[0]).top,next:order};
     if(offset)row.style.transform="translateY("+offset+"px)";
     row.setPointerCapture(e.pointerId);
    };
@@ -6894,7 +6896,8 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
     lift.outside=false;
     const i=order.indexOf(key),step=lift.step,dy=e.clientY-lift.start+lift.offset;
     if(!lift.moving){
-          buzzModeChange();
+     // Leaving the list resets the preview, not the current pointer gesture.
+     if(lift.touch && !lift.lifted){lift.lifted=true;buzzModeChange();}
      lift.moving=true;
      for(const [k,el] of rows)el.classList.add(k===key?"dragging":"mini-shift");
     }
@@ -7406,7 +7409,7 @@ function initNeedFontControls(root, readRecord, writeSize){
       const it = readRecord(); if (!it) return;
       const sg = +btn.dataset.seg;
       const size = Math.max(70, Math.min(180, needFontPercent(it, sg) + +btn.dataset.fontDelta));
-      if (size !== needFontPercent(it, sg)) { writeSize(sg, size); if(!window._saveError)tapFeedback(); }
+      if (size !== needFontPercent(it, sg)) { writeSize(sg, size); if(isFingerTap(e) && !window._saveError)tapFeedback(); }
       refresh();
     });
   });
@@ -10478,7 +10481,7 @@ function pickTableChoice(e){
   // Only a first, explicit pick of an existing option in a previously empty cell commits.
   // Clearing an existing cell in this draft must never change its confirmation rule.
   if(!d.original.length && v && !d.added.has(v) && d.values.length===1 && d.values[0]===v){
-    saveTableChoice(d,10);
+    saveTableChoice(d,isFingerTap(e)?15:0);
   }else if(!DataCore.equal(previous,d.values))tapFeedback();
 }
 function validateChoiceValue(d,v){
@@ -10530,7 +10533,7 @@ function saveTableChoice(d,feedback=15){
   clearStatusFailureToast();
   d.preview=false;
   markChoiceBlank(d,!values.length);
-  tapFeedback(feedback);
+  if(feedback)tapFeedback(feedback);
   item[field]=edit.value;
   item.updatedAt=edit.updatedAt;
   if(field==="pType"||field==="pNum")item.parking=fmtParking(fieldPrimary(item,"pType"),fieldPrimary(item,"pNum"));
@@ -10963,7 +10966,7 @@ function openLinkPop(chip){
   setTimeout(()=>document.addEventListener("click", lpOutside), 0);
 }
 function lpOutside(e){ if (e.target.closest("#linkpop") || e.target.closest(".tchip") || e.target.closest(".need-link-chip")) return; commitLink(); }
-function commitLink(explicit=false){
+function commitLink(explicit=false, event){
   if (lpNeed){                                    // 需求欄「連結」標籤:寫回 data-url;清空後完成 = 整顆移除
     const nd = lpNeed; lpNeed = null;
     const url = lpInput.value.trim();
@@ -10974,7 +10977,9 @@ function commitLink(explicit=false){
       if (nd.ed && nd.ed.isConnected && nd.ed.classList.contains("needexp-ed")){
         const wx = nd.ed.closest(".needexp");
         if(wx){const result=commitNeedEditor(nd.ed);if(result.status==="unchanged"&&same)notifyUnchanged();else if(explicit===true&&result.status==="saved")buzzModeChange();}
-      }                                           // 表單欄位(.fneed-ed):儲存時才序列化,這裡不用提交
+      }else if(explicit===true && isFingerTap(event) && !same && nd.ed?.isConnected && nd.ed.classList.contains("fneed-ed")){
+        buzzModeChange(); // 僅回饋手動完成，仍由表單儲存時寫入。
+      }
     }
     closeLinkPop(); return;
   }
@@ -11013,7 +11018,7 @@ lpInput.addEventListener("keydown", e=>{
     closeLinkPop();
   }
 });
-document.getElementById("lpDone").addEventListener("click", ()=>commitLink(true));
+document.getElementById("lpDone").addEventListener("click", e=>commitLink(true,e));
 document.getElementById("lpClear").addEventListener("click", ()=>{ if(lpInput.value)tapFeedback();lpInput.value=""; lpRefresh(); lpInput.focus(); });
 document.getElementById("lpPaste").addEventListener("click", ()=>{
   if (navigator.clipboard && navigator.clipboard.readText){ navigator.clipboard.readText().then(t=>{ lpInput.value=(t||"").trim(); lpRefresh(); lpInput.focus(); }).catch(()=>lpInput.focus()); }
@@ -11301,6 +11306,9 @@ document.addEventListener("cut",  e => needClipboardHandler(e, true),  true);
 // Only successful manual switches give feedback. Restoring settings and entering the list stay silent.
 function tapFeedback(ms=10){
   try { if(matchMedia("(pointer:coarse)").matches) navigator.vibrate?.(ms); } catch {}
+}
+function isFingerTap(e){
+  return e?.pointerType==="touch" || (!e?.pointerType && e?.detail>0 && e.sourceCapabilities?.firesTouchEvents===true);
 }
 function buzzModeChange(){ tapFeedback(15); }
 function toggleUserEditMode(){
@@ -12128,7 +12136,7 @@ function dateFilterPanel(body){
     render();
   };
   for(const [action,delta] of [["prev",-1],["next",1]])part(action).onclick=()=>{month=monthOf(month,delta);render();};
-  part("format").onclick=()=>{roc=!roc;render();};
+  part("format").onclick=e=>{roc=!roc;render();if(isFingerTap(e))tapFeedback();};
   part("clear").onclick=()=>{if(draft.lo||draft.hi)tapFeedback();draft={lo:"",hi:""};active="lo";error="";render();};
   part("cancel").onclick=()=>back(false);
   part("done").onclick=()=>back(true);
@@ -14408,7 +14416,7 @@ function chooseCardValue(d,button,e){
     return;
   }
   previewChoice(d,button);
-  if(!d.original.length&&v&&!d.added.has(v)&&d.values.length===1&&d.values[0]===v)applyCardChoice(d,10);
+  if(!d.original.length&&v&&!d.added.has(v)&&d.values.length===1&&d.values[0]===v)applyCardChoice(d,isFingerTap(e)?15:0);
   else if(!DataCore.equal(previous,d.values))tapFeedback();
 }
 function chooseNewCardValue(d){
@@ -14441,7 +14449,7 @@ function applyCardChoice(d,feedback=15){
   markChoiceBlank(d,!vals.length);
   d.set(packFieldVals(vals));
   saveFormDraft();
-  tapFeedback(feedback);
+  if(feedback)tapFeedback(feedback);
 }
 function bindCardChoice(sel,btn,menu,key,multi,get,set,paint){
   const field=renameFieldCode(key),label=FLT_NAME[field];
@@ -20626,12 +20634,13 @@ window.visibilitySync=(()=>{
     window.addEventListener('scroll',onMenuScroll,{capture:true,passive:true});
     position();if(owner){highlight(selected);disposeHints=bindChoiceHints(menu);}
   }
-  function choose(row){
+  function choose(row,event){
     if(!row||!owner)return;
     const s=owner,index=Number(row.dataset.index);close();
     if(s.selectedIndex===index)return;
     s.selectedIndex=index;
-    for(const type of ['input','change'])s.dispatchEvent(new Event(type,{bubbles:true}));
+    s.dispatchEvent(new Event('input',{bubbles:true}));
+    s.dispatchEvent(new CustomEvent('change',{bubbles:true,detail:{touch:isFingerTap(event)}}));
   }
   function control(e){const s=e.target.closest?.('#columnTextDialog select:not(:disabled)');return s&&s.size<=1?s:null;}
   window.addEventListener('pointerdown',e=>{
@@ -20645,7 +20654,10 @@ window.visibilitySync=(()=>{
     e.preventDefault();e.stopImmediatePropagation();
     const trigger=s||owner;
     if(trigger)trigger.toggleAttribute('data-pointer-focus',e.detail>0);
-    if(row)choose(row);else if(owner===s)close();else open(s);
+    if(row)choose(row,e);else if(owner===s)close();else{
+      open(s);
+      if(owner===s && isFingerTap(e))tapFeedback();
+    }
   },true);
   window.addEventListener('keydown',e=>{
     const s=control(e);if(!s||e.isComposing||e.ctrlKey||e.metaKey)return;
@@ -20938,7 +20950,7 @@ const mountCustomerColorPalette = (() => {
     if(current&&box.matches('[data-ct-hex]')&&box.validity.valid)syncHex(box.closest('fieldset').dataset.part);
   });
   dialog.addEventListener('change',e=>{if(!current||!e.target.matches('.ct-line select'))return;
-    const part=e.target.closest('fieldset').dataset.part;const size=Number(e.target.value || parseFloat(current.base[part].fontSize));if(size!==(current.draft[part].size??parseFloat(current.base[part].fontSize)))tapFeedback();current.draft[part].size=size===parseFloat(current.base[part].fontSize)?undefined:size;showDraft();});
+    const part=e.target.closest('fieldset').dataset.part;const size=Number(e.target.value || parseFloat(current.base[part].fontSize));if(e.detail?.touch && size!==(current.draft[part].size??parseFloat(current.base[part].fontSize)))tapFeedback();current.draft[part].size=size===parseFloat(current.base[part].fontSize)?undefined:size;showDraft();});
   dialog.addEventListener('click',e=>{
     if(!current)return;
     const b=e.target.closest('button');if(!b)return;
@@ -21587,7 +21599,11 @@ function setMode(next){
  };
  for(const [name,hex] of colors){
    const b=document.createElement('button');b.type='button';b.dataset.ink=hex;b.style.setProperty('--swatch',hex);b.textContent=name;
-   b.onclick=()=>{if(draft!==hex)tapFeedback();picker.setColor(hex)};palette.append(b);
+   b.onclick=e=>{
+     const prior=draft,followed=inherit;
+     picker.setColor(hex);
+     if(isFingerTap(e) && (draft!==prior || inherit!==followed))tapFeedback();
+   };palette.append(b);
  }
  picker=mountCustomerColorPalette(panel,{textLabel:'標記顏色',color:draft,onPreview(c){
    inherit=custom&&!c;draft=c||(custom?defaultInk:factoryInk);syncSwatches();
