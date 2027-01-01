@@ -4603,16 +4603,32 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2026.12.31B";
+const APP_VERSION = "2027.01.01A";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
 
 // Track only an actionable touch. A short swipe can produce a click even
 // when the finger has returned to its starting point. Never cancel scrolling.
+// Only a primary finger can start a haptic interaction. A coarse device can
+// also have a mouse or keyboard. Keep touch provenance through hold timers,
+// label activation, the touchend click fallback and async save completion.
+let fingerFeedback=false, touchClickTarget=null;
+function forwardTouchClick(button){
+  touchClickTarget=button;
+  try { button.click(); } finally { touchClickTarget=null; }
+}
 const controlTouch = (() => {
   let press=null;
   const options={capture:true,passive:true};
+  const silence=()=>{fingerFeedback=false;};
+  window.addEventListener("keydown",silence,options);
+  window.addEventListener("pointercancel",silence,options);
+  window.addEventListener("click",e=>{
+    if(!e.isTrusted){
+      if(e.target!==touchClickTarget && !e.target.matches?.("input[type=file],a[download]"))silence();
+    }else if(e.pointerType || !e.sourceCapabilities?.firesTouchEvents)fingerFeedback=isFingerTap(e);
+  },options);
   function detach(){
     window.removeEventListener("pointermove",move,true);
     window.removeEventListener("pointerup",end,true);
@@ -4635,6 +4651,7 @@ const controlTouch = (() => {
     detach();
   }
   window.addEventListener("pointerdown",e=>{
+    fingerFeedback=e.isTrusted && e.isPrimary && e.pointerType==="touch" && e.button===0;
     if(press)cancel();
     if(!e.isPrimary)return;
     press=null;
@@ -5334,7 +5351,12 @@ const listCounter=(()=>{
     if(pages.length<=1||Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;
     e.preventDefault();const now=Date.now();if(now-wheelAt<250)return;wheelAt=now;move(e.deltaX>0?1:-1);
   },{passive:false});
-  prev.addEventListener("click",()=>move(-1));next.addEventListener("click",()=>move(1));
+  function pageClick(delta){
+    const before=page;
+    move(delta);
+    if(page!==before)tapFeedback();
+  }
+  prev.addEventListener("click",()=>pageClick(-1));next.addEventListener("click",()=>pageClick(1));
   if(sizeObserver)sizeObserver.observe(space);
   window.addEventListener("resize",layout);
   if(document.fonts){
@@ -11012,6 +11034,7 @@ function openLinkPopNeed(chip){
 }
 lpInput.addEventListener("input", lpRefresh);
 lpInput.addEventListener("keydown", e=>{
+  if (e.isComposing || e.keyCode===229) return;
   if (e.key==="Enter"){ e.preventDefault(); commitLink(true); }
   else if (e.key==="Escape"){
     e.preventDefault(); e.stopPropagation();   // 必須擋冒泡:否則 document Esc 會接著 closeNeedExp 把展開整列收掉
@@ -11305,7 +11328,7 @@ document.addEventListener("cut",  e => needClipboardHandler(e, true),  true);
 // ---- toggle handlers ----
 // Only successful manual switches give feedback. Restoring settings and entering the list stay silent.
 function tapFeedback(ms=10){
-  try { if(matchMedia("(pointer:coarse)").matches) navigator.vibrate?.(ms); } catch {}
+  try { if(fingerFeedback && matchMedia("(pointer:coarse)").matches) navigator.vibrate?.(ms); } catch {}
 }
 function isFingerTap(e){
   return e?.pointerType==="touch" || (!e?.pointerType && e?.detail>0 && e.sourceCapabilities?.firesTouchEvents===true);
@@ -11508,7 +11531,7 @@ const tableBrakeDowns=new WeakSet();
       // Claim a single tap, never a drag. Use the normal handler including its guards.
       if(!v.cancelable)return;
       v.preventDefault();
-      b.click();
+      forwardTouchClick(b);
       // One last document scroll can arrive just after this tap opened Help.
       // The next press or a new scroll gesture must still close it normally.
       if(!pan && b===searchHelpBtn && !searchHelpPop.hidden)cardHelpBrakeUntil=performance.now()+140;
@@ -11616,7 +11639,7 @@ const tableBrakeDowns=new WeakSet();
       }
       if(!start.scrolling || e.timeStamp-start.time>450)return;
       e.preventDefault();
-      button.click();
+      forwardTouchClick(button);
     }, {passive:false});
   }
 })();
@@ -13508,6 +13531,7 @@ searchHelpBtn.addEventListener("click", () => {
   searchHelpPop.hidden = false;
   document.addEventListener("scroll", closeSearchHelpOnScroll, {capture:true,passive:true});
   searchHelpBtn.setAttribute("aria-expanded", "true");
+  tapFeedback();
   searchHelpBtn.setAttribute("aria-describedby", "searchHelpPop");
   positionSearchHelp();
 });
@@ -15876,7 +15900,7 @@ cardsEl.addEventListener("pointerdown", e => {
     if (editMode && !selectMode){ card.classList.add("lp-done"); setTimeout(() => card.classList.remove("lp-done"), 460); }   // 畫滿後整圈亮一下作完成回饋
     if (selectMode) return;
     longPressed = true;
-    tapFeedback(editMode ? 20 : 15);
+    buzzModeChange();
     if (editMode){
       // The selection controls can wrap names above the pressed card on narrow screens.
       const top=card.getBoundingClientRect().top;
@@ -16067,7 +16091,7 @@ tableWrap.addEventListener("pointerdown", e => {
     const tr = btn.closest("tr[data-id]");
     btn.classList.remove("lp-run"); btn.classList.add("lp-done");
     setTimeout(() => { btn.classList.remove("lp-done"); const g = btn.querySelector(".lp-ring"); if (g) g.remove(); }, 460);
-    tapFeedback(18);
+    buzzModeChange();
     if (tr){ enterTselMode(tr.dataset.id); _tselDragStart(tr,e); }   // 不放手可直接上下拖曳連選
   }, 600);
 });
@@ -21685,6 +21709,8 @@ window.addEventListener('pointerdown',event=>{
 },true);
 gutter.addEventListener('pointerdown',event=>{
  cancelHold();swallowTap=false;if(event.pointerType!=='touch'||!event.isPrimary)return;
+ // This pointer is braking a moving row. Its pointerup precedes click.
+ if(tableBrakeDowns.has(event)){swallowTap=true;return;}
  const button=event.target.closest('[data-mark-id]'),scroll=table.querySelector('.tbody-wrap');if(!button||!scroll)return;
  const g=hold={markId:button.dataset.markId,id:event.pointerId,x:event.clientX,y:event.clientY};
  gutter.setPointerCapture(event.pointerId);
