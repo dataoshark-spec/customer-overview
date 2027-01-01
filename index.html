@@ -4604,7 +4604,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2027.01.02C";
+const APP_VERSION = "2027.01.02D";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -7269,6 +7269,17 @@ function initNoteSectionOrder(scope,segments,handles,writeOrder,refresh,cardMenu
    if(cardMenu||matchMedia("(max-width:860px)").matches)btn.classList.add("order-pressed");
    drag={id:e.pointerId,btn,sg,x0:e.clientX,y0:e.clientY,frame:0,vertical:!!cardMenu || matchMedia("(max-width:860px)").matches,touch:e.pointerType==="touch",mouse:e.pointerType==="mouse"};
    btn.setPointerCapture(e.pointerId);
+      // A second finger can land outside the grip and lift without any touchmove.
+      if(drag.touch){
+        const cancelPair=ev=>{
+          if(drag && (ev.touches ? ev.touches.length>1 : ev.pointerType==="touch" && ev.pointerId!==drag.id)){
+            blocked=true;stop();
+          }
+        };
+        const guard={capture:true,passive:true,signal:events.signal};
+        window.addEventListener("pointerdown",cancelPair,guard);
+        window.addEventListener("touchstart",cancelPair,guard);
+      }
    pane.addEventListener("scroll",()=>{if(drag)drag.geometry=null;schedule();},{passive:true,signal:events.signal});
    btn.addEventListener("touchmove",ev=>{
     if(ev.touches.length>1){blocked=true;stop();}
@@ -11081,7 +11092,18 @@ document.getElementById("lpPaste").addEventListener("click", async e=>{
   lpRefresh(); lpInput.focus();
   if(lpInput.value!==before)feedback();
 });
-lpOpenBtn.addEventListener("click", ()=>{ const u=lpInput.value.trim(); if (u) openExtUrl(u); });
+lpOpenBtn.addEventListener("click",e=>{
+  const href=safeUrl(lpInput.value);
+  if(!href)return;
+  try{
+    const url=new URL(href);
+    if(url.protocol==="tel:"){
+      if(!/[0-9]/.test(url.pathname))return;
+    }else if(!url.hostname || /\s|%20/i.test(url.hostname) || /\s/.test(href.split(/[/?#]/)[2]||""))return;
+    openExtUrl(href);
+  }catch{return;}
+  if(isFingerTap(e))tapFeedback();
+});
 
 // 瀏覽器可能把列線上的接觸派給附近的按鈕；只接受實際在同一顆按鈕內起落的觸控。
 const tableActionSelector = '.tneed-close, .tdel button[data-act="del"], .tcat-trigger, .topt-trigger, .tneed[data-need], .gen-btn, .tchip, .need-link, .need-link-chip';
@@ -15025,7 +15047,9 @@ function openStatusColor(name,anchor){
   statusColorPanel.classList.toggle("card-tint",!!card);
   statusColorPanel.classList.toggle("table-tint",!!card||!!anchor.closest("#toptmenu"));
   const prior=staged?cardChoice.tints.get(name):statusColorFor(name,false);
-  statusColorDraft={name,staged,prior,chosen:false,value:{...(prior||{hex:"#7c3aed",alpha:15})}};
+  // The purple 15% preview is not a saved background.
+  const initial=prior||{hex:"#7c3aed",alpha:15};
+  statusColorDraft={name,staged,prior,initial,chosen:false,value:{...initial}};
   const value=statusColorDraft.value;
   statusColorPanel.innerHTML='<h3><span id="tint-panel-title"></span><button type="button" data-close-tint aria-label="關閉狀態顏色">×</button></h3><div class="tint-label">純色</div><div class="tint-colors">'+STATUS_PURE_COLORS.map(c=>'<button type="button" class="tint-pure" data-pure="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'"><span style="background:'+c.hex+'"></span></button>').join('')+'</div><div class="tint-custom-row"><label for="tint-hex">自訂顏色</label><button type="button" class="tint-swatch" aria-label="自訂狀態底色" aria-haspopup="dialog" aria-expanded="false"></button><input id="tint-hex" class="tint-hex" aria-label="狀態底色 HEX 色號" maxlength="7" spellcheck="false" autocomplete="off"></div><label class="tint-label" for="tint-range">底色濃度 <span class="tint-percent"></span></label><input id="tint-range" class="tint-range" type="range" min="0" max="100" step="1" aria-label="底色濃度"><div class="tint-quick">'+[10,15,20,30].map(n=>'<button type="button" data-level="'+n+'">'+n+'%</button>').join('')+'</div><div class="tint-text-row"><div class="tint-label">文字顏色</div><div class="tint-text-modes" role="group" aria-label="文字顏色" aria-describedby="status-ink-help"><button type="button" data-text-mode="auto" aria-pressed="false">自動</button><button type="button" data-text-mode="black" aria-pressed="false">黑字</button><button type="button" data-text-mode="white" aria-pressed="false">白字</button></div></div><div class="tint-label">即時預覽</div><div class="tint-preview"><b class="tint-preview-status" title="'+esc(optionDisplayName("status",name))+'"><span>'+esc(optionDisplayName("status",name))+'</span></b><b>林小姐</b><span>北屯</span><span>3房</span><b class="tint-preview-budget">2,000萬</b></div><div class="tint-footer"><button type="button" data-tint-clear>無底色</button><button type="button" data-tint-cancel>取消</button><button type="button" class="tint-done">套用顏色</button></div>';
   setOptionTintTitle(statusColorPanel.querySelector("#tint-panel-title"),"status",name);
@@ -15121,7 +15145,9 @@ function closeStatusColor(restoreFocus=false){
 }
 function commitStatusColor(confirm=false){
   if(!statusColorDraft||!statusColorPanel.querySelector(".tint-hex").reportValidity())return;
-  const {prior,chosen,value}=statusColorDraft;
+  const {prior,initial,chosen}=statusColorDraft;
+  const value={...statusColorDraft.value};
+  if(!prior && value.alpha===initial.alpha && value.hex.toLowerCase()===initial.hex.toLowerCase())value.alpha=0;
   // Compare the effective tint (including text-only styles). The HEX editor
   // uppercases input even when the original value was never changed.
   const sameTint=prior ? prior.alpha===value.alpha &&
@@ -15132,7 +15158,7 @@ function commitStatusColor(confirm=false){
     closeStatusColor(true);if(notice)notifyUnchanged();return;
   }
   const previous=statusColors, next={...statusColors};
-  next[statusColorKey(statusColorDraft.name)]={...statusColorDraft.value};
+  next[statusColorKey(statusColorDraft.name)]=value;
   if(next[statusColorKey(statusColorDraft.name)].textMode==="auto")delete next[statusColorKey(statusColorDraft.name)].textMode;
   if(statusColorDraft.staged){
     const {name}=statusColorDraft;
@@ -17827,7 +17853,7 @@ function travelCustomerHistory(move,skipId){
     if(skipId){
       if(step.id!==skipId)throw new Error("操作紀錄已更新，請重新確認");
       foldCustomerHistory(log,{move,id:skipId,skip:true});
-      localStorage.setItem(historyKey,JSON.stringify(log));window.customerHistoryUI.refresh();toast("已略過這一步");return;
+      localStorage.setItem(historyKey,JSON.stringify(log));window.customerHistoryUI.refresh();buzzModeChange();toast("已略過這一步");return;
     }
     const next=planCustomerTravel(base,step,move==="undo");
     const projected=DataCore.project(next),deletions=projected.deleted;
@@ -18931,7 +18957,7 @@ function showCustomerRecovery(){
       try{
         const raw=rescueData();
         if(recoveryKeys.some(k=>!Object.hasOwn(raw.raw,k)))throw new Error();
-        downloadJSON(raw,"客戶總覽原始資料_救援.json");
+        downloadJSON(raw,"客戶總覽原始資料_救援.json");buzzModeChange();
       }catch{throw new Error("無法完整匯出原始資料，請檢查本機讀取和下載權限後再試。");}
     },
     prepare:recoveryReadFailed||window._unreadableFormat?null:(parsed,raw)=>{DataCore.checkWire(raw,parsed);return prepareCustomerRecovery(parsed,()=>{
@@ -19334,7 +19360,7 @@ window.visibilitySync=(()=>{
        !source.file||source.email!==syncEmail||!auth.connected||auth.email!==source.email||source.drive!==drive){
       clearFailedSource();toast("同步帳號已變更，請重新核對。");return;
     }
-    try{downloadJSON({app:"customer-rescue",exportedAt:new Date().toISOString(),raw:source.raw},"客戶總覽雲端原始資料_救援.json");}
+    try{downloadJSON({app:"customer-rescue",exportedAt:new Date().toISOString(),raw:source.raw},"客戶總覽雲端原始資料_救援.json");buzzModeChange();}
     catch{toast("無法匯出原始資料，請確認下載權限。");}
   };
   window.prepareCloudRestore=async()=>{
@@ -20850,7 +20876,13 @@ const mountCustomerColorPalette = (() => {
       if((hex||null)!==color)setColor(hex||null);else refs.hex.value=hex||'';
       clearError();return true;
     }
-    panel.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;const previous=color;if(button.hasAttribute('data-clcp-reset'))setColor(options.resetTo||null);else if(button.hasAttribute('data-clcp-preset'))setColor(button.dataset.clcpPreset);if(previous!==color)tapFeedback();},{signal});
+  panel.addEventListener('click',event=>{
+    const button=event.target.closest('button');if(!button)return;
+    const previous=color,followed=options.isFollowing?.();
+    if(button.hasAttribute('data-clcp-reset'))setColor(options.resetTo||null);
+    else if(button.hasAttribute('data-clcp-preset'))setColor(button.dataset.clcpPreset);
+    if(previous!==color || followed!==options.isFollowing?.())tapFeedback();
+  },{signal});
     refs.hue.addEventListener('input',()=>{hsv.h=Number(refs.hue.value);fromHSV();},{signal});
     refs.value.addEventListener('input',()=>{hsv.v=Number(refs.value.value);fromHSV();},{signal});
     refs.hex.addEventListener('input',()=>{const text=refs.hex.value.trim(),hex=normalizeHex(text);clearError();if(!text)setColor(null,false);else if(hex)setColor(hex,false);},{signal});
@@ -21712,7 +21744,7 @@ function setMode(next){
      if(isFingerTap(e) && (draft!==prior || inherit!==followed))tapFeedback();
    };palette.append(b);
  }
- picker=mountCustomerColorPalette(panel,{textLabel:'標記顏色',color:draft,onPreview(c){
+ picker=mountCustomerColorPalette(panel,{textLabel:'標記顏色',color:draft,isFollowing:()=>inherit,onPreview(c){
    inherit=custom&&!c;draft=c||(custom?defaultInk:factoryInk);syncSwatches();
  }});
  const colorReset=panel.querySelector('[data-clcp-reset]');
