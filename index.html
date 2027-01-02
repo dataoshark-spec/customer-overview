@@ -4604,7 +4604,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2027.01.02E";
+const APP_VERSION = "2027.01.02F";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -21729,13 +21729,24 @@ function setMode(next){
  apply.textContent=custom?'套用至此客戶':'儲存';
  draft=custom?(markParts(baseMark).color||defaultInk):defaultInk;inherit=custom&&!markParts(baseMark).color;
  if(modeDrafts.has(custom))({draft,draftShape,inherit}=modeDrafts.get(custom));
+ // Follow the unsaved daily preview without replacing the per-customer inheritance flags.
+ const daily=custom && modeDrafts.get(false);
+ const previewShape=daily?.draftShape||defaultShape,previewInk=daily?.draft||defaultInk;
+ if(inherit)draft=previewInk;
+ const hint=document.createElement('p');
+ hint.className='mark-draft-hint';hint.setAttribute('role','status');hint.hidden=true;
+ hint.textContent='目前預覽未儲存的日常預設，請回日常預設儲存後生效。';
+ function updateHint(){
+   hint.hidden=!custom||!((!draftShape&&previewShape!==defaultShape)||(inherit&&previewInk.toUpperCase()!==defaultInk.toUpperCase()));
+ }
 
  const palette=document.createElement('div');palette.className='mark-swatches';palette.setAttribute('role','group');palette.setAttribute('aria-label','基本顏色');
  const panel=document.createElement('div');host.append(palette,panel);
  let colorSwitch;
  const syncSwatches=()=>{
-   for(const b of palette.children)b.setAttribute('aria-pressed',b.dataset.ink===draft);
+   for(const b of palette.children)b.setAttribute('aria-pressed',b.dataset.ink===draft.toUpperCase());
    if(colorSwitch)colorSwitch.checked=inherit;
+   updateHint();
  };
  for(const [name,hex] of colors){
    const b=document.createElement('button');b.type='button';b.dataset.ink=hex;b.style.setProperty('--swatch',hex);b.textContent=name;
@@ -21746,7 +21757,9 @@ function setMode(next){
    };palette.append(b);
  }
  picker=mountCustomerColorPalette(panel,{textLabel:'標記顏色',color:draft,isFollowing:()=>inherit,onPreview(c){
-   inherit=custom&&!c;draft=c||(custom?defaultInk:factoryInk);syncSwatches();
+   inherit=custom&&!c;draft=c||(custom?previewInk:factoryInk);
+   if(inherit)picker.syncColor(draft,document.activeElement!==panel.querySelector('.clcp-hex'));
+   syncSwatches();
  }});
  const colorReset=panel.querySelector('[data-clcp-reset]');
  const head=colorReset.parentElement;
@@ -21754,12 +21767,13 @@ function setMode(next){
  if(custom){
    colorReset.hidden=true;
    colorSwitch=addMarkSwitch(head,'跟隨預設顏色',inherit,checked=>{
-     picker.setColor(checked?defaultInk:draft);
+     if(checked)draft=previewInk;
+     picker.syncColor(draft);
      inherit=checked;syncSwatches();
    });
  }else{
-   colorReset.classList.add('mark-section-reset');colorReset.setAttribute('aria-label','標記顏色恢復預設');
-   colorReset.textContent='恢復預設';
+   colorReset.classList.add('mark-section-reset');colorReset.setAttribute('aria-label','標記顏色恢復系統預設');
+   colorReset.textContent='恢復系統預設';
    colorReset.onclick=event=>{event.stopPropagation();if(draft!==factoryInk)tapFeedback();picker.setColor(factoryInk)};
  }
  syncSwatches();
@@ -21770,11 +21784,11 @@ function setMode(next){
  let lastPickedKey=null,shapeSwitch;
  if(custom){
    shapeSwitch=addMarkSwitch(header,'跟隨預設圖示',!draftShape,checked=>{
-     draftShape=checked?'':defaultShape;lastPickedKey=null;showShape();
+     draftShape=checked?'':previewShape;lastPickedKey=null;showShape();
    });
  }else{
    const reset=document.createElement('button');reset.type='button';reset.className='mark-section-reset';
-   reset.textContent='恢復預設';reset.setAttribute('aria-label','標記圖示恢復預設');
+   reset.textContent='恢復系統預設';reset.setAttribute('aria-label','標記圖示恢復系統預設');
    reset.onclick=()=>{if(draftShape!=='star')tapFeedback();draftShape='star';lastPickedKey=null;showShape()};header.append(reset);
  }
  const tiles=new Map();
@@ -21782,14 +21796,15 @@ function setMode(next){
    const button=document.createElement('button');button.type='button';button.dataset.shape=key;
    const caption=key==='star'?'星星':markIcons[key][0];button.setAttribute('aria-label',caption);
    button.onclick=()=>{
-     let {style}=shapeParts(draftShape||defaultShape);
+     let {style}=shapeParts(draftShape||previewShape);
      if(lastPickedKey===key)style=style==='solid'?'outline':'solid';
      if(draftShape!==shapeID(key,style))tapFeedback();draftShape=shapeID(key,style);lastPickedKey=key;showShape();
    };
    tiles.set(key,[button,caption]);section.append(button);
  }
  function showShape(){
-   const current=shapeParts(draftShape||defaultShape);
+   const current=shapeParts(draftShape||previewShape);
+   updateHint();
    if(shapeSwitch)shapeSwitch.checked=!draftShape;
    for(const [key,[b,caption]] of tiles){
      b.setAttribute('aria-pressed',key===current.key);
@@ -21798,7 +21813,7 @@ function setMode(next){
      b.innerHTML=markIconHTML(shapeID(key,current.style))+'<span>'+caption+'</span>';
    }
  }
- host.prepend(section);showShape();stopIconDrag=enableIconDrag(section);colorDialog.scrollTop=keepScroll;
+ host.prepend(section);if(custom)host.prepend(hint);showShape();stopIconDrag=enableIconDrag(section);colorDialog.scrollTop=keepScroll;
 
 }
 for(const b of modesUI)b.onclick=()=>{
@@ -21856,8 +21871,11 @@ gutter.addEventListener('pointercancel',()=>{swallowTap=true;cancelHold()});
 gutter.addEventListener('lostpointercapture',cancelHold);
 apply.onclick=()=>{
  if(picker&&!picker.validate())return;
- const look=custom?null:{...storedLook(),shape:draftShape,color:draft,display:'star'};
- const value=custom?['1',draftShape,inherit?'':draft].join('|'):baseMark;
+ // Preserve the original spelling of unchanged legacy hex values and display settings.
+ const previousInk=custom?markParts(baseMark).color:defaultInk;
+ const ink=draft.toUpperCase()===previousInk.toUpperCase()?previousInk:draft;
+ const look=custom?null:{...storedLook(),shape:draftShape,color:ink};
+ const value=custom?['1',draftShape,inherit?'':ink].join('|'):baseMark;
  const reordered=orderChanged&&!DataCore.equal(iconOrder,openingOrder);
  const same=!reordered&&value===openGuard.value&&(!look||DataCore.equal(look,storedLook()));
  if(!setMark(openGuard,value,look))return;
