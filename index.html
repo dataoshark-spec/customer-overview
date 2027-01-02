@@ -4604,7 +4604,7 @@ window.openRecoveryDialog=function openRecoveryDialog({appName,reason,exportRaw,
 const historyKey="customer_local_history_v1";
 const historyHighlightIds=new Set();
 const historyLimit=20;
-const APP_VERSION = "2027.01.02D";
+const APP_VERSION = "2027.01.02E";
 
 // ---- Helpers ----
 const layoutText = g => ({"322":"3房2廳2衛","221":"2房2廳1衛","3改2/22":"3改2房2廳2衛"}[g]) || (g==="開放"?"開放空間":g||"");
@@ -13830,7 +13830,7 @@ updateSortLabel();
 
 // ---- Toast + confirm dialog (native alert/confirm are blocked in the sandbox) ----
 const toastEl = document.getElementById("toast");
-let toastTimer = null;
+let toastTimer = null, toastRevision = 0;
 function showPickerResult(action,count){
   const message = action==="已重新命名"
     ? (count ? action+"，已更新 "+count+" 位客戶" : action+"，未更新客戶")
@@ -13967,6 +13967,7 @@ function toastDetail(msg, detail, detailClass, pickerResult=false, level){
   avoidToastOverlap(host);
   toastEl.classList.add("show");
   clearTimeout(toastTimer?.timer);
+  ++toastRevision;
   const token=toastTimer={};
   if(level!=="working")token.timer=setTimeout(()=>dismissToast(token),pickerResult ? 2200 : duration);
   return token;
@@ -22167,9 +22168,10 @@ menu.querySelector('[data-rows]').onclick=()=>{
     if(chosen.size!==before)tapFeedback();
  controls();hideMenu();if(!active)focusTable();
 };
+let bulkCopyPending=false;
 menu.querySelector('[data-copy]').onclick=async e=>{
- const feedback=clipboardFeedback(e,15);
  hideMenu();if(!active)focusTable();
+ if(bulkCopyPending)return;
  const cols=[...new Set(Array.from(chosen,td=>td.cellIndex))].sort((a,b)=>a-b);
  const matrix=[];
  for(const tr of table.querySelectorAll('.body-table tr[data-id]')){
@@ -22181,10 +22183,34 @@ menu.querySelector('[data-copy]').onclick=async e=>{
  }
  const text=matrix.join('\n');
  if(!text.trim()){toast('所選欄位沒有文字');return}
- let copied=false;
- try{await navigator.clipboard.writeText(text);copied=true}catch{copied=legacyCopy(text)}
-    if(copied)feedback();
- toast(copied?'已複製文字':'未能複製文字');
+ // Register the write within the gesture. Only this action acknowledges acceptance.
+ const acknowledge=()=>{if(e.isTrusted && isFingerTap(e) && !document.hidden)tapFeedback(15)};
+ let copied=false, timer, notice=toastRevision;
+ bulkCopyPending=true;
+ try{
+   if(typeof navigator.clipboard?.writeText==='function'){
+     const pending=navigator.clipboard.writeText(text);
+     if(pending && typeof pending.then==='function'){
+       acknowledge();
+       timer=setTimeout(()=>{
+         if(notice!==toastRevision)return;
+         toastDetail('正在複製文字…',null,null,false,'working');
+         notice=toastRevision;
+       },200);
+       await pending;
+       copied=true;
+     }
+   }else{
+     copied=legacyCopy(text);
+     if(copied)acknowledge();
+   }
+ }catch{
+   // An explicit rejection must not trigger a second clipboard write.
+ }finally{
+   clearTimeout(timer);
+   bulkCopyPending=false;
+ }
+ if(notice===toastRevision)toast(copied?'已複製文字':'未能複製文字');
 };
 // Both sweeps change only the strips entering or leaving the anchored rectangle.
 function extend(d,row,col){
